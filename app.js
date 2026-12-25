@@ -1,11 +1,18 @@
-// 书签小屋 · GitHub Pages 单页版。保留原项目的公开配置，写权限由 Supabase 控制。
+(()=>{'use strict';const root=document.createElement('section');root.id='widgetIsland';root.setAttribute('aria-label','日常小组件');root.innerHTML='<div id="widgetShell"><div id="widgetContent" inert></div><nav id="widgetTabs" aria-label="小组件切换"><button aria-expanded="false" data-widget="clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>时钟</button><button aria-expanded="false" data-widget="weather"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>天气</button><button aria-expanded="false" data-widget="tools"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>工具</button></nav></div>';document.querySelector('#viewDock').after(root);const content=root.querySelector('#widgetContent');let active='',timer,serial=0,month=new Date(),weatherCache=null;const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const zones=[['北京','Asia/Shanghai'],['纽约','America/New_York'],['伦敦','Europe/London'],['东京','Asia/Tokyo']];function clocks(){content.querySelectorAll('[data-zone]').forEach(x=>x.textContent=new Intl.DateTimeFormat('zh-CN',{timeZone:x.dataset.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()))}function calendar(){let y=month.getFullYear(),m=month.getMonth(),start=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),now=new Date();content.innerHTML='<h3>世界时钟与日历</h3><div class="wclock">'+zones.map(([n,z])=>`<div>${n}<strong data-zone="${z}"></strong></div>`).join('')+'</div><div class="wrow"><button data-month="-1">‹</button><b style="text-align:center;flex:3">'+y+'年 '+(m+1)+'月</b><button data-month="1">›</button></div><div class="wcal">'+['一','二','三','四','五','六','日'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(start)+Array.from({length:n},(_,i)=>`<span class="${y===now.getFullYear()&&m===now.getMonth()&&i+1===now.getDate()?'today':''}">${i+1}</span>`).join('')+'</div>';clocks()}
+function weather(){content.innerHTML='<h3>天气</h3><div class="wrow"><input id="wcity" placeholder="输入城市，例如 Beijing"><button data-weather="city">查询</button><button data-weather="geo">定位</button></div><div id="wforecast" role="status">'+(weatherCache||'选择城市或授权定位后获取实时天气。')+'</div>'}async function forecast(kind){const token=++serial;let out=content.querySelector('#wforecast');out.textContent='正在获取天气…';try{let lat,lon,name;if(kind==='geo'){const p=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude;name='当前位置'}else{let q=content.querySelector('#wcity').value.trim();if(!q)throw Error('请输入城市');let r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name='+encodeURIComponent(q));let j=await r.json();if(!j.results?.length)throw Error('未找到城市');({latitude:lat,longitude:lon,name}=j.results[0])}let r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`);if(!r.ok)throw Error('天气服务不可用');let j=await r.json();const code=j.current.weather_code,desc=code===0?'晴':code<=3?'多云':code<=48?'雾':code<=67?'雨':code<=77?'雪':code<=82?'阵雨':'雷雨';weatherCache=`<div style="font-size:28px;margin:8px 0">${esc(j.current.temperature_2m)}° <small style="font-size:13px">${esc(name)} · ${desc}</small></div><div class="wclock">${j.daily.time.map((d,i)=>`<div>${esc(d.slice(5))}<strong>${esc(j.daily.temperature_2m_max[i])}°</strong>${esc(j.daily.temperature_2m_min[i])}°</div>`).join('')}</div><small>数据：Open-Meteo</small>`;if(token===serial&&active==='weather')out.innerHTML=weatherCache}catch(e){if(token===serial&&active==='weather')out.textContent='获取失败：'+e.message+'，请重试或手动选择城市。'}}
+const names=['计算器','二维码','密码生成','文本处理','网址解析','单位换算','颜色转换','JSON'];function tools(){root.style.setProperty('--widget-height','224px');content.innerHTML='<h3>快捷工具箱</h3><div class="wgrid">'+names.map((n,i)=>`<button data-tool="${i}">${['±','▦','⚿','文','↗','⇄','◉','{}'][i]}<br>${n}</button>`).join('')+'</div>'}let tool=0;function editor(i){root.style.setProperty('--widget-height','300px');tool=i;content.innerHTML=`<div class="wrow"><button data-back>‹ 返回</button><b style="flex:3">${names[i]}</b></div><textarea id="win" aria-label="输入内容" placeholder="${['例如 12 * 3','输入二维码内容','密码长度（默认 16）','输入文本','https://example.com','输入数值','例如 #ff8800','输入 JSON'][i]}"></textarea><div class="wrow">${i===5?'<select id="wunit"><option value="0.621371">公里 → 英里</option><option value="1.609344">英里 → 公里</option><option value="2.20462262">千克 → 磅</option><option value="0.45359237">磅 → 千克</option></select>':''}<button data-run>执行</button><button data-copy>复制</button></div><output id="wout"></output>`}function calc(s){let a=s.match(/\d+(?:\.\d+)?|[()+*/%-]/g)||[];if(a.join('')!==s.replace(/\s/g,''))throw Error('仅支持四则运算');let k=0;function atom(){let t=a[k++];if(t==='-')return -atom();if(t==='('){let v=expr();if(a[k++]!==')')throw Error('括号错误');return v}if(!/^\d/.test(t||''))throw Error('表达式错误');return Number(t)}function term(){let v=atom();while(['*','/','%'].includes(a[k])){let op=a[k++],b=atom();v=op==='*'?v*b:op==='/'?v/b:v%b}return v}function expr(){let v=term();while(['+','-'].includes(a[k])){let op=a[k++],b=term();v=op==='+'?v+b:v-b}return v}let v=expr();if(k!==a.length||!Number.isFinite(v))throw Error('表达式错误');return v}function run(){let s=content.querySelector('#win').value,o=content.querySelector('#wout');try{let v;switch(tool){case 0:v=calc(s);break;case 1:o.textContent='二维码需联网生成，内容将发送至第三方服务。';let b=document.createElement('button');b.textContent='确认生成';b.onclick=()=>{let img=new Image();img.alt='二维码';img.width=100;img.height=100;img.src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='+encodeURIComponent(s);o.replaceChildren(img);o.style.maxHeight='100px'};o.append(b);return;case 2:{let n=Number(s||16);if(!Number.isInteger(n)||n<4||n>128)throw Error('长度 4–128');const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';v=Array.from({length:n},()=>{let x;do{x=crypto.getRandomValues(new Uint8Array(1))[0]}while(x>=Math.floor(256/chars.length)*chars.length);return chars[x%chars.length]}).join('');break}case 3:v=s.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join('\n');break;case 4:{let u=new URL(s);v=`域名：${u.hostname}\n路径：${u.pathname}\n参数：${u.search}`;break}case 5:v=Number(s)*Number(content.querySelector('#wunit').value);if(!Number.isFinite(v))throw Error('请输入数字');break;case 6:{let h=s.trim().replace(/^#/,'');if(!/^[0-9a-f]{6}$/i.test(h))throw Error('请输入六位 HEX');v='rgb('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(', ')+')';break}case 7:v=JSON.stringify(JSON.parse(s),null,2);break}o.textContent=v}catch(e){o.textContent=e.message}}function set(p){content.getAnimations().forEach(a=>a.cancel());active=p;serial++;clearInterval(timer);root.toggleAttribute('data-open',!!p);content.inert=!p;root.querySelectorAll('[data-widget]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.widget===p)));if(!p)return;root.style.setProperty('--widget-height',p==='clock'?'298px':p==='weather'?'226px':'224px');root.style.setProperty('--widget-width',p==='clock'?'340px':p==='weather'?'350px':'350px');if(p==='clock'){calendar();timer=setInterval(clocks,1000)}else if(p==='weather')weather();else tools();if(content.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)content.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],{duration:260,delay:110,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})}root.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.widget)set(active===b.dataset.widget?'':b.dataset.widget);else if(b.dataset.month){month=new Date(month.getFullYear(),month.getMonth()+Number(b.dataset.month),1);calendar()}else if(b.dataset.weather)forecast(b.dataset.weather);else if(b.dataset.tool!==undefined)editor(Number(b.dataset.tool));else if(b.hasAttribute('data-back'))tools();else if(b.hasAttribute('data-run'))run();else if(b.hasAttribute('data-copy')){let o=content.querySelector('#wout');navigator.clipboard.writeText(o.textContent).then(()=>b.textContent='已复制',()=>b.textContent='复制失败')}});document.addEventListener('pointerdown',e=>{if(active&&!root.contains(e.target))set('')},true);document.addEventListener('keydown',e=>{if(active&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();set('')}},true);document.addEventListener('wheel',e=>{if(root.contains(e.target)||active){e.preventDefault();e.stopImmediatePropagation()}}, {capture:true,passive:false});root.addEventListener('touchmove',e=>{if(!e.target.closest('textarea,input'))e.preventDefault()},{passive:false});})();
+
+/* Measure actual visible card and Dock edges, not their invisible hit areas. */
+(()=>{const stage=document.querySelector('#stage'),rail=document.querySelector('#rail'),mode=document.querySelector('#viewDock'),widget=document.querySelector('#widgetIsland');if(!stage||!rail||!mode||!widget)return;let frame=0,offset=0;function update(){frame=0;const card=stage.querySelector('.sleeve[aria-current=true]')||stage.querySelector('.sleeve');if(!card||!stage.clientHeight||!rail.clientHeight||document.body.classList.contains('batchView')){document.body.style.removeProperty('--balanced-mode-offset');document.body.style.removeProperty('--balanced-rail-margin');offset=0;return}const s=stage.getBoundingClientRect(),r=rail.getBoundingClientRect(),m=mode.getBoundingClientRect(),w=widget.getBoundingClientRect();const cardBottom=s.top+s.height/2+card.offsetHeight/2;const dockHeight=parseFloat(getComputedStyle(rail,'::before').height)||r.height;const available=w.top-cardBottom-dockHeight-m.height;const gap=Math.max(0,available/3);const dockTop=cardBottom+gap;const railMargin=dockTop-(r.height-dockHeight)-s.bottom;const target=dockTop+dockHeight+gap;const next=target-(m.top-offset);document.body.style.setProperty('--balanced-rail-margin',`${railMargin}px`);document.body.style.setProperty('--balanced-mode-offset',`${next}px`);offset=next}function schedule(){if(!frame)frame=requestAnimationFrame(update)}const ro=new ResizeObserver(schedule);[stage,rail,mode,widget].forEach(e=>ro.observe(e));new MutationObserver(schedule).observe(stage,{childList:true});new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});window.addEventListener('resize',schedule);schedule()})();
+
+;
+
+// 书签小屋 · 正式连接版。管理员权限由 Supabase 认证及数据库 RLS 控制。
 ;(() => {
   'use strict'
-  const SUPABASE_URL = 'https://bmbkahvhqdhbrzbyonuu.supabase.co'
-  const SUPABASE_ANON_KEY =
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtYmthaHZocWRoYnJ6YnlvbnV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwOTY2MTksImV4cCI6MjA5MjY3MjYxOX0.RW09_EOPzuPHNPOdD2yb44iCOSksqkwRr1mBXEMokcE'
-  const ADMIN_EMAIL = '2565667747@qq.com'
-
+const SUPABASE_URL = "https://bmbkahvhqdhbrzbyonuu.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtYmthaHZocWRoYnJ6YnlvbnV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwOTY2MTksImV4cCI6MjA5MjY3MjYxOX0.RW09_EOPzuPHNPOdD2yb44iCOSksqkwRr1mBXEMokcE";
+const ADMIN_EMAIL = "2565667747@qq.com";
   // 兼容旧版自定义的拼音、缩写和常用网站别名。
   const PINYIN_PHRASE_ALIASES = new Map(
     Object.entries({
@@ -507,6 +514,9 @@
 
   // 图形和文案共用一份定义，菜单、快捷键与手机端使用同一个操作入口。
   const paths = {
+    disc:'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M5 12a7 7 0 0 1 7-7m0 14a7 7 0 0 0 7-7',
+    prev:'M20 12H4m7-7-7 7 7 7',
+    forward:'M4 12H20m-7-7 7 7-7 7',
     search: 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z',
     all: 'M3 4q0-1 1-1h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1zM14 4q0-1 1-1h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1zM3 15q0-1 1-1h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1zM14 15q0-1 1-1h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1z',
     book: 'M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 0-4-2-9 0ZM12 6v14',
@@ -618,8 +628,8 @@
   const compact = (value) => value.replace(/[^\p{L}\p{N}]+/gu, '')
   const reserved = (name) => !name || ['全部', '其他'].includes(name)
   const byOrder = (a, b) => num(a.sort_order) - num(b.sort_order)
-  const CACHE = 'bookmark-house-v5-' + new URL(SUPABASE_URL).hostname
-  const DENSITY = 'bookmark-card-density-v1'
+  const CACHE = 'vinyl-house-v1-' + new URL(SUPABASE_URL).hostname
+  const DENSITY = 'vinyl-house-density'
   function get(key, fallback = '') {
     try {
       return localStorage.getItem(key) ?? fallback
@@ -698,8 +708,6 @@
     order = 'default',
     batch = false,
     selected = new Set()
-  let historyIds = stored(CACHE + '-recent', [])
-  if (!Array.isArray(historyIds)) historyIds = []
   let density = Object.hasOwn(densityNames, get(DENSITY)) ? get(DENSITY) : 'comfortable'
   let admin = false,
     busy = false,
@@ -830,7 +838,7 @@
           ? '实时同步'
           : '已读取'
     sync.title =
-      (lastError || (partial.length ? '检查 ' + partial.join('、') : live ? '已订阅更新' : '定时同步')) +
+      (lastError || (partial.length ? '检查 ' + partial.join('、') : live ? '实时连接正常' : '定时同步')) +
       ' · 点击刷新'
   }
   function schedule(delay = 400) {
@@ -855,8 +863,9 @@
       if (!ready || key !== dataKey) {
         install(data)
         dataKey = key
+        save(CACHE + '-snapshot', JSON.stringify({at:Date.now(),data}))
       }
-      if (!partial.length) save(CACHE, JSON.stringify({ at: Date.now(), data }))
+      
       retryDelay = 3000
       schedule(partial.length ? 25000 : live ? 300000 : 60000)
       return true
@@ -874,25 +883,6 @@
         status()
       }
     }
-  }
-  function loadScript(src) {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = src
-      script.crossOrigin = 'anonymous'
-      script.integrity = 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p'
-      const timer = setTimeout(() => script.onerror(), 8500)
-      script.onload = () => {
-        clearTimeout(timer)
-        resolve()
-      }
-      script.onerror = () => {
-        clearTimeout(timer)
-        script.remove()
-        reject(new Error('登录服务加载失败，请稍后重试'))
-      }
-      document.head.append(script)
-    })
   }
   function setAdmin(value) {
     if (value === admin) return
@@ -914,15 +904,10 @@
       setAdmin(Boolean(user && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()))
   }
   async function connect() {
-    const path = '/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'
-    if (!window.supabase?.createClient) {
-      await loadScript('https://cdn.jsdelivr.net/npm' + path).catch(() =>
-        loadScript('https://unpkg.com' + path),
-      )
-    }
-    client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-    })
+    let lib;
+    for(const url of ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm','https://esm.sh/@supabase/supabase-js@2']){try{lib=await import(url);break}catch{}}
+    if(!lib) throw new Error('认证组件加载失败，请重试');
+    client = lib.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)
     client.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         authCounter++
@@ -1033,7 +1018,6 @@
       if (!x.ids.length) buckets.get('loose').push(x)
       for (const id of x.ids) buckets.get(id).push(x)
     }
-    updateRecent()
     if (!buckets.has(scope)) scope = 'all'
     for (const id of selected) if (!bookMap.has(id)) selected.delete(id)
     ready = true
@@ -1041,16 +1025,6 @@
     hideMenu()
     layout()
     draw()
-  }
-  function updateRecent() {
-    buckets.set('recent', historyIds.map((k) => bookMap.get(k)).filter(Boolean))
-  }
-  function remember(id) {
-    historyIds = [id, ...historyIds.filter((k) => k !== id)].slice(0, 50)
-    save(CACHE + '-recent', JSON.stringify(historyIds))
-    updateRecent()
-    const count = $('#quick [data-id=recent] small')
-    if (count) count.textContent = buckets.get('recent').length
   }
   function filterBooks(source, value) {
     if (!value) return source
@@ -1066,7 +1040,6 @@
     return [
       { id: 'all', name: text('top.allTitle'), icon: 'all' },
       { id: 'pins', name: '置顶收藏', icon: 'star' },
-      { id: 'recent', name: '最近访问', icon: 'recent' },
       ...groups,
       ...(buckets.get('loose')?.length ? [{ id: 'loose', name: '未分组', icon: 'folder' }] : []),
     ]
@@ -1081,30 +1054,40 @@
     document.body.dataset.density = density
     document.title = $('#brand').textContent = text('brand.title')
     $('.brand').title = text('brand.subtitle')
+    $('#groups').ariaLabel = text('sidebar.groupTitle')
     $('#groupTitle').textContent = text('sidebar.groupTitle')
     $('#help').innerHTML = icon('keyboard') + '<span>快捷键</span><kbd>?</kbd>'
     query.placeholder = innerWidth < 590 ? '搜索书签' : text('search.placeholder')
     $('#shortcut').textContent = /mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
     $('#shortcut').title = text('search.idle')
     $('.searchBox [data-svg]').innerHTML = icon('search')
+    $('#clearQuery').innerHTML = icon('close')
     const nav = choices()
-    $('#quick').innerHTML = nav.slice(0, 3).map(navItem).join('')
-    $('#groups').innerHTML = nav.slice(3).map(navItem).join('')
+    $('#quick').innerHTML = nav.slice(0, 2).map(navItem).join('')
+    $('#groups').innerHTML = nav.slice(2).map(navItem).join('')
+    const activeQuick = $('#quick [aria-current=page]')
+    if(activeQuick) revealInStrip(activeQuick)
+    const activeGroup = $('#groups [aria-current=page]')
+    if (activeGroup) {
+      const strip = $('#groups')
+      const a = activeGroup.getBoundingClientRect(), b = strip.getBoundingClientRect()
+      if (a.left < b.left) strip.scrollLeft -= b.left - a.left + 3
+      else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 3
+    }
     $('#scope').innerHTML =
       '<span>' + esc(scope === 'all' ? '全部分组' : scopeName()) + '</span>' + icon('down')
-    $('#groupTools').innerHTML = admin
-      ? square('groups', '整理分组', 'edit') + square('newGroup', '新增分组', 'add')
-      : ''
+    $('#groupTools').innerHTML = ''
     $('#density').innerHTML = Object.entries(densityNames)
       .map(([k, v]) =>
         square('density', v, k === 'comfortable' ? 'all' : k, k, '', `aria-pressed="${density === k}"`),
       )
       .join('')
-    $('#theme').innerHTML = icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')
+    $('#theme').innerHTML = '☷'
     const loginLabel = text(admin ? 'admin.logoutButton' : 'admin.loginButton')
     $('#account').innerHTML = icon('user') + '<span class="cut">' + esc(loginLabel) + '</span>'
     $('#account').title = loginLabel
     $('#account').ariaLabel = loginLabel
+    $('#adminShortcuts').innerHTML = admin ? button('tools','管理','more','','','aria-label="管理工具"')+square('add','新增书签','add') : ''
     $('#actions').innerHTML =
       button('open', '一键打开', 'open', '', '', 'aria-label="一键打开当前书签"') +
       (admin
@@ -1115,31 +1098,55 @@
   }
   function mobile() {
     const searching = !!query.value.trim()
-    const key = searching ? 'search' : scope === 'all' ? 'home' : 'scope'
+    const key = searching ? 'search' : groupMap.has(scope)||scope==='loose' ? 'scope' : 'home'
     $('#mobile').innerHTML = [
       ['home', '首页', 'home'],
-      ['scope', '分组', 'folder'],
+      ['scope',groupMap.has(scope)||scope==='loose'?scopeName():'分组','folder'],
       ['search', '搜索', 'search'],
-      admin ? ['add', '新增', 'add'] : ['account', '登录', 'user'],
-      ['theme', '主题', document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'],
+      admin ? ['add', '新增', 'add'] : ['account', '体验', 'user'],
+      admin && !directory && !batch ? ['tools','管理','more'] : ['theme', '主题', document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'],
     ]
       .map(([a, n, i]) => button(a, n, i, '', '', `aria-pressed="${key === a}"`))
       .join('')
   }
   function go(id, reset = false) {
+
+    const changed = scope !== id
     scope = id
+    if(reset) currentId = ''
     if (reset) query.value = ''
     layout()
     draw(true)
+    if(changed && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      // Keep the opaque Launchpad shell stationary; animate only its contents.
+      const inLaunch=directory&&!batch;
+      const target=inLaunch?(results.querySelector('.launchGrid')||results.firstElementChild):stage;
+      if(target){
+        target.getAnimations().forEach(a=>a.cancel());
+        target.animate([{opacity:0,transform:'translateX(8px)'},{opacity:1,transform:'translateX(0)'}],{duration:220,easing:'ease-out'});
+      }
+    }
   }
-  function logo(x) {
-    const url = validIcon(x.icon_url)
-    const first = Array.from(x.title.trim())[0]?.toUpperCase() || '?'
-    const img =
-      !url || badIcons.has(url)
-        ? ''
-        : `<img alt="" referrerpolicy="no-referrer" decoding="async" loading="lazy" src="${esc(url)}">`
-    return `<span class="logo" aria-hidden="true" data-letter="${esc(first)}">${img || esc(first)}</span>`
+  function logo(x){
+    const marks={
+      'figma.com':['#19191b','<svg viewBox="0 0 20 30"><path fill="#ff5a39" d="M10 0H5a5 5 0 000 10h5Z"/><path fill="#ff9980" d="M10 0h5a5 5 0 010 10h-5Z"/><circle cx="15" cy="15" r="5" fill="#2ac1ff"/><path fill="#ae77ff" d="M10 10H5a5 5 0 000 10h5Z"/><path fill="#27d79d" d="M10 20H5a5 5 0 105 5Z"/></svg>'],
+      'github.com':['#242426','<svg viewBox="0 0 24 24" fill="white"><path d="M5 8L4 3 9 5Q12 4 15 5L20 3 19 8C23 14 18 17 15 17L16 22H8L9 17C3 16 2 12 5 8"/></svg>'],
+      'notion.so':['#292927','<svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="1.6"><path d="M3 4L19 3 21 6V21L5 22 3 19Z M7 17V8L16 18V8 M6 8H9 M14 8H18"/></svg>'],
+      'youtube.com':['#ef2732','<svg viewBox="0 0 24 24" fill="white"><path d="M6 4L20 12 6 20Z"/></svg>'],
+      'chatgpt.com':['#149475',icon('ai')],
+      'zh.wikipedia.org':['#26272d','W'],
+      'bilibili.com':['#19aeda','哔'],
+      'translate.google.com':['#4081ee','译'],
+      'feishu.cn':['#4078f0',icon('open')],
+      'douyin.com':['#242424','♪'],
+      'wechat.com':['#09a455','微'],
+      'cloudflare.com':['#ec782a','C'],
+      'jd.com':['#d02531','JD']
+    }
+    const [tone,mark]=Object.hasOwn(marks,x.host)?marks[x.host]:[vinylColor(x),esc(Array.from(x.title)[0])]
+    const cached=validIcon(x.icon_url);
+    const letter=esc(Array.from(x.title)[0]||'?');
+    return '<span class="logo" aria-hidden="true" data-letter="'+letter+'" style="--tone:'+tone+'">'+(cached&&!badIcons.has(cached)?'<img src="'+esc(cached)+'" alt="" decoding="async">':mark)+'</span>' 
   }
   function highlight(x, q) {
     const pos = q ? x.title.toLowerCase().indexOf(q.toLowerCase()) : -1
@@ -1173,7 +1180,7 @@
     const menu = batch
       ? square('choose', '选择书签', selected.has(x.id) ? 'check' : 'select', x.id, 'more')
       : square('more', '更多操作 · ' + x.title, 'more', x.id, 'more', 'aria-haspopup="true"')
-    return `<article class="card${selected.has(x.id) ? ' selected' : ''}${x.href ? '' : ' disabled'}" data-book="${id}">
+    return `<article class="card${selected.has(x.id) ? ' selected' : ''}${x.href ? '' : ' disabled'}" data-book="${id}" style="--card-tint:${groupMap.get(x.ids[0])?.color || '#84b6ed'}">
     <a class="cardLink" ${link} title="${esc(hint)}">
       <div class="cardHead">${logo(x)}<div class="info">
         <h3 class="${x.title.length > 15 ? 'long' : ''}">${title}</h3>
@@ -1223,7 +1230,7 @@
   }
   const orderNames = { default: '默认排序', newest: '最近添加', name: '名称排序' }
   function section(key, name, glyph, rows, q, sortControl) {
-    const reorder = admin && !batch && !q && order === 'default' && scope !== 'recent' && rows.length > 1
+    const reorder = admin && !batch && !q && order === 'default' && scope !== 'recent' && scope !== 'likes' && rows.length > 1
     const more = rows.length > 48
     sections.set(key, { rows, q, index: 48 })
     const tools =
@@ -1238,6 +1245,22 @@
   function empty(name, desc, action = '', glyph = 'mark') {
     return `<div class="empty">${icon(glyph)}<h3>${esc(name)}</h3><p>${esc(desc)}</p>${action}</div>`
   }
+  let launchPage=0, launchCapacity=35, launchCols=7, launchWheel=0;
+  function renderLaunchpad(reset=false){
+    if(reset)launchPage=0;
+    launchCols=innerWidth<480?4:innerWidth<760?5:7;
+    const panelHeight=Math.min(scroller.clientHeight*(innerWidth<=800?.88:.82),innerWidth<=800?Infinity:560);
+    const rows=Math.max(1,Math.min(5,Math.floor((panelHeight-75)/(innerHeight<=550?78:innerWidth<=800?86:100))));
+    launchCapacity=launchCols*rows;
+    const items=[...visible.filter(x=>x.is_pinned),...visible.filter(x=>!x.is_pinned)];
+    const pages=Math.max(1,Math.ceil(items.length/launchCapacity));launchPage=Math.max(0,Math.min(launchPage,pages-1));
+    results.innerHTML='<div class="launchGrid" style="--cols:'+launchCols+'">'+items.slice(launchPage*launchCapacity,(launchPage+1)*launchCapacity).map(x=>card(x,query.value.trim())).join('')+'</div><nav class="launchDots" aria-label="启动台分页">'+Array.from({length:pages>1?pages:0},(_,i)=>'<button type="button" data-page="'+i+'" aria-label="第 '+(i+1)+' 页" aria-current="'+(i===launchPage)+'"></button>').join('')+'</nav>';
+  }
+  function launchTurn(n){if(!directory||batch||!visible.length)return;const p=Math.max(0,Math.min(Math.ceil(visible.length/launchCapacity)-1,launchPage+n));if(p!==launchPage){launchPage=p;renderLaunchpad()}}
+  results.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){launchPage=Number(b.dataset.page);renderLaunchpad()}});
+  scroller.addEventListener('wheel',e=>{if(!directory||batch||panel.open||!pop.hidden||e.ctrlKey||e.metaKey)return;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!d)return;e.preventDefault();if(performance.now()-launchWheel>350){launchWheel=performance.now();launchTurn(Math.sign(d))}},{passive:false});
+  let launchTouch=null;results.addEventListener('touchstart',e=>{launchTouch=e.touches[0].clientX},{passive:true});results.addEventListener('touchend',e=>{if(launchTouch!==null){const dx=e.changedTouches[0].clientX-launchTouch;if(Math.abs(dx)>45)launchTurn(dx<0?1:-1);launchTouch=null}},{passive:true});
+  window.addEventListener('resize',()=>{if(directory&&!batch&&ready&&visible.length)renderLaunchpad()});
   function draw(reset = false) {
     const q = query.value.trim()
     const source = buckets.get(scope) || []
@@ -1257,6 +1280,7 @@
         : '正在读取书签…'
       : text(q ? 'top.searchSubtitle' : scope === 'all' ? 'top.allSubtitle' : 'top.categorySubtitle', count)
     $('#shortcut').hidden = !!q
+    $('#clearQuery').hidden = !q
     query.title = q ? text(count ? 'search.found' : 'search.empty', count) : '支持名称、拼音、首字母'
     const open = $('#actions [data-do=open]')
     open.disabled = !count
@@ -1279,6 +1303,8 @@
             button('clear', '清空搜索', 'close', 'plain'),
             'search',
           )
+        : scope === 'likes'
+          ? empty('还没有喜欢的唱片','用心形按钮收藏书签，喜欢的记录保留在本机。',button('home','浏览全部','','plain'),'heart')
         : scope === 'recent'
           ? empty('暂无访问记录', '最近打开的书签仅保存在此浏览器。', '', 'recent')
           : empty(
@@ -1287,7 +1313,7 @@
               admin ? button('add', '新增书签', 'add', 'primary') : '',
             )
     } else {
-      const split = !q && scope !== 'recent'
+      const split = !q && scope !== 'recent' && scope !== 'likes'
       const pins = split ? visible.filter((x) => x.is_pinned) : []
       const rest = pins.length ? visible.filter((x) => !x.is_pinned) : visible
       if (pins.length) html += section('pins', '置顶收藏', 'star', pins, q, !rest.length)
@@ -1301,6 +1327,15 @@
           true,
         )
     }
+    renderDeck(reset)
+    if (!deck.hidden && !directory) {
+      results.replaceChildren()
+      scroller.scrollTop=0
+      batchBar()
+      mobile()
+      return
+    }
+    if(directory&&!batch&&ready&&count){renderLaunchpad(reset);batchBar();mobile();return}
     results.innerHTML = html
     const grids = results.querySelectorAll('.grid')
     let i = 0
@@ -1313,17 +1348,17 @@
     batchBar()
     mobile()
   }
-  results.addEventListener(
+  document.addEventListener(
     'load',
     (e) => {
       if (e.target.tagName === 'IMG') e.target.classList.add('loaded')
     },
     true,
   )
-  results.addEventListener(
+  document.addEventListener(
     'error',
     (e) => {
-      if (e.target.tagName !== 'IMG') return
+      if (e.target.tagName !== 'IMG' || !e.target.closest('.logo')) return
       const host = e.target.parentNode
       badIcons.add(e.target.src)
       if (host) host.textContent = host.dataset.letter
@@ -1350,12 +1385,14 @@
     anchor.setAttribute('aria-expanded', 'true')
     const box = anchor.getBoundingClientRect()
     pop.innerHTML = html
+    pop.style.maxHeight = ''
     pop.hidden = false
     const above =
       box.top > innerHeight - box.bottom && innerHeight - box.bottom < Math.min(385, pop.scrollHeight + 12)
-    pop.style.maxHeight = Math.min(560, (above ? box.top : innerHeight - box.bottom) - 16) + 'px'
+    const room = Math.max(120,Math.min(560, (above ? box.top : innerHeight - box.bottom) - 16,innerHeight - 16))
+    pop.style.maxHeight = room + 'px'
     pop.style.left = Math.max(8, Math.min(box.right - pop.offsetWidth, innerWidth - 8 - pop.offsetWidth)) + 'px'
-    pop.style.top = (above ? box.top - pop.offsetHeight - 6 : box.bottom + 6) + 'px'
+    pop.style.top = Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,above ? box.top-pop.offsetHeight-6 : box.bottom+6))+'px'
     pop.querySelector('button')?.focus({ preventScroll: true })
   }
   function closeButton(name = '取消') {
@@ -1411,28 +1448,17 @@
   function confirmAction(title, desc, ok, handler) {
     dialog(title, '<p>' + esc(desc) + '</p>', ok, handler)
   }
-  function login() {
-    dialog(
-      '管理员登录',
-      field('email', '邮箱', '', 'required autofocus autocomplete="username"', 'email') +
-        field('password', '密码', '', 'required autocomplete="current-password"', 'password'),
-      '登录',
-      async (data) => {
-        const api = await sdk()
-        const { data: result, error } = await api.auth.signInWithPassword({
-          email: data.get('email').trim(),
-          password: data.get('password'),
-        })
-        if (error) fail(error.message === 'Invalid login credentials' ? '邮箱或密码不正确' : error.message)
-        if (result.user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-          await api.auth.signOut({ scope: 'local' })
-          fail('此账号没有管理员权限')
-        }
-        setAdmin(true)
-        panel.close()
-        notify('已登录管理员')
-      },
-    )
+  function login(){
+    dialog('管理员登录',field('email','邮箱',ADMIN_EMAIL,'required','email')+field('password','密码','','required autofocus autocomplete="current-password"','password'),'登录',async data=>{
+      const c=await sdk();
+      const email=String(data.get('email')).trim();
+      if(email.toLowerCase()!==ADMIN_EMAIL.toLowerCase()) fail('请使用管理员账号');
+      const {error}=await c.auth.signInWithPassword({email,password:String(data.get('password'))});
+      if(error) throw error;
+      await checkSession();
+      if(!admin) fail('管理员身份验证失败');
+      panel.close();
+    });
   }
   async function logout() {
     const { error } = await client.auth.signOut({ scope: 'local' })
@@ -1444,6 +1470,11 @@
     const keys = [
       ['Ctrl / ⌘ K', '搜索书签'],
       ['/', '聚焦搜索'],
+      ['← / →', '切换唱片（也可直接拖动封面）'],
+      ['Enter', '打开当前唱片'],
+      ['空格', '快速预览'],
+      ['字母 / 数字', '按名称或域名首字符定位（保留功能快捷键）'],
+      ['V', '切换唱片架和卡片'],
       ['T', '切换主题'],
       ['Esc', '关闭弹窗或清空搜索'],
       ['?', '快捷键'],
@@ -1463,7 +1494,7 @@
         esc(text('sidebar.tipTitle')) +
         '</strong><p>' +
         esc(text('sidebar.tipDesc')) +
-        '</p><small>最近访问只在本机保存，最多 50 条。可在最近访问中清空。</small>',
+        '</p>',
     )
   }
 
@@ -1596,18 +1627,19 @@
     const defaults = groupMap.has(scope) ? [scope] : []
     dialog(
       x ? '编辑书签' : '新增书签',
-      field('title', '名称', x?.title, 'required autofocus maxlength="80"') +
+      field('title', '名称', x?.title, 'autofocus maxlength="80" placeholder="留空自动使用域名"') +
         field('url', '链接', x?.url, 'required placeholder="https://example.com"', 'text') +
         field('desc', '简介', x?.description, 'maxlength="240"', 'textarea') +
         check('pinned', '置顶收藏', x?.is_pinned) +
         groupFields(x?.ids || defaults),
       '保存',
       async (data) => {
-        const title = data.get('title').trim(),
-          url = urlOf(data.get('url')),
+        const url = urlOf(data.get('url')),
+          title = data.get('title').trim() || (url ? new URL(url).hostname : ''),
           ids = data.getAll('group')
         if (!title) fail('请输入书签名称')
         if (!url) fail('请填写有效的 HTTP 或 HTTPS 链接')
+        if(books.some(b=>b.id!==x?.id&&b.href===url))fail('该网址已存在，请编辑原书签')
         const body = {
           title,
           url,
@@ -1622,7 +1654,7 @@
             icon_checked_at: null,
             icon_storage_path: null,
           })
-        await transaction(
+        const added = await transaction(
           async (record) => {
             if (x) {
               await patch(B, x.id, body)
@@ -1637,10 +1669,19 @@
                 ids.map((id) => linkRow(created.id, id)),
                 record,
               )
+              return String(created.id)
             }
           },
           x ? '书签已更新' : '已新增书签',
         )
+        if(added && bookMap.has(added) && !batch) {
+          if(!visible.some(item=>item.id===added))go('all',true)
+          if(!deck.hidden)setTrack(added)
+          else{
+            const node=results.querySelector('[data-book="'+CSS.escape(added)+'"]')
+            if(node)node.scrollIntoView({block:'nearest'})
+          }
+        }
       },
     )
   }
@@ -1739,6 +1780,7 @@
     needAdmin()
     batch = !batch
     selected.clear()
+    scroller.scrollTop=0
     draw()
   }
   function choose(id) {
@@ -2175,7 +2217,7 @@
         '</div>' +
         '<label class="field">导入 JSON 备份或浏览器书签 HTML</label><input type="file" class="file" id="file" accept=".json,.html,.htm,application/json,text/html">' +
         check('skip', '跳过已有网址', true) +
-        '<div class="preview" id="preview">选择文件后显示预览。</div>',
+        '<label class="field">或粘贴网址（每行一个）<textarea class="bulkUrls" id="bulkUrls" placeholder="https://example.com"></textarea></label><div class="preview" id="preview">选择文件或粘贴网址后显示预览。</div>',
       '确认导入',
       () => {
         if (!plan) fail('请先选择文件')
@@ -2205,6 +2247,8 @@
       submit.disabled = !items.length && !missing.length
     }
     $('[name=skip]').onchange = preview
+    $('#bulkUrls').oninput=()=>{++serial;parsed={categories:[],bookmarks:$('#bulkUrls').value.split(/\s+/).filter(Boolean).map(v=>({url:v,title:urlOf(v)?new URL(urlOf(v)).hostname:v}))};preview()}
+
     $('#file').onchange = async (e) => {
       const file = e.target.files[0],
         n = ++serial
@@ -2414,7 +2458,7 @@
     )
     if (ticket !== modalId || !panel.open) return
     checks.push(
-      ['实时订阅', live ? '已连接' : '暂未连接，定时同步中', live],
+      ['数据库','Supabase',fresh],
       ['管理员', admin ? '已登录' : '未登录', admin],
     )
     dialog(
@@ -2442,6 +2486,7 @@
   // 同一个弹出菜单服务所有卡片。支持键盘、复制、浏览器原生新标签和触摸。
   function cardMenu(anchor, x) {
     const entries = [
+      button('launch', '打开网站', 'open', '', x.id),
       button('copy', '复制链接', 'copy', '', x.id),
       button('detail', '书签详情', 'book', '', x.id),
     ]
@@ -2457,22 +2502,15 @@
   }
   function adminTools(anchor) {
     needAdmin()
-    const entries = [
-      ['add', '新增书签', 'add'],
-      ['groups', '整理分组', 'folder'],
-      ['newGroup', '新增分组', 'add'],
-      ['batch', batch ? '退出批量' : '批量管理', 'batch'],
-      ['backup', '导入与导出', 'storage'],
-      ['trash', '回收站', 'delete'],
-      ['icons', '修复图标', 'image'],
-      ['links', '检测当前链接', 'link'],
-      ['text', text('admin.textButton'), 'text'],
-      ['health', '系统检查', 'health'],
-      ['help', '快捷键', 'keyboard'],
-      ['account', text('admin.logoutButton'), 'user'],
+    const groups = [
+      ['收藏管理', [['add','新增书签','add'],['groups','整理分组','folder'],['newGroup','新增分组','add'],['batch',batch?'退出批量':'批量管理','batch']]],
+      ['数据维护', [['backup','导入与导出','storage'],['trash','回收站','delete'],['icons','修复图标','image'],['links','检测当前链接','link']]],
+      ['系统与账户', [['text',text('admin.textButton'),'text'],['health','系统检查','health'],['theme','切换主题','moon'],['help','快捷键','keyboard'],['account',text('admin.logoutButton'),'user']]]
     ]
-    menu(anchor, entries.map((args) => button(...args)).join(''))
+    dialog('管理中心','<div class="manageSummary"><span><strong>'+books.length+'</strong>书签</span><span><strong>'+groupMap.size+'</strong>分组</span></div><div class="manageHub">'+groups.map(([title,items])=>'<section><h3>'+esc(title)+'</h3>'+items.map(args=>button(...args)).join('')+'</section>').join('')+'</div>','',null,{wide:true,left:closeButton('关闭')})
+    panel.querySelector('.manageHub').addEventListener('click',e=>{if(e.target.closest('[data-do]'))panel.close()})
   }
+
   function batchMenu(anchor) {
     const actions = [
       ['append', '添加分组', 'add'],
@@ -2492,7 +2530,6 @@
     const run = () => {
       panel.close()
       for (const x of list) window.open(x.href, '_blank', 'noopener,noreferrer')
-      for (const x of list.slice(0, 50).reverse()) remember(x.id)
       notify('已请求打开 ' + list.length + ' 个网页。如有拦截，请允许弹出窗口。')
     }
     if (list.length > 12)
@@ -2501,15 +2538,27 @@
   }
   function theme() {
     const value = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
-    document.documentElement.dataset.theme = value
-    save('bookmark-theme', value)
-    $('#theme').innerHTML = icon(value === 'dark' ? 'sun' : 'moon')
+    const root = document.documentElement
+    root.classList.add('themeChanging')
+    root.dataset.theme = value
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('themeChanging')))
+    save('vinyl-house-theme', value)
+    $('#theme').innerHTML = '☷'
     mobile()
   }
-  function focusSearch() {
-    query.focus()
-    query.select()
+  function spotlight(){
+    if(panel.open||busy||document.querySelector('dialog[open]'))return;
+    hideMenu();const d=document.createElement('dialog');d.className='spotlight';d.innerHTML='<div class="spotHead">'+icon('search')+'<input aria-label="搜索全部书签" placeholder="搜索书签、域名或简介…"></div><div class="spotResults"></div><footer>↑ ↓ 选择 · Enter 定位 · Ctrl + Enter 打开 · Esc 关闭</footer>';
+    document.body.append(d);const input=d.querySelector('input'),list=d.querySelector('.spotResults');let matches=[],selected=0;
+    function mark(v){v=String(v||'');const q=input.value.trim(),i=q?v.toLowerCase().indexOf(q.toLowerCase()):-1;return i<0?esc(v):esc(v.slice(0,i))+'<mark>'+esc(v.slice(i,i+q.length))+'</mark>'+esc(v.slice(i+q.length))}
+    function render(){const q=input.value.trim().toLowerCase();const ids=new Set(filterBooks(books,q).map(x=>x.id));matches=books.filter(x=>ids.has(x.id)||[x.host,x.description,...x.names].some(v=>String(v||'').toLowerCase().includes(q))).slice(0,30);selected=0;paint()}
+    function paint(){list.innerHTML=matches.map((x,i)=>`<div class="spotRow" aria-selected="${i===selected}"><button type="button" data-i="${i}">${logo(x)}<span><strong>${mark(x.title)}</strong><small>${mark(x.host)} · ${mark(x.names.join(' / '))}</small><small>${mark(x.description)}</small></span></button><button type="button" data-open="${i}" aria-label="打开网站">↗</button></div>`).join('')||'<p>没有匹配的书签</p>';list.children[selected]?.scrollIntoView({block:'nearest'})}
+    function choose(i,open=false){const x=matches[i];if(!x)return;if(open){if(x.href)window.open(x.href,'_blank','noopener,noreferrer');return}d.close();if(batch)return;directory=false;query.value='';go('all',true);setTrack(x.id);stage.focus({preventScroll:true})}
+    input.addEventListener('input',render);d.addEventListener('keydown',e=>{e.stopPropagation();if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();if(matches.length){selected=(selected+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length;paint()}}else if(e.key==='Enter'){e.preventDefault();choose(selected,e.ctrlKey||e.metaKey)}});list.addEventListener('click',e=>{const b=e.target.closest('[data-i],[data-open]');if(b)choose(Number(b.dataset.i??b.dataset.open),b.hasAttribute('data-open'))});d.addEventListener('click',e=>{if(e.target===d)d.close()});d.addEventListener('close',()=>d.remove());d.showModal();render();input.focus()
   }
+  function focusSearch() { spotlight() }
+  query.addEventListener('click',spotlight)
+
   function clearSearch() {
     query.value = ''
     draw(true)
@@ -2533,7 +2582,419 @@
       $('[name=copy]').select()
     }
   }
+  // 唱片封面由固定的站点标识生成，不请求外部图片，也不增加数据库字段。
+  const deck = $('#deck'),
+    stage = $('#stage'),
+    rail = $('#rail'),
+    play = $('#play')
+  const vinylPalette = [
+    '#ff5428',
+    '#293326',
+    '#4233c6',
+    '#7965e4',
+    '#d33276',
+    '#c92239',
+    '#232126',
+    '#07835e',
+    '#306dc2',
+    '#ed652c',
+    '#702777',
+    '#046071',
+  ]
+  const coverCache = new WeakMap()
+  let directory = get(CACHE + '-view') === 'list',
+    currentId = '',
+    trackIndex = 0,
+    playlist = [],
+    trackMap = new Map()
+  let railStart = -1,
+    railEnd = -1,
+    swipe = null
+  const slotMap = new Map()
+  function vinylSeed(x) {
+    let h = 13
+    for (const c of x.host + '|' + x.id) h = (Math.imul(31, h) + c.charCodeAt(0)) >>> 0
+    return h
+  }
+  function vinylColor(x) {
+    const known = {
+      'zh.wikipedia.org': 6,
+      'figma.com': 0,
+      'notion.so': 1,
+      'github.com': 2,
+      'chatgpt.com': 7,
+      'translate.google.com': 8,
+      'xiaohongshu.com': 5,
+      'bilibili.com': 4,
+      'feishu.cn': 3,
+      'youtube.com': 6,
+      'zhihu.com': 8,
+    }
+    return vinylPalette[Object.hasOwn(known, x.host) ? known[x.host] : vinylSeed(x) % vinylPalette.length]
+  }
+  function sleeve(x) {
+    if (coverCache.has(x)) return coverCache.get(x)
+    const h = vinylSeed(x),
+      kind = h % 6,
+      turn = 4 + ((h >> 8) & 7)
+    const curves = Array.from({ length: 29 }, (_, i) => {
+      const angle = turn * i + (h % 180)
+      let shape, rotation=angle, shift=13
+      if(kind===0){shape=`<ellipse rx="${64+i*.8}" ry="${30+i*.7}"/>`;shift=22}
+      else if(kind===1){shape=`<rect x="-76" y="-48" width="152" height="96" rx="${12+i*.7}"/>`;shift=0}
+      else if(kind===2){shape=`<path d="M -92 0 Q -48 ${-70+i*3} 0 0 T 92 0"/>`;rotation=i*6;shift=0}
+      else if(kind===3){shape=`<path d="M 0 -94 Q ${40+i} -35 0 0 Q ${-40-i} 35 0 94 Q ${40+i} 35 0 0 Q ${-40-i} -35 0 -94Z"/>`;rotation=i*6.2;shift=0}
+      else if(kind===4){shape=`<ellipse rx="${35+i*2}" ry="${27+i*1.8}"/>`;rotation=i*8;shift=12}
+      else {shape=`<path d="M -85 ${i*5-70} L 85 ${70-i*5} M ${i*5-70} -85 L ${70-i*5} 85"/>`;rotation=h%90;shift=0}
+      return `<g transform="rotate(${rotation}) translate(${shift} 0)">${shape}</g>`
+    }).join('')
+    const s =
+      '<strong dir="auto" class="' +
+      (Array.from(x.title).length > 12 ? 'long' : '') +
+      '">' +
+      highlight(x, '').title +
+      '</strong>' +
+      '<svg aria-hidden="true" viewBox="0 0 226 226" fill="none" stroke="currentColor" stroke-width="1.12"><g transform="translate(113 113)">' +
+      curves +
+      '</g></svg>' + logo(x) + '<span class="coverDesc">'+esc(x.description||'')+'</span>' +
+      '<div class="sleeveFoot">' +
+      (x.is_pinned ? icon('star') : '') +
+      '<span class="cut">' +
+      esc(x.host) +
+      '</span></div>'
+    coverCache.set(x, s)
+    return s
+  }
+  let viewMotion = null, viewMotionToggle=false;
+  async function switchView() {
+    if (batch || viewMotion) return;
+    hideMenu();
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(directory && !reduce && !results.hidden){
+      // Synchronize the covered deck before revealing it, without moving the overlay.
+      viewMotionToggle=true;try{renderDeck(false)}finally{viewMotionToggle=false;}
+      viewMotion=results.animate([{transform:'translateY(0)'},{transform:'translateY(100%)'}],{duration:380,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+      try{await viewMotion.finished}catch{}
+      directory=false;
+      save(CACHE+'-view','deck');
+      viewMotionToggle=true;try{draw(false)}finally{viewMotionToggle=false;}
+      viewMotion.cancel();viewMotion=null;
+    }else{
+      directory=!directory;
+      save(CACHE+'-view',directory?'list':'deck');
+      viewMotionToggle=true;try{draw(false)}finally{viewMotionToggle=false;}
+      if(directory&&!reduce&&!results.hidden){
+        viewMotion=results.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+        const motion=viewMotion;
+        motion.finished.catch(()=>{}).finally(()=>{motion.cancel();if(viewMotion===motion)viewMotion=null});
+      }
+    }
+    scroller.scrollTop=0;
+  }
+  function revealInStrip(button) {
+    const box = button.parentElement,
+      a = button.getBoundingClientRect(),
+      b = box.getBoundingClientRect()
+    const delta = a.left < b.left + 12 ? a.left-b.left-12 : a.right > b.right-12 ? a.right-b.right+12 : 0
+    if(delta) box.scrollBy({left:delta,behavior:'smooth'})
+  }
+  function renderDeck(reset) {
+    const dock = $('#viewDock')
+    const mode = directory || batch ? 'list' : 'deck'
+    const idx = ['deck','list'].indexOf(mode)
+    dock.style.setProperty('--slide',idx*100+'px')
+    dock.style.setProperty('--index',idx)
+    for(const b of dock.children){b.setAttribute('aria-pressed',String(b.dataset.id===mode));b.disabled=batch}
+    const toggle = $('#switch')
+    toggle.innerHTML =
+      icon(directory ? 'book' : 'all') + '<span>' + (directory ? '唱片架' : '卡片') + '</span>'
+    toggle.title = toggle.ariaLabel = directory ? '显示唱片架（V）' : '显示卡片（V）'
+    toggle.disabled = batch
+    // Keep the underlying deck and its geometry frozen while the overlay is open.
+    const freezeDeck = directory && !batch && !viewMotionToggle && playlist.length > 0;
+    if (!freezeDeck) deck.hidden = batch || !ready || !visible.length
+    deck.inert = directory && !batch
+    const listing=directory||batch
+    document.body.classList.toggle('rack',!listing)
+    document.body.classList.toggle('launchpad',directory&&!batch)
+    document.body.classList.toggle('batchView',batch)
+    $('#banner').hidden=!listing
+    results.hidden=!deck.hidden && !directory
+    if(freezeDeck)return;
+    if(!reset && !deck.hidden && playlist.length && playlist.length===visible.length && visible.every(x=>trackMap.has(x.id)) && viewMotionToggle){return}
+    swipe = null
+    wheelTotal=0;cancelAnimationFrame(wheelFrame);wheelFrame=0;flowPos=flowTarget=0;flowLast=0
+    stage.classList.remove('dragging')
+    stage.style.removeProperty('--dx')
+    if (deck.hidden) {
+      if(reset) {currentId='';trackIndex=0}
+      playlist = []
+      trackMap.clear()
+      slotMap.clear()
+      rail.replaceChildren()
+      stage.replaceChildren()
+      return
+    }
+    playlist = Array.from(sections.values()).flatMap((s) => s.rows)
+    if (!playlist.length) playlist = visible
+    trackMap = new Map(playlist.map((x, i) => [x.id, i]))
+    trackIndex = reset ? 0 : (trackMap.get(currentId) ?? Math.min(trackIndex, playlist.length - 1))
+    railStart = -1
+    slotMap.clear()
+    stage.replaceChildren()
+    $('#playbar [data-do=prev]').innerHTML = icon('prev')
+    $('#playbar [data-do=forward]').innerHTML = icon('forward')
+    $('#deckMenu').innerHTML = icon('more')
+    $('#playbar [data-do=prev]').disabled = $('#playbar [data-do=forward]').disabled = playlist.length < 2
+    flowPos=flowTarget=trackIndex; paintTrack(); placeFlow()
+
+  }
+  // 仅维护中心和相邻各四张封面。快速翻动不会为整个收藏集创建 SVG。
+  function paintTrack() {
+    const l = playlist.length,
+      x = playlist[trackIndex]
+    if (!x) return
+    currentId = x.id
+    stage.style.setProperty('--ambient',vinylColor(x))
+    deck.style.setProperty('--track-accent',vinylColor(x))
+    const active = new Set()
+    for (let d = -Math.min(5, Math.floor((l - 1) / 2)); d <= Math.min(5, Math.floor(l / 2)); d++) {
+      const item = playlist[(trackIndex + d + l) % l]
+      active.add(item.id)
+      let tile = slotMap.get(item.id)
+      const entering = !tile
+      if (!tile) {
+        tile = document.createElement('button')
+        tile.className = 'sleeve'
+        tile.type = 'button'
+        tile.tabIndex = -1
+        tile.dataset.slot = item.id
+        tile.setAttribute('aria-label', item.title)
+        tile.style.setProperty('--color', vinylColor(item))
+        tile.innerHTML = sleeve(item)
+        slotMap.set(item.id, tile)
+        stage.append(tile)
+      }
+      const a = Math.abs(d)
+      const oldPos = Number(tile.style.getPropertyValue('--n'))
+      const jump = !entering && Math.abs(oldPos-d)>4
+      tile.classList.toggle('teleport',jump || entering)
+      tile.classList.toggle('buffer', a >= 5)
+      tile.classList.toggle('right', d > 0)
+      tile.classList.toggle('left', d < 0)
+      tile.style.setProperty('--n', d)
+      tile.style.setProperty('--a', a)
+      tile.style.setProperty('--r', Math.sign(d))
+      tile.style.zIndex = 10 - a
+      tile.setAttribute('aria-current', String(!d))
+      tile.title = d ? item.title : '打开 ' + item.title
+    }
+    for (const [id, el] of slotMap)
+      if (!active.has(id)) {
+        slotMap.delete(id)
+        el.style.pointerEvents='none'
+        el.remove()
+      }
+    play.innerHTML = '<span class="cut">' + esc(x.title) + '</span>' + icon('open')
+    play.title = x.title + ' · ' + x.host
+    if (x.href) {
+      play.href = x.href
+      play.dataset.visit = x.id
+      delete play.dataset.do
+    } else {
+      play.removeAttribute('href')
+      delete play.dataset.visit
+      play.dataset.do = 'invalid'
+    }
+    $('#deckMenu').dataset.id = x.id
+    $('#position').textContent = String(trackIndex + 1).padStart(2, '0') + ' / ' + String(l).padStart(2, '0')
+    $('#track').textContent = x.description || x.host
+    $('#track').title = x.description || x.host
+    if (
+      (trackIndex < railStart + 4 && railStart > 0) ||
+      (trackIndex >= railEnd - 4 && railEnd < l) ||
+      railStart < 0
+    ) {
+      railStart = Math.max(0, Math.min(trackIndex - 22, l - 45))
+      railEnd = Math.min(l, railStart + 45)
+      rail.innerHTML = playlist
+        .slice(railStart, railEnd)
+        .map(
+          (b) =>
+            '<button data-do="cue" data-id="' +
+            esc(b.id) +
+            '" aria-label="选择 ' +
+            esc(b.title) +
+            '" title="' +
+            esc(b.title) +
+            '">' +
+            logo(b) +
+            '</button>',
+        )
+        .join('')
+    }
+    rail.querySelector('[aria-current]')?.removeAttribute('aria-current')
+    const target = rail.children[trackIndex - railStart]
+    target.setAttribute('aria-current', 'true')
+    for(const b of rail.children){if(!b.dataset.label){b.dataset.label=b.title||bookMap.get(b.dataset.id)?.title||'';b.removeAttribute('title')}}
+    if(dockPointer!==null) dockUpdate(dockPointer)
+    if(!wheelFrame) revealInStrip(target)
+    placeFlow()
+  }
+  function step(n) {
+    if(deck.hidden||busy||playlist.length<2)return;
+    flowTarget+=n; startFlow();
+  }
+  function setTrack(id) {
+    if(deck.hidden||busy||!trackMap.has(id))return;
+    hideMenu();const l=playlist.length;let d=trackMap.get(id)-((Math.round(flowTarget)%l+l)%l);
+    if(d>l/2)d-=l;if(d< -l/2)d+=l;
+    flowTarget=Math.round(flowTarget)+d;startFlow();
+  }
+  function placeFlow(){
+    const l=playlist.length;if(!l)return;
+    const base=Math.round(flowPos), fraction=flowPos-base;
+    for(const [id,tile] of slotMap){
+      let d=trackMap.get(id)-((base%l+l)%l);
+      if(d>Math.floor(l/2))d-=l;if(d< -Math.floor((l-1)/2))d+=l;
+      d-=fraction;const a=Math.abs(d);
+      tile.style.setProperty('--n',d);tile.style.setProperty('--a',a);
+      tile.style.setProperty('--r',Math.max(-1,Math.min(1,d)));
+      tile.style.setProperty('--flowOpacity',Math.max(0,Math.min(1,(4.7-a)/.8)));
+      tile.style.zIndex=String(1000-Math.round(a*100));
+      tile.classList.toggle('buffer',a>4.4);
+    }
+  }
+  function startFlow(){if(!wheelFrame){flowLast=0;wheelFrame=requestAnimationFrame(drainWheel)}}
+  stage.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-slot]')
+    if (!btn || busy || Date.now() < ignoreUntil) return
+    if (btn.dataset.slot === currentId) play.click()
+    else setTrack(btn.dataset.slot)
+    stage.focus({ preventScroll: true })
+  })
+  let ignoreUntil = 0
+  stage.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || busy) return
+    ignoreUntil = 0
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+  })
+  stage.addEventListener('pointermove', (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return
+    const dx = e.clientX - swipe.x,
+      dy = e.clientY - swipe.y
+    if (!swipe.moved) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        swipe = null
+        ignoreUntil = Date.now() + 350
+        return
+      }
+      if (Math.abs(dx) < 8) return
+      try {
+        stage.setPointerCapture(e.pointerId)
+      } catch {}
+      stage.classList.add('dragging')
+      swipe.moved = true
+    }
+    stage.style.setProperty('--dx', Math.max(-130, Math.min(130, dx * 0.65)) + 'px')
+  })
+  function endSwipe(e) {
+    if (!swipe || swipe.id !== e.pointerId) return
+    const dx = e.clientX - swipe.x,
+      moved = swipe.moved
+    swipe = null
+    stage.classList.remove('dragging')
+    stage.style.removeProperty('--dx')
+    if (moved) ignoreUntil = Date.now() + 350
+    if (e.type === 'pointerup' && moved && Math.abs(dx) > 27) step(dx < 0 ? 1 : -1)
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    stage.addEventListener(name, endSwipe)
+
+  // 鼠标每格翻一张，触控板合并连续的小幅位移，保留浏览器缩放和弹窗滚动。
+  let wheelTotal=0,wheelFrame=0,flowPos=0,flowTarget=0,flowLast=0;
+  function drainWheel(now){
+    if(deck.hidden||!playlist.length||busy){wheelFrame=0;return}
+    const dt=flowLast?Math.min(40,now-flowLast):16.7;flowLast=now;
+    const delta=flowTarget-flowPos;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Continuous, non-overshooting interpolation. Every wheel delta contributes to the target.
+    flowPos+=reduced?delta:Math.sign(delta)*Math.min(Math.abs(delta),Math.max(.045,Math.abs(delta)*(1-Math.exp(-dt/115))),dt*.018);
+    if(Math.abs(flowTarget-flowPos)<.015)flowPos=flowTarget;
+    const l=playlist.length,idx=((Math.round(flowPos)%l)+l)%l;
+    if(idx!==trackIndex){trackIndex=idx;paintTrack()}else placeFlow();
+    if(flowPos!==flowTarget){wheelFrame=requestAnimationFrame(drainWheel)}else{wheelFrame=0;flowLast=0;const target=rail.querySelector('[aria-current]');if(target)revealInStrip(target)}
+  }
+  document.addEventListener('wheel',e=>{
+    if(directory||deck.hidden||document.querySelector('dialog[open]')||!pop.hidden||e.ctrlKey||e.metaKey||busy||playlist.length<2)return;
+    const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+    if((horizontal||e.shiftKey)&&e.target.closest('#rail,#groups,#quick'))return;
+    const delta=(horizontal?e.deltaX:e.deltaY)*(e.deltaMode===1?18:e.deltaMode===2?innerHeight:1);
+    if(!delta)return;e.preventDefault();wheelTotal+=delta;
+    const n=Math.trunc(wheelTotal/85);if(n){wheelTotal-=n*85;flowTarget+=n;startFlow()}
+  },{passive:false,capture:true});
+  // Continuous distance-based magnification with fixed hit targets and eased motion.
+  const dockTip=document.createElement('div');dockTip.id='dockTip';dockTip.hidden=true;document.body.append(dockTip)
+  let dockPointer=null,dockFrame=0,dockValues=new WeakMap()
+  function dockTick(){
+    dockFrame=0;const nodes=[...rail.children];if(!nodes.length||deck.hidden){dockTip.hidden=true;return}
+    const rect=rail.getBoundingClientRect(), size=nodes[0].offsetWidth, pitch=size+parseFloat(getComputedStyle(rail).columnGap), origin=rect.left+nodes[0].offsetLeft-rail.scrollLeft+size/2
+    const pos=dockPointer===null?-100:(dockPointer-origin)/pitch
+    let moving=false,closest=null,near=Infinity
+    const weights=nodes.map((_,i)=>Math.exp(-Math.pow((i-pos)/1.25,2)))
+    const extra=weights.map(w=>size*.65*w), total=extra.reduce((a,b)=>a+b,0);let offset=-total/2
+    nodes.forEach((node,i)=>{const w=weights[i], target=[1+.65*w,-5*w,offset+extra[i]/2];offset+=extra[i];const v=dockValues.get(node)||[1,0,0];for(let k=0;k<3;k++){v[k]+=(target[k]-v[k])*.24;if(Math.abs(target[k]-v[k])>.008)moving=true}dockValues.set(node,v);node.style.setProperty('--zoom',v[0]);node.style.setProperty('--lift',v[1]+'px');node.style.setProperty('--spread',v[2]+'px');node.style.zIndex=String(Math.round(w*20));if(Math.abs(i-pos)<near){near=Math.abs(i-pos);closest=node}})
+    if(dockPointer!==null&&closest&&near<.8){const r=closest.querySelector('.logo').getBoundingClientRect();dockTip.textContent=closest.dataset.label;dockTip.style.left=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2))+'px';dockTip.style.top=(r.top-9)+'px';dockTip.hidden=false}else dockTip.hidden=true
+    if(moving)dockFrame=requestAnimationFrame(dockTick)
+  }
+  function dockUpdate(x){dockPointer=x;if(!dockFrame)dockFrame=requestAnimationFrame(dockTick)}
+  rail.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)dockUpdate(e.clientX)})
+  rail.addEventListener('pointerleave',()=>dockUpdate(null));rail.addEventListener('focusout',()=>dockUpdate(null));rail.addEventListener('scroll',()=>{if(dockPointer!==null)dockUpdate(dockPointer)})
+  rail.addEventListener('click',e=>{const logo=e.target.closest('button')?.querySelector('.logo');if(logo){logo.classList.remove('dockBounce');void logo.offsetWidth;logo.classList.add('dockBounce')}})
+  function quickLook(){const x=bookMap.get(document.activeElement.closest('[data-book]')?.dataset.book||currentId);if(!x||panel.open||document.querySelector('dialog[open]'))return;const d=document.createElement('dialog');d.className='quickLook';d.innerHTML=logo(x)+'<h2>'+esc(x.title)+'</h2><p>'+esc(x.description||'暂无简介')+'</p><small>'+esc(x.host)+' · '+esc(x.names.join(' / '))+'</small><p>'+esc(x.url)+'</p>'+(x.href?'<a target="_blank" rel="noopener noreferrer" href="'+esc(x.href)+'">打开网站 ↗</a>':'');document.body.append(d);d.addEventListener('close',()=>d.remove());d.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Space'){e.preventDefault();d.close()}});d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal()}
+  deck.addEventListener('contextmenu', (e) => {
+    if (busy || e.shiftKey) return
+    const item = e.target.closest('[data-slot],[data-do=cue]')
+    if (!item) return
+    e.preventDefault()
+    const x=bookMap.get(item.dataset.slot || item.dataset.id); if(x) cardMenu(item,x)
+  })
+  rail.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.stopPropagation()
+      e.preventDefault()
+      step(e.key === 'ArrowRight' ? 1 : -1)
+      rail.querySelector('[aria-current]')?.focus({ preventScroll: true })
+    }
+  })
+  for (const strip of [rail, $('#groups'), $('#quick')]) {
+    strip.addEventListener(
+      'wheel',
+      (e) => {
+        if (e.defaultPrevented || e.shiftKey || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+        const before = strip.scrollLeft
+        strip.scrollLeft += e.deltaY
+        if (before !== strip.scrollLeft) e.preventDefault()
+      },
+      { passive: false },
+    )
+  }
+  window.addEventListener('resize', () => {
+    const target = rail.querySelector('[aria-current]')
+    if (!deck.hidden && target) revealInStrip(target)
+  })
+
   const actions = {
+    switchView: switchView,
+    viewTo: (el,id) => {
+      if(batch)return
+      if(directory===(id==='list'))return;
+      return switchView()
+    },
+    prev: () => step(-1),
+    forward: () => step(1),
+    cue: (el,id) => setTrack(id),
+
     close: () => panel.close(),
     home: () => go('all', true),
     scope: chooseScope,
@@ -2542,6 +3003,19 @@
       go(id)
     },
     theme,
+    control: () => {
+      const dark=document.documentElement.dataset.theme==='dark';
+      const tile=(action,glyph,title,sub,selected=false)=>'<button type="button" data-do="'+action+'" class="'+(selected?'selected':'')+'">'+icon(glyph)+'<span>'+title+'<small>'+sub+'</small></span></button>';
+      dialog('控制中心','<div class="controlTiles">'+tile('controlTheme','moon',dark?'深色外观':'浅色外观','切换外观',dark)+tile('controlSync','sync','连接状态',$('#sync').lastElementChild.textContent)+tile('controlFull','all','全屏模式','切换全屏')+tile('controlHelp','keyboard','快捷键','查看操作指南')+'</div>');
+      panel.classList.add('controlGlass');
+    },
+    controlSync:()=>{panel.close();actions.sync()},
+    controlFull:async()=>{panel.close();if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notify('当前浏览器不支持全屏')},
+    controlTheme:()=>{panel.close();theme()},
+    controlView:()=>{panel.close();switchView()},
+    controlSearch:()=>{panel.close();spotlight()},
+    controlHelp:()=>{panel.close();help()},
+    launch: (el,id,x) => {if(x?.href)window.open(x.href,'_blank','noopener,noreferrer')},
     search: focusSearch,
     clear: clearSearch,
     help,
@@ -2570,14 +3044,6 @@
       order = id
       draw(true)
     },
-    clearHistory: () =>
-      confirmAction('清空访问记录', '只清除此浏览器上的访问记录。', '清空', () => {
-        historyIds = []
-        save(CACHE + '-recent', '[]')
-        updateRecent()
-        panel.close()
-        go('recent')
-      }),
     more: (el, id, x) => cardMenu(el, x),
     copy: (el, id, x) => copy(x),
     detail: (el, id, x) =>
@@ -2647,14 +3113,12 @@
     upload: (el, id, x) => upload(x),
   }
   const publicActions = new Set(
-    'close home scope scopeTo theme search clear help open invalid density sync account next order orderTo clearHistory more copy detail'.split(
+    'control controlSync controlFull controlTheme controlView controlSearch controlHelp viewTo launch prev forward like cue switchView close home scope scopeTo theme search clear help open invalid density sync account next order orderTo clearHistory more copy detail'.split(
       ' ',
     ),
   )
   document.addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-do]')
-    const visit = event.target.closest('[data-visit]')
-    if (visit) remember(visit.dataset.visit)
     if (btn !== menuAnchor) hideMenu()
     if (!btn || busy) return
     const { do: key, id } = btn.dataset
@@ -2666,9 +3130,14 @@
       notify(describe(err))
     }
   })
-  results.addEventListener('auxclick', (event) => {
-    const link = event.target.closest('[data-visit]')
-    if (link && event.button === 1) remember(link.dataset.visit)
+  results.addEventListener('contextmenu', (event) => {
+    if (busy || batch || panel.open || event.shiftKey) return
+    const card = event.target.closest('.card')
+    if (!card) return
+    const x = bookMap.get(card.dataset.book), anchor = card
+    if (!x || !anchor) return
+    event.preventDefault()
+    cardMenu(anchor, x)
   })
   panel.addEventListener('submit', async (event) => {
     event.preventDefault()
@@ -2705,7 +3174,7 @@
   })
   document.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase()
-    if (e.isComposing) return
+    if (e.isComposing || e.defaultPrevented) return
     if (!pop.hidden) {
       if (key === 'escape') {
         e.preventDefault()
@@ -2722,6 +3191,7 @@
       if (key === 'tab') hideMenu()
     }
     if (panel.open || busy) return
+    if(directory&&!batch&&!e.target.closest('input,textarea,select,[contenteditable]')&&['arrowleft','arrowright','arrowup','arrowdown'].includes(key)){const links=[...results.querySelectorAll('.cardLink')];if(links.length){e.preventDefault();const i=links.indexOf(document.activeElement),n=key==='arrowleft'?-1:key==='arrowright'?1:key==='arrowup'?-launchCols:launchCols;if(i<0)links[0].focus();else if(i+n>=0&&i+n<links.length)links[i+n].focus();else if(Math.abs(n)===1){launchTurn(n);const next=[...results.querySelectorAll('.cardLink')];next[n>0?0:next.length-1]?.focus()}return}}
     if (key === 'escape') {
       if (batch) toggleBatch()
       else if (query.value) clearSearch()
@@ -2730,11 +3200,21 @@
     }
     if ((e.ctrlKey || e.metaKey) && key === 'k') {
       e.preventDefault()
-      focusSearch()
+      spotlight()
       return
     }
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]'))
       return
+    if(!pop.hidden) return
+    if(e.code==='Space'&&!batch&&(!e.target.closest('button,a')||e.target.closest('#stage,#rail,.cardLink'))&&!document.querySelector('dialog[open]')){e.preventDefault();quickLook();return}
+    if(key==='v' && !batch) { switchView(); return }
+    if (!deck.hidden && (key==='arrowleft'||key==='arrowright'||key==='enter')) {
+      if (key==='enter' && e.target.closest('a,button')) return
+      e.preventDefault()
+      if (key==='enter') play.click()
+      else { step(key==='arrowleft'?-1:1);stage.focus({preventScroll:true}) }
+      return
+    }
     if (e.target.matches('a[role=checkbox],a[data-do=invalid]') && [' ', 'enter'].includes(key)) {
       e.preventDefault()
       e.target.click()
@@ -2747,6 +3227,7 @@
       n: admin ? () => bookmarkForm() : null,
       b: admin ? toggleBatch : null,
     }[key]
+    if(!fn&&!deck.hidden&&/^[a-z0-9]$/.test(key)&&!e.target.closest('button,a')&&!document.querySelector('dialog[open]')){for(let j=1;j<=playlist.length;j++){const item=playlist[(trackIndex+j)%playlist.length];if(item.title.toLowerCase().startsWith(key)||item.host.toLowerCase().startsWith(key)){e.preventDefault();setTrack(item.id);break}}}
     if (fn) {
       e.preventDefault()
       try {
@@ -2763,9 +3244,11 @@
   })
   query.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing && !batch) {
+      e.preventDefault()
       cancelAnimationFrame(frame)
       draw(true)
-      if (visible.length === 1) results.querySelector('[data-visit]')?.click()
+      if (visible.length === 1) (deck.hidden ? results.querySelector('[data-visit]') : play)?.click()
+      else if(!deck.hidden) stage.focus({preventScroll:true})
       else results.querySelector('.cardLink')?.focus()
     }
   })
@@ -2812,7 +3295,7 @@
   }
   function start() {
     layout()
-    const saved = stored(CACHE, null) || migrateCache()
+    const saved = stored(CACHE + '-snapshot', null)
     if (saved?.data && Date.now() - saved.at < 864000000) {
       try {
         install(saved.data)
@@ -2829,3 +3312,4 @@
   }
   start()
 })()
+
