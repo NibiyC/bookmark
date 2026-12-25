@@ -1,441 +1,200 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bookmark Hub</title>
-  <meta name="description" content="Bookmark Hub" />
-  <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="./styles.css" />
-</head>
-
-<body>
-  <div id="themeOverlay" class="theme-overlay"></div>
-
-  <div class="page-wrap">
-    <div class="layout">
-      <aside class="sidebar">
-        <div class="sidebar-head">
-          <div class="brand">
-            <div class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M7 4.5c0-.83.67-1.5 1.5-1.5h7A1.5 1.5 0 0 1 17 4.5V21l-5-3-5 3V4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-              </svg>
-            </div>
-
-            <div class="brand-text">
-              <h1 id="brandTitle"></h1>
-              <p id="brandSubtitle"></p>
-            </div>
-          </div>
-
-          <div class="sidebar-section-head">
-            <span id="sidebarGroupTitle"></span>
-            <div class="sidebar-section-actions">
-              <button id="groupManageBtn" class="group-manage-btn hidden" type="button" aria-pressed="false">整理</button>
-              <button id="addCategoryBtn" class="add-category-btn hidden" type="button" aria-label="新增分组">＋</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="groupList" class="group-list"></div>
-
-        <div class="sidebar-foot">
-          <div id="sidebarLottieWrap" class="lottie-card hidden">
-            <div id="sidebarLottie" class="lottie-box"></div>
-          </div>
-
-          <div class="tip-card">
-            <strong id="sidebarTipTitle"></strong>
-            <p id="sidebarTipDesc"></p>
-          </div>
-        </div>
-      </aside>
-
-      <main class="main">
-        <header class="topbar">
-          <div class="topbar-main">
-            <label id="searchShell" class="search-shell search-name-only">
-              <svg class="search-icon" viewBox="0 0 24 24" fill="none">
-                <path d="M10.8 18.1a7.3 7.3 0 1 1 0-14.6 7.3 7.3 0 0 1 0 14.6ZM16.2 16.2l4.3 4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-
-              <input id="searchInput" type="search" autocomplete="off" />
-              <div id="groupFilterDropdown" class="group-filter-shell custom-group-filter" aria-label="按分组筛选">
-                <span class="group-filter-caption">分组</span>
-                <button id="groupFilterButton" class="group-filter-button" type="button" aria-haspopup="listbox" aria-expanded="false">
-                  <span id="groupFilterLabel">全部分组</span>
-                  <span class="group-filter-count">0</span>
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M4 6.2 8 10l4-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                </button>
-                <div id="groupFilterMenu" class="group-filter-menu" role="listbox" aria-label="选择分组"></div>
-                <input id="groupFilterSelect" type="hidden" value="全部" />
-              </div>
-              <span id="searchFeedback" class="search-feedback"></span>
-            </label>
-
-            <div id="cardDensityControl" class="top-density-control" aria-label="卡片密度切换"></div>
-          </div>
-
-          <div class="top-actions">
-            <button id="logoutBtn" class="hidden" type="button" aria-hidden="true" tabindex="-1" style="display:none!important"></button>
-
-            <button id="themeToggle" class="icon-btn theme-btn" type="button" aria-label="切换主题">
-              <span class="theme-knob">
-                <svg class="theme-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M12 4V2M12 22v-2M4.93 4.93 3.52 3.52M20.49 20.49l-1.42-1.42M4 12H2M22 12h-2M4.93 19.07l-1.41 1.42M20.49 3.51l-1.42 1.42M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
-                <svg class="theme-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M20.5 14.7A7.8 7.8 0 0 1 9.3 3.5a8.6 8.6 0 1 0 11.2 11.2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                </svg>
-              </span>
-            </button>
-
-            <button id="loginOpenBtn" class="top-admin-btn" type="button">管理员登录</button>
-          </div>
-        </header>
-
-        <section class="titlebar">
-          <div class="page-title">
-            <h2 id="currentTitle"></h2>
-            <p id="currentSubtitle"></p>
-          </div>
-
-          <div class="title-actions">
-            <div class="hero-status-row" aria-label="状态信息">
-              <div class="badge">
-                <span id="realtimeDot" class="dot"></span>
-                <span id="syncStatus"></span>
-              </div>
-              <button id="adminBadge" class="badge admin-badge admin-mode-badge" type="button"></button>
-            </div>
-
-            <div class="hero-action-panel">
-              <div class="hero-action-group hero-action-primary" data-group-label="常用操作">
-                <button id="addOpenBtn" class="primary-btn hero-add-btn hidden" type="button"></button>
-                <button id="groupOpenBtn" class="ghost-btn group-open-btn" type="button">一键打开本组</button>
-                <button id="batchToggleBtn" class="ghost-btn batch-toggle-btn hidden" type="button" aria-pressed="false">批量管理</button>
-                <button id="repairIconBtn" class="ghost-btn hidden" type="button">修复图标</button>
-              </div>
-
-              <div class="hero-action-group hero-action-admin" data-group-label="管理工具">
-                <button id="importExportBtn" class="ghost-btn hidden" type="button">导入导出</button>
-                <button id="trashOpenBtn" class="ghost-btn hidden" type="button">回收站</button>
-                <button id="textOpenBtn" class="ghost-btn hidden" type="button"></button>
-                <button id="systemCheckBtn" class="ghost-btn subtle-admin-btn hidden" type="button">系统检查</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div id="setupNotice" class="notice hidden">
-          <strong id="setupNoticeTitle"></strong>
-          <span id="setupNoticeDesc"></span>
-        </div>
-
-        <section class="experience-strip" aria-hidden="true">
-          <div class="intro-card">
-            <div class="intro-copy">
-              <strong id="introTitle"></strong>
-              <span id="introDesc"></span>
-            </div>
-
-            <div id="introLottieWrap" class="intro-lottie-wrap hidden" aria-hidden="true">
-              <div id="introLottie" class="lottie-box"></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="content-area">
-          <section id="batchToolbar" class="batch-toolbar hidden" aria-label="批量管理工具栏">
-            <div class="batch-toolbar-main">
-              <strong id="batchCount">已选择 0 个书签</strong>
-              <span>可批量添加分组、移除分组或删除书签。</span>
-            </div>
-            <div class="batch-toolbar-actions">
-              <button id="batchSelectVisibleBtn" class="ghost-btn compact-btn" type="button">选择当前分组</button>
-              <button id="batchClearBtn" class="ghost-btn compact-btn" type="button">清空选择</button>
-              <button id="batchExitBtn" class="ghost-btn compact-btn cancel-mode" type="button">取消批量</button>
-              <button id="batchAddGroupBtn" class="ghost-btn compact-btn" type="button">添加分组</button>
-              <button id="batchReplaceGroupBtn" class="ghost-btn compact-btn" type="button">替换分组</button>
-              <button id="batchRemoveGroupBtn" class="ghost-btn compact-btn" type="button">移除分组</button>
-              <button id="batchPinBtn" class="ghost-btn compact-btn" type="button">置顶</button>
-              <button id="batchUnpinBtn" class="ghost-btn compact-btn" type="button">取消置顶</button>
-              <button id="batchRefreshIconBtn" class="ghost-btn compact-btn" type="button">修复图标</button>
-              <button id="batchExportBtn" class="ghost-btn compact-btn" type="button">导出选中</button>
-              <button id="batchDeleteBtn" class="ghost-btn compact-btn danger" type="button">删除</button>
-            </div>
-          </section>
-
-          <section id="emptyState" class="empty-state hidden">
-            <div id="emptyLottieWrap" class="empty-lottie-wrap hidden" aria-hidden="true">
-              <div id="emptyLottie" class="lottie-box"></div>
-            </div>
-
-            <h3 id="emptyTitle"></h3>
-            <p id="emptyDesc"></p>
-          </section>
-
-          <section id="bookmarkGrid" class="grid"></section>
-        </section>
-      </main>
-    </div>
-  </div>
-
-  <dialog id="loginDialog" class="dialog">
-    <form id="loginForm" method="dialog" class="dialog-card">
-      <div class="dialog-head">
-        <div>
-          <h3 id="loginDialogTitle"></h3>
-          <p id="loginDialogDesc"></p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <label class="field">
-        <span id="loginEmailLabel"></span>
-        <input id="loginEmail" type="email" required />
-      </label>
-
-      <label class="field">
-        <span id="loginPasswordLabel"></span>
-        <input id="loginPassword" type="password" required />
-      </label>
-
-      <div class="dialog-actions">
-        <button id="loginCancelBtn" class="ghost-btn" type="button" data-close-dialog></button>
-        <button id="loginSubmitBtn" class="primary-btn" type="submit"></button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="bookmarkDialog" class="dialog">
-    <form id="bookmarkForm" method="dialog" class="dialog-card">
-      <div class="dialog-head">
-        <div>
-          <h3 id="formTitle"></h3>
-          <p id="bookmarkFormDesc"></p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <input id="bookmarkId" type="hidden" />
-
-      <label class="field">
-        <span id="bookmarkNameLabel"></span>
-        <input id="titleInput" type="text" required maxlength="80" />
-      </label>
-
-      <label class="field">
-        <span id="bookmarkUrlLabel"></span>
-        <input id="urlInput" type="url" required />
-      </label>
-
-      <label class="field">
-        <span id="bookmarkDescLabel"></span>
-        <textarea id="descriptionInput" maxlength="240"></textarea>
-      </label>
-
-      <div class="field">
-        <span id="bookmarkCategoryLabel"></span>
-        <div id="categoryInput" class="category-check-list" role="group" aria-label="书签分组"></div>
-        <p class="field-hint">一个书签可以同时放进多个分组。</p>
-      </div>
-
-      <div class="dialog-actions">
-        <button id="bookmarkCancelBtn" class="ghost-btn" type="button" data-close-dialog></button>
-        <button id="bookmarkSaveBtn" class="primary-btn" type="submit"></button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="categoryDialog" class="dialog">
-    <form id="categoryForm" method="dialog" class="dialog-card">
-      <div class="dialog-head">
-        <div>
-          <h3 id="categoryFormTitle"></h3>
-          <p id="categoryFormDesc"></p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <input id="categoryIdInput" type="hidden" />
-      <input id="categoryOldNameInput" type="hidden" />
-
-      <label class="field">
-        <span id="categoryNameLabel"></span>
-        <input id="categoryNameInput" type="text" required maxlength="40" />
-      </label>
-
-      <div class="field">
-        <span>分组图标</span>
-        <input id="categoryIconInput" type="hidden" value="paw-cat" />
-        <div id="categoryIconList" class="icon-choice-list" role="radiogroup" aria-label="分组图标"></div>
-      </div>
-
-      <div class="dialog-actions">
-        <button id="categoryCancelBtn" class="ghost-btn" type="button" data-close-dialog></button>
-        <button id="categorySaveBtn" class="primary-btn" type="submit"></button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="batchCategoryDialog" class="dialog">
-    <form id="batchCategoryForm" method="dialog" class="dialog-card">
-      <div class="dialog-head">
-        <div>
-          <h3 id="batchCategoryTitle">批量修改分组</h3>
-          <p id="batchCategoryDesc">选择要处理的分组。</p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <input id="batchCategoryMode" type="hidden" />
-      <div id="batchCategoryList" class="category-check-list batch-category-list" role="group" aria-label="批量分组"></div>
-
-      <div class="dialog-actions">
-        <button id="batchCategoryCancelBtn" class="ghost-btn" type="button" data-close-dialog>取消</button>
-        <button id="batchCategorySaveBtn" class="primary-btn" type="submit">确认修改</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="importExportDialog" class="dialog import-export-dialog">
-    <form id="importExportForm" method="dialog" class="dialog-card import-export-card">
-      <div class="dialog-head">
-        <div>
-          <h3>导入 / 导出</h3>
-          <p>支持导出备份，也可以导入本平台 JSON 或 Chrome 书签 HTML。</p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <section class="io-panel">
-        <div class="io-block">
-          <strong>导出当前数据</strong>
-          <p>导出会包含书签、分组、多分组关系和图标地址。</p>
-          <div class="io-actions">
-            <button id="exportJsonBtn" class="ghost-btn compact-btn" type="button">导出 JSON</button>
-            <button id="exportCsvBtn" class="ghost-btn compact-btn" type="button">导出 CSV</button>
-          </div>
-        </div>
-
-        <div class="io-block">
-          <strong>导入书签</strong>
-          <p>可以选择本平台 JSON 备份，或浏览器导出的 bookmarks.html。</p>
-          <label class="import-file-box">
-            <input id="importFileInput" type="file" accept=".json,.html,.htm,application/json,text/html" />
-            <span>选择 JSON / HTML 文件</span>
-          </label>
-          <label class="import-option">
-            <input id="importSkipDuplicates" type="checkbox" checked />
-            <span>跳过已存在的网址</span>
-          </label>
-          <div id="importStatus" class="import-status">尚未选择文件。</div>
-          <div id="importPreview" class="import-preview hidden"></div>
-        </div>
-      </section>
-
-      <div class="dialog-actions">
-        <button class="ghost-btn" type="button" data-close-dialog>取消</button>
-        <button id="importRunBtn" class="primary-btn" type="submit" disabled>确认导入</button>
-      </div>
-    </form>
-  </dialog>
-
-
-  <dialog id="trashDialog" class="dialog trash-dialog">
-    <form id="trashForm" method="dialog" class="dialog-card trash-card">
-      <div class="dialog-head">
-        <div>
-          <h3>回收站</h3>
-          <p>删除的书签会先放在这里，你可以恢复或彻底删除。</p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <div id="trashStatus" class="trash-status">正在读取回收站...</div>
-      <div id="trashList" class="trash-list"></div>
-
-      <div class="dialog-actions">
-        <button id="trashEmptyBtn" class="ghost-btn danger" type="button">清空回收站</button>
-        <button class="primary-btn" type="button" data-close-dialog>关闭</button>
-      </div>
-    </form>
-  </dialog>
-
-
-  <dialog id="systemCheckDialog" class="dialog system-check-dialog">
-    <form id="systemCheckForm" method="dialog" class="dialog-card system-check-card">
-      <div class="dialog-head">
-        <div>
-          <h3>系统检查</h3>
-          <p>检查数据库字段、关联表、页面文案、Realtime 状态和当前管理员权限。</p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <div id="systemCheckSummary" class="system-check-summary">点击下方按钮开始检查。</div>
-      <div id="systemCheckList" class="system-check-list"></div>
-
-      <div class="dialog-actions">
-        <button class="ghost-btn" type="button" data-close-dialog>关闭</button>
-        <button id="systemCheckRunBtn" class="primary-btn" type="button">开始检查</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="errorDialog" class="dialog error-dialog">
-    <form method="dialog" class="dialog-card error-card">
-      <div class="dialog-head">
-        <div>
-          <h3 id="errorDialogTitle">出现问题</h3>
-          <p id="errorDialogMessage">操作没有完成。</p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <div id="errorDialogDetail" class="error-detail hidden"></div>
-      <div id="errorDialogFix" class="error-fix hidden"></div>
-
-      <div class="dialog-actions">
-        <button class="primary-btn" type="button" data-close-dialog>知道了</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="textDialog" class="dialog text-dialog">
-    <form id="textForm" method="dialog" class="dialog-card text-dialog-card">
-      <div class="dialog-head">
-        <div>
-          <h3 id="textFormTitle"></h3>
-          <p id="textFormDesc"></p>
-        </div>
-
-        <button class="close-btn" type="button" data-close-dialog>×</button>
-      </div>
-
-      <div id="textList" class="text-list"></div>
-
-      <div class="dialog-actions">
-        <button id="textCancelBtn" class="ghost-btn" type="button" data-close-dialog></button>
-        <button id="textSaveBtn" class="primary-btn" type="submit"></button>
-      </div>
-    </form>
-  </dialog>
-
-  <div id="toast" class="toast hidden"></div>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>书签小屋</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%233969f4' d='M2 16 20 1 38 16V36H2Z'/%3E%3Cpath fill='white' d='M14 15h12v16l-6-4-6 4z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    try {
+      if (localStorage.getItem('bookmark-theme') === 'dark') document.documentElement.dataset.theme = 'dark'
+    } catch {}
+  </script>
   <script defer src="./app.js"></script>
+</head>
+<body>
+  <aside id="sidebar">
+    <button class="brand" data-do="home" title="书签小屋">
+      <svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
+        <defs><linearGradient id="ink" x2=".6" y2="1"><stop stop-color="#649eff"/><stop offset="1" stop-color="#3158ef"/></linearGradient></defs>
+        <path fill="url(#ink)" d="M3 18 18 4a6 6 0 0 1 8 0l15 14q2 2 1 5t-4 2v10q0 6-6 6H12q-6 0-6-6V25q-3 1-4-2t1-5"/>
+        <path fill="white" d="M15 17q0-2 2-2h10q2 0 2 2v15l-7-4.5-7 4.5Z"/>
+      </svg>
+      <span id="brand">书签小屋</span>
+    </button>
+    <nav id="quick" aria-label="快捷访问"></nav>
+    <div class="groupTitle">
+      <span id="groupTitle">分组</span>
+      <div class="tools admin" id="groupTools"></div>
+    </div>
+    <nav id="groups" aria-label="书签分组"></nav>
+    <div class="sideFoot">
+      <svg class="mascot" viewBox="0 0 190 114" aria-hidden="true">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse fill="#87a8f6" opacity=".19" cx="95" cy="103" rx="81" ry="6"/>
+          <path stroke="#92b5ff" stroke-width="2" d="M27 96q-3-19-12-25m11 21q0-9 7-12"/>
+          <path fill="#95b9ff" d="M24 84q-15-4-13-18 12 4 13 18M27 90q2-12 12-13-1 11-12 13M23 94Q8 93 7 82q12 2 16 12"/>
+          <g stroke="#33559e" stroke-width="2">
+            <path fill="#80afff" d="M39 86h107q12 0 11 9t-11 8H39Z"/>
+            <path fill="#fff" d="M39 89h95q-4 7 0 11H39q-6-6 0-11Z"/>
+            <path fill="#426ffb" d="M151 71H54q-13 0-13 9t13 8h97Z"/>
+            <path fill="#fff" d="M150 74H68q4 6 0 11h82q-4-6 0-11Z"/>
+            <path stroke="#ccd9f8" d="M73 80h48m-74 14h54"/>
+            <path fill="#ffb55b" stroke="#d67a37" d="M108 78h10v15l-5-4-5 4z"/>
+          </g>
+          <g stroke="#344d7a" stroke-width="2.2">
+            <path fill="#fffcf7" d="M71 68C59 34 93 22 118 31q19 5 22 20c10-1 12-7 17-4 8 6-2 22-23 23Z"/>
+            <path fill="#ffb464" stroke="none" d="M93 30q25-5 37 9c-18 3-7 17-25 16Q86 54 93 30"/>
+            <path fill="#fffdfa" d="M42 48q-3-23 3-24l16 11q5-2 14-1l15-11q5-1 4 23c19 32-55 35-56 14q0-6 4-12Z"/>
+            <path fill="#ffba6f" stroke="none" d="m44 47 1-21 15 10q12-3 16 0-3 11-17 13-13 2-15-2"/>
+            <path fill="#f49a8a" stroke="none" d="m48 41-1-9 8 6m28 0 7-8v11"/>
+            <path d="M49 54q4 5 8 0m19 0q4 5 8 0m-22 4q2 4 5 0 3 4 5 0m-6-2h2m-26 4-10-2m12 6-9 3m56-7 10-3m-10 7 9 2"/>
+            <path stroke="#ffa8a4" stroke-width="3" d="M48 60h4m30 0h4"/>
+            <path fill="#fffdfa" d="M45 74q-1-10 8-10t8 10q-10 5-16 0ZM80 74q-2-10 7-10t8 10q-7 5-15 0Z"/>
+            <path fill="#ffb768" d="M139 51q-7 7-12 6c-8-1-10 8-4 12q14 6 28-4"/>
+          </g>
+          <path class="sleep" stroke="#799ef1" stroke-width="2.6" d="M100 21h7l-7 7h7m5-19h10l-10 11h10"/>
+          <path fill="#ffc554" d="m23 41 2 6 5 2-5 2-2 6-2-6-5-2 5-2m140-24 2 7 6 2-6 2-2 6-2-6-6-2 6-2"/>
+        </g>
+      </svg>
+      <button id="help" data-do="help" class="navItem"></button>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="searchBox" role="search">
+        <span data-svg="search"></span>
+        <input id="query" type="search" aria-label="搜索书签名称、拼音或首字母" placeholder="搜索书签名称、拼音或首字母" autocomplete="off" maxlength="160">
+        <kbd id="shortcut">Ctrl K</kbd>
+        <button id="scope" data-do="scope" aria-haspopup="true"></button>
+      </div>
+      <div class="tools density" id="density" role="group" aria-label="卡片密度"></div>
+      <button class="round" id="theme" data-do="theme" aria-label="切换主题"></button>
+      <button class="primary" id="account" data-do="account"></button>
+    </header>
+
+    <section id="banner">
+      <svg class="landscape" viewBox="0 0 820 200" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+        <defs>
+          <linearGradient id="hill" x2="0.1" y2="1">
+            <stop stop-color="#b4e481"/><stop offset="1" stop-color="#64c594"/>
+          </linearGradient>
+          <linearGradient id="roof" x2="0" y2="1">
+            <stop stop-color="#5398ff"/><stop offset="1" stop-color="#3265d9"/>
+          </linearGradient>
+          <g id="spruce">
+            <path d="M0 0v-24" stroke="#956946" stroke-width="4"/>
+            <path d="M0-73-13-43h6l-12 20h9l-13 15q23 6 46 0L10-23h9L7-43h6Z" fill="currentColor"/>
+            <path d="M0-73 13-43H7l12 20h-9L23-8Q10-5 0-5Z" fill="#15547e" opacity=".18"/>
+          </g>
+          <g id="cloud" fill="#fff"><path d="M0 0q2-15 20-15c-1-22 33-32 46-11q23-6 26 11 22 0 24 15Z"/></g>
+          <g id="bush" fill="currentColor"><path d="M0 0c0-14 10-18 16-15 4-19 30-19 32-1q18-4 19 16Z"/></g>
+          <g id="flower">
+            <path d="M0 0v10m0-4 4-3" fill="none" stroke="#42a581" stroke-width="1.3"/>
+            <path fill="white" d="M0-2C-5-8-7-1-3 0-8 4-2 7 0 3 3 8 8 4 4 0 8-3 4-7 0-2Z"/><circle r="2.1" fill="#ffbd30"/>
+          </g>
+          <g id="glass" stroke="#655547" stroke-width="2">
+            <rect width="24" height="28" rx="2" fill="#ffcd66"/>
+            <path d="M12 1v26M1 13h22"/>
+            <path d="M-3 29h30" stroke-width="4" stroke-linecap="round" stroke="#c58552"/>
+          </g>
+          <g id="post" fill="#fff8df"><path d="M-3 1v-23l3-4 3 4V1Z"/></g>
+        </defs>
+        <g class="sky">
+          <use href="#cloud" transform="translate(100 96) scale(.64)" opacity=".7"/>
+          <use href="#cloud" transform="translate(377 69) scale(.83)" opacity=".92"/>
+          <use href="#cloud" transform="translate(645 85) scale(1.1)" opacity=".8"/>
+          <use href="#cloud" transform="translate(272 110) scale(.39)" opacity=".9"/>
+          <use href="#cloud" transform="translate(770 48) scale(.78)" opacity=".96"/>
+          <g class="sun">
+            <circle cx="407" cy="44" r="28" fill="#fff8d0" opacity=".45"/>
+            <circle cx="407" cy="44" r="20" fill="#ffda7d"/>
+          </g>
+          <path class="luna" d="M414 19a22 22 0 1 0 18 35q-29 3-18-35M260 23l2 5 5 2-5 2-2 5-2-5-5-2 5-2M711 28l2 4 4 2-4 1-2 5-2-5-4-1 4-2" fill="#fff7c5"/>
+          <path d="M31 120c66 1 153-21 144-55-9-33-55 8-13 20 41 12 80-10 109-31" fill="none" stroke="#79a7ea" stroke-width="2" stroke-dasharray="5 7" stroke-linecap="round"/>
+          <g transform="translate(264 43) rotate(-13)" class="plane">
+            <path d="M0 1 59-4 27 16Z" fill="#75aaff"/><path d="m19 11-2 18L59-4Z" fill="#3668cf"/>
+            <path d="M17 29 26 13 59-4Z" fill="#98bcff"/><path d="M24 13 59-4 39 26Z" fill="#498afa"/>
+          </g>
+          <path d="M462 33q6-1 10 5 2-7 9-8m-36 15q4-1 7 4 2-5 6-6m198-5q4-1 8 4 3-6 8-6" fill="none" stroke="#6093c3" stroke-linecap="round" stroke-width="2"/>
+        </g>
+        <g class="earth">
+          <path fill="#b5dcfa" d="M140 200Q276 70 340 127q42-54 56-41l53 38 63-50 178 42q80-46 130-48v132"/>
+          <path fill="#8dc8ef" d="M240 200Q336 81 389 120L472 83q25-20 71 27 49-6 95 20l96-35 86 17v88"/>
+          <path fill="#7fccc1" d="M220 200q132-108 218-66 84-49 189 1 106-30 193-43v108"/>
+          <path fill="#98d8ab" d="M60 200Q291 99 467 158q130-50 353-26v68"/>
+          <g color="#58b394">
+            <use href="#spruce" transform="translate(338 164) scale(.41)"/><use href="#spruce" transform="translate(355 161) scale(.6)"/>
+            <use href="#spruce" transform="translate(376 164) scale(.37)"/><use href="#spruce" transform="translate(675 145) scale(.78)"/>
+            <use href="#spruce" transform="translate(761 157) scale(.79)"/><use href="#spruce" transform="translate(792 154) scale(.7)"/>
+          </g>
+          <path fill="url(#hill)" d="M0 200q141-41 253-27c195-26 230-51 398-37q88 11 169 10v54Z"/>
+          <path fill="#bfeb8c" d="M266 200q225-32 277-53c124 3 197-15 277 17v36Z"/>
+          <path fill="#ffe3ad" d="M551 143q-74 18-9 24t-9 33h97q-8-29-69-36t2-21Z"/>
+          <g color="#288d81">
+            <use href="#spruce" transform="translate(438 151) scale(.93)"/>
+            <use href="#spruce" transform="translate(465 151) scale(1.36)"/>
+            <use href="#spruce" transform="translate(720 154) scale(1.36)"/>
+            <use href="#spruce" transform="translate(749 160) scale(1.13)" color="#45ad80"/>
+          </g>
+          <path d="M640 134h118m-118 9h118m-354-2h106m-106 10h106" stroke="#fff8df" stroke-width="5"/>
+          <use href="#post" x="664" y="152"/><use href="#post" x="686" y="152"/><use href="#post" x="708" y="152"/>
+          <use href="#post" x="730" y="152"/><use href="#post" x="414" y="159"/><use href="#post" x="436" y="159"/>
+          <use href="#post" x="458" y="159"/><use href="#post" x="480" y="159"/>
+          <ellipse cx="575" cy="149" rx="114" ry="10" fill="#66b988" opacity=".5"/>
+          <g class="house">
+            <path d="M499 95 549 49h63l40 46v51H499Z" fill="#ffdfa4"/>
+            <path d="M611 42h19v37h-19Z" fill="#d87c52"/>
+            <path d="M608 42h25" stroke="#994f3c" stroke-width="7" stroke-linecap="round"/>
+            <path d="M621 28c-14-16 20-9 7-21" fill="none" stroke="white" stroke-linecap="round" stroke-width="9" opacity=".72"/>
+            <path d="M550 46h71l44 52h-68Z" fill="url(#roof)"/>
+            <path stroke="#96caff" stroke-width="2" opacity=".52" d="M567 46l46 52m-28-52 46 52m-28-52 46 52"/>
+            <path d="M598 98h66" fill="none" stroke="#254f9f" stroke-linecap="round" stroke-width="7"/>
+            <path d="M499 95 550 50l48 45v51h-99Z" fill="#fffbdf"/>
+            <path d="M489 99 550 43l56 56" fill="none" stroke="#2c55a7" stroke-linejoin="round" stroke-width="10" stroke-linecap="round"/>
+            <path d="M487 95 550 39l57 56" fill="none" stroke="#508dff" stroke-linejoin="round" stroke-width="7" stroke-linecap="round"/>
+            <path d="M506 96 550 57l40 39" fill="none" stroke="#f1ca90" stroke-width="4"/>
+            <circle cx="550" cy="82" r="11" fill="#784e3b"/><circle cx="550" cy="82" r="8" fill="#ffca50"/>
+            <path d="M550 73v18m-9-9h18" stroke="#935e3a" stroke-width="2"/>
+            <path d="M537 146v-28a13 13 0 0 1 26 0v28Z" fill="#bd734a" stroke="#915430" stroke-width="3"/>
+            <circle cx="557" cy="131" r="2" fill="#ffe381"/>
+            <path d="M533 147h34m-37 4h40" stroke="#e3ab72" stroke-width="4" stroke-linecap="round"/>
+            <use href="#glass" transform="translate(509 109) scale(.79)"/><use href="#glass" transform="translate(572 109) scale(.78)"/>
+            <use href="#glass" x="613" y="109"/>
+          </g>
+          <g color="#52b779"><use href="#bush" x="448" y="155"/><use href="#bush" x="628" y="152"/></g>
+          <g color="#89d455"><use href="#bush" transform="translate(485 155) scale(.7)"/><use href="#bush" transform="translate(579 150) scale(.64)"/></g>
+          <path d="M0 200q140-27 235-16 100-37 208-4l76 20Zm633 0q99-53 187-56v56Z" fill="#81cd71"/>
+          <g color="#42ad82"><use href="#bush" x="714" y="194"/><use href="#bush" x="756" y="178"/><use href="#bush" transform="translate(773 195) scale(1.55)"/></g>
+          <path d="M178 200q132-40 266 0m192 0q96-34 184-15v15Z" fill="#52b987"/>
+          <use href="#flower" x="367" y="180"/><use href="#flower" x="380" y="190"/><use href="#flower" x="450" y="183"/>
+          <use href="#flower" x="675" y="184"/><use href="#flower" x="704" y="177"/><use href="#flower" x="770" y="188"/>
+          <g fill="#ffde58">
+            <circle cx="325" cy="186" r="4"/><circle cx="393" cy="182" r="3"/><circle cx="438" cy="191" r="4"/>
+            <circle cx="661" cy="191" r="3"/><circle cx="718" cy="182" r="3"/><circle cx="758" cy="179" r="4"/>
+          </g>
+        </g>
+      </svg>
+      <div class="title">
+        <h1 id="title">全部书签</h1>
+        <p id="count" aria-live="polite">正在读取书签…</p>
+        <div class="tools" id="actions"></div>
+      </div>
+      <button id="sync" data-do="sync" title="重新同步" aria-label="重新同步"><i></i><span>连接中</span></button>
+    </section>
+    <div id="batch" hidden></div>
+    <div id="scroll" tabindex="0" aria-label="书签列表">
+      <div id="results"></div>
+    </div>
+  </main>
+  <nav id="mobile" aria-label="底部导航"></nav>
+  <div id="pop" hidden></div>
+  <dialog id="panel" aria-labelledby="panelTitle"></dialog>
+  <div id="notice" role="status" hidden></div>
+  <noscript>请启用 JavaScript 后打开书签小屋。</noscript>
 </body>
 </html>
