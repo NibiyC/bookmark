@@ -1,86 +1,107 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="referrer" content="no-referrer">
-  <meta name="color-scheme" content="light dark">
-  <title>书签小屋</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ef592b' d='M4 2h16v21l-8-5-8 5Z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
-  <script>
-    try {
-      if (localStorage.getItem('vinyl-house-theme') === 'dark') document.documentElement.dataset.theme = 'dark'
-    } catch {}
-  </script>
-  
-
-</head>
-<body>
-  <main class="workspace">
-    <header>
-      <button class="brand" data-do="home" title="书签小屋">
-        <span class="brandMark" aria-hidden="true"><svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="currentColor" d="M4 4Q4 2 6 2H18Q20 2 20 4V22L12 17 4 22Z"/></svg></span>
-        <span id="brand">书签小屋</span>
-      </button>
-      <div class="searchBox" role="search">
-        <span data-svg="search"></span>
-        <input id="query" type="search" aria-label="搜索书签名称、拼音或首字母" placeholder="搜索书签名称、拼音或首字母" autocomplete="off" maxlength="160">
-        <kbd id="shortcut">Ctrl K</kbd>
-        <button id="clearQuery" data-do="clear" aria-label="清空搜索" hidden></button>
-        <button id="scope" data-do="scope" aria-haspopup="true"></button>
-      </div>
-      <div class="topTools">
-        <button id="sync" data-do="sync" title="重新同步" aria-label="重新同步"><i></i><span>连接中</span></button>
-        <button class="round" id="theme" data-do="control" aria-label="控制中心"></button>
-        <div id="adminShortcuts" class="tools admin"></div><button class="primary" id="account" data-do="account"></button>
-      </div>
-    </header>
-    <aside id="sidebar" aria-label="收藏导航">
-      <nav id="quick" aria-label="快捷访问"></nav>
-      <div class="groupTitle">
-        <span id="groupTitle">分组</span>
-        <div class="tools admin" id="groupTools"></div>
-      </div>
-      <nav id="groups" aria-label="书签分组"></nav>
-      <div class="sideFoot">
-        <button id="switch" data-do="switchView"></button><button id="help" data-do="help" class="navItem" aria-label="快捷键"></button>
-      </div>
-    </aside>
-    <div id="batch" hidden></div>
-    <div id="scroll" tabindex="0" aria-label="书签列表">
-      <section id="deck" aria-label="唱片架" hidden>
-        <div id="stage" tabindex="0" role="group" aria-label="使用左右方向键切换，回车打开"></div>
-        <div id="playbar">
-          <button class="round" data-do="prev" aria-label="上一张" title="上一张（←）"></button>
-          <a id="play" target="_blank" rel="noopener noreferrer" class="primary"></a>
-          <button class="round" data-do="forward" aria-label="下一张" title="下一张（→）"></button>
-          
-          <button class="round" id="deckMenu" data-do="more" aria-label="当前书签的更多操作" title="更多操作" aria-haspopup="true"></button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <title>书签小屋</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230077ef'/%3E%3Cpath fill='white' d='M9 6H23V26L16 21 9 26Z'/%3E%3C/svg%3E"
+    />
+    <script>
+      // 首帧前恢复外观，未手动选择时跟随设备。
+      const appearance = matchMedia("(prefers-color-scheme: dark)")
+      let preference
+      try {
+        preference = localStorage.getItem("vinyl-house-theme")
+      } catch {}
+      function applyAppearance() {
+        document.documentElement.dataset.theme = preference || (appearance.matches ? "dark" : "light")
+      }
+      applyAppearance()
+      appearance.addEventListener("change", applyAppearance)
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div id="ambient" aria-hidden="true"><i></i><i></i></div>
+    <main class="workspace">
+      <header>
+        <button class="brand" data-do="home" aria-label="返回全部书签">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <path fill="white" opacity=".48" d="M8 9q0-2 2-2h10q2 0 2 2v18l-7-5-7 5Z" />
+            <path fill="white" d="M14 11q0-2 2-2h10q2 0 2 2v18l-7-5-7 5Z" />
+          </svg>
+          <span class="cut" id="brand">书签小屋</span>
+        </button>
+        <div class="searchBox" role="search">
+          <span data-svg="search"></span>
+          <input
+            id="query" autocapitalize="off" spellcheck="false"
+            aria-haspopup="dialog"
+            type="search"
+            aria-label="在当前分组搜索名称、拼音、域名或简介"
+            autocomplete="off"
+            maxlength="160"
+            enterkeyhint="search"
+          />
+          <small id="inlineCount" hidden></small>
+          <button id="clearQuery" data-do="clear" aria-label="清空搜索" hidden></button>
+          <button id="shortcut" aria-haspopup="dialog" data-do="search" aria-label="全局搜索"></button>
         </div>
-        <div id="cue"><span id="position"></span><span id="track" class="cut" aria-live="polite"></span></div>
-        <div id="rail" aria-label="快速选片"></div>
-      </section>
-    <section id="banner">
-      <div class="title">
-        <h1 id="title">全部书签</h1>
-        <p id="count" aria-live="polite">正在读取书签…</p>
+        <div class="topTools">
+          <button id="sync" data-do="sync" title="重新同步" aria-label="重新同步">
+            <i></i><span>连接中</span>
+          </button>
+          <div id="adminShortcuts" class="tools admin"></div>
+          <button class="round" id="theme" aria-haspopup="dialog" data-do="control" aria-label="控制中心" title="控制中心"></button>
+          <button class="round" id="account" data-do="account"></button>
+        </div>
+      </header>
+      <aside id="sidebar" aria-label="收藏导航">
+        <div id="strip">
+          <nav id="quick" aria-label="快捷访问"></nav>
+          <nav id="groups" aria-label="书签分组"></nav>
+        </div>
+        <button
+          id="scope"
+          data-do="scope"
+          aria-label="选择分组" aria-expanded="false"
+          title="选择分组"
+          aria-haspopup="true"
+        ></button>
+      </aside>
+      <div id="batch" hidden></div>
+      <div id="canvas">
+        <div id="scroll">
+          <section id="deck" aria-label="唱片架" hidden>
+            <div id="stage" tabindex="0" role="group" aria-label="左右方向键切换，回车打开，空格预览"></div>
+            <span id="track" class="sr" aria-live="polite"></span>
+            <div id="shelf"><nav id="rail" aria-label="快速选片"></nav></div>
+          </section>
+          <div id="results" tabindex="-1" aria-label="书签列表" role="region"></div>
+        </div>
+        <nav id="viewDock" aria-label="显示模式">
+          <button data-do="viewTo" data-id="deck" aria-controls="deck">唱片架</button>
+          <button data-do="viewTo" data-id="list" aria-controls="results">启动台</button>
+        </nav>
       </div>
-      <div class="libraryTools">
-        <div class="tools" id="actions"></div>
-        <span class="toolbarDivider" aria-hidden="true"></span>
-        <div class="tools density" id="density" role="group" aria-label="卡片密度"></div>
+      <span id="count" class="sr" role="status"></span>
+    </main>
+    <section id="widgetIsland" aria-label="日常小组件">
+      <div id="widgetShell">
+        <div id="widgetContent" inert></div>
+        <nav id="widgetTabs" aria-label="小组件切换"></nav>
       </div>
     </section>
-      <div id="results"></div>
-    </div>
-  </main>
-  <nav id="viewDock" aria-label="显示模式"><button data-do="viewTo" data-id="deck">唱片架</button><button data-do="viewTo" data-id="list">启动台</button></nav>
-  <nav id="mobile" aria-label="底部导航"></nav>
-  <div id="pop" hidden></div>
-  <dialog id="panel" aria-labelledby="panelTitle"></dialog>
-  <div id="notice" role="status" hidden></div>
-  <noscript>请启用 JavaScript 后打开书签小屋。</noscript>
-<script src="app.js"></script>
-</body>
+    <div id="dockTip" hidden></div>
+    <div id="pop" hidden></div>
+    <dialog id="panel" aria-labelledby="panelTitle"></dialog>
+    <div id="adminFeedback"><div id="undoBar" hidden></div><button type="button" id="taskBadge" data-do="taskView" hidden></button></div>
+    <div id="notice" role="status" hidden></div>
+    <noscript>请启用 JavaScript 后打开书签小屋。</noscript>
+  </body>
 </html>
