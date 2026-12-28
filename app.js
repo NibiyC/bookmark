@@ -1,530 +1,605 @@
-(()=>{'use strict';const root=document.createElement('section');root.id='widgetIsland';root.setAttribute('aria-label','日常小组件');root.innerHTML='<div id="widgetShell"><div id="widgetContent" inert></div><nav id="widgetTabs" aria-label="小组件切换"><button aria-expanded="false" data-widget="clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>时钟</button><button aria-expanded="false" data-widget="weather"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>天气</button><button aria-expanded="false" data-widget="tools"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>工具</button></nav></div>';document.querySelector('#viewDock').after(root);const content=root.querySelector('#widgetContent');let active='',timer,serial=0,month=new Date(),weatherCache=null;const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const zones=[['北京','Asia/Shanghai'],['纽约','America/New_York'],['伦敦','Europe/London'],['东京','Asia/Tokyo']];function clocks(){content.querySelectorAll('[data-zone]').forEach(x=>x.textContent=new Intl.DateTimeFormat('zh-CN',{timeZone:x.dataset.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()))}function calendar(){let y=month.getFullYear(),m=month.getMonth(),start=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),now=new Date();content.innerHTML='<h3>世界时钟与日历</h3><div class="wclock">'+zones.map(([n,z])=>`<div>${n}<strong data-zone="${z}"></strong></div>`).join('')+'</div><div class="wrow"><button data-month="-1">‹</button><b style="text-align:center;flex:3">'+y+'年 '+(m+1)+'月</b><button data-month="1">›</button></div><div class="wcal">'+['一','二','三','四','五','六','日'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(start)+Array.from({length:n},(_,i)=>`<span class="${y===now.getFullYear()&&m===now.getMonth()&&i+1===now.getDate()?'today':''}">${i+1}</span>`).join('')+'</div>';clocks()}
-function weather(){content.innerHTML='<h3>天气</h3><div class="wrow"><input id="wcity" placeholder="输入城市，例如 Beijing"><button data-weather="city">查询</button><button data-weather="geo">定位</button></div><div id="wforecast" role="status">'+(weatherCache||'选择城市或授权定位后获取实时天气。')+'</div>'}async function forecast(kind){const token=++serial;let out=content.querySelector('#wforecast');out.textContent='正在获取天气…';try{let lat,lon,name;if(kind==='geo'){const p=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude;name='当前位置'}else{let q=content.querySelector('#wcity').value.trim();if(!q)throw Error('请输入城市');let r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name='+encodeURIComponent(q));let j=await r.json();if(!j.results?.length)throw Error('未找到城市');({latitude:lat,longitude:lon,name}=j.results[0])}let r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`);if(!r.ok)throw Error('天气服务不可用');let j=await r.json();const code=j.current.weather_code,desc=code===0?'晴':code<=3?'多云':code<=48?'雾':code<=67?'雨':code<=77?'雪':code<=82?'阵雨':'雷雨';weatherCache=`<div style="font-size:28px;margin:8px 0">${esc(j.current.temperature_2m)}° <small style="font-size:13px">${esc(name)} · ${desc}</small></div><div class="wclock">${j.daily.time.map((d,i)=>`<div>${esc(d.slice(5))}<strong>${esc(j.daily.temperature_2m_max[i])}°</strong>${esc(j.daily.temperature_2m_min[i])}°</div>`).join('')}</div><small>数据：Open-Meteo</small>`;if(token===serial&&active==='weather')out.innerHTML=weatherCache}catch(e){if(token===serial&&active==='weather')out.textContent='获取失败：'+e.message+'，请重试或手动选择城市。'}}
-const names=['计算器','二维码','密码生成','文本处理','网址解析','单位换算','颜色转换','JSON'];function tools(){root.style.setProperty('--widget-height','224px');content.innerHTML='<h3>快捷工具箱</h3><div class="wgrid">'+names.map((n,i)=>`<button data-tool="${i}">${['±','▦','⚿','文','↗','⇄','◉','{}'][i]}<br>${n}</button>`).join('')+'</div>'}let tool=0;function editor(i){root.style.setProperty('--widget-height','300px');tool=i;content.innerHTML=`<div class="wrow"><button data-back>‹ 返回</button><b style="flex:3">${names[i]}</b></div><textarea id="win" aria-label="输入内容" placeholder="${['例如 12 * 3','输入二维码内容','密码长度（默认 16）','输入文本','https://example.com','输入数值','例如 #ff8800','输入 JSON'][i]}"></textarea><div class="wrow">${i===5?'<select id="wunit"><option value="0.621371">公里 → 英里</option><option value="1.609344">英里 → 公里</option><option value="2.20462262">千克 → 磅</option><option value="0.45359237">磅 → 千克</option></select>':''}<button data-run>执行</button><button data-copy>复制</button></div><output id="wout"></output>`}function calc(s){let a=s.match(/\d+(?:\.\d+)?|[()+*/%-]/g)||[];if(a.join('')!==s.replace(/\s/g,''))throw Error('仅支持四则运算');let k=0;function atom(){let t=a[k++];if(t==='-')return -atom();if(t==='('){let v=expr();if(a[k++]!==')')throw Error('括号错误');return v}if(!/^\d/.test(t||''))throw Error('表达式错误');return Number(t)}function term(){let v=atom();while(['*','/','%'].includes(a[k])){let op=a[k++],b=atom();v=op==='*'?v*b:op==='/'?v/b:v%b}return v}function expr(){let v=term();while(['+','-'].includes(a[k])){let op=a[k++],b=term();v=op==='+'?v+b:v-b}return v}let v=expr();if(k!==a.length||!Number.isFinite(v))throw Error('表达式错误');return v}function run(){let s=content.querySelector('#win').value,o=content.querySelector('#wout');try{let v;switch(tool){case 0:v=calc(s);break;case 1:o.textContent='二维码需联网生成，内容将发送至第三方服务。';let b=document.createElement('button');b.textContent='确认生成';b.onclick=()=>{let img=new Image();img.alt='二维码';img.width=100;img.height=100;img.src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='+encodeURIComponent(s);o.replaceChildren(img);o.style.maxHeight='100px'};o.append(b);return;case 2:{let n=Number(s||16);if(!Number.isInteger(n)||n<4||n>128)throw Error('长度 4–128');const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';v=Array.from({length:n},()=>{let x;do{x=crypto.getRandomValues(new Uint8Array(1))[0]}while(x>=Math.floor(256/chars.length)*chars.length);return chars[x%chars.length]}).join('');break}case 3:v=s.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join('\n');break;case 4:{let u=new URL(s);v=`域名：${u.hostname}\n路径：${u.pathname}\n参数：${u.search}`;break}case 5:v=Number(s)*Number(content.querySelector('#wunit').value);if(!Number.isFinite(v))throw Error('请输入数字');break;case 6:{let h=s.trim().replace(/^#/,'');if(!/^[0-9a-f]{6}$/i.test(h))throw Error('请输入六位 HEX');v='rgb('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(', ')+')';break}case 7:v=JSON.stringify(JSON.parse(s),null,2);break}o.textContent=v}catch(e){o.textContent=e.message}}function set(p){content.getAnimations().forEach(a=>a.cancel());active=p;serial++;clearInterval(timer);root.toggleAttribute('data-open',!!p);content.inert=!p;root.querySelectorAll('[data-widget]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.widget===p)));if(!p)return;root.style.setProperty('--widget-height',p==='clock'?'298px':p==='weather'?'226px':'224px');root.style.setProperty('--widget-width',p==='clock'?'340px':p==='weather'?'350px':'350px');if(p==='clock'){calendar();timer=setInterval(clocks,1000)}else if(p==='weather')weather();else tools();if(content.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)content.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],{duration:260,delay:110,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})}root.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.widget)set(active===b.dataset.widget?'':b.dataset.widget);else if(b.dataset.month){month=new Date(month.getFullYear(),month.getMonth()+Number(b.dataset.month),1);calendar()}else if(b.dataset.weather)forecast(b.dataset.weather);else if(b.dataset.tool!==undefined)editor(Number(b.dataset.tool));else if(b.hasAttribute('data-back'))tools();else if(b.hasAttribute('data-run'))run();else if(b.hasAttribute('data-copy')){let o=content.querySelector('#wout');navigator.clipboard.writeText(o.textContent).then(()=>b.textContent='已复制',()=>b.textContent='复制失败')}});document.addEventListener('pointerdown',e=>{if(active&&!root.contains(e.target))set('')},true);document.addEventListener('keydown',e=>{if(active&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();set('')}},true);document.addEventListener('wheel',e=>{if(root.contains(e.target)||active){e.preventDefault();e.stopImmediatePropagation()}}, {capture:true,passive:false});root.addEventListener('touchmove',e=>{if(!e.target.closest('textarea,input'))e.preventDefault()},{passive:false});})();
-
-/* Measure actual visible card and Dock edges, not their invisible hit areas. */
-(()=>{const stage=document.querySelector('#stage'),rail=document.querySelector('#rail'),mode=document.querySelector('#viewDock'),widget=document.querySelector('#widgetIsland');if(!stage||!rail||!mode||!widget)return;let frame=0,offset=0;function update(){frame=0;const card=stage.querySelector('.sleeve[aria-current=true]')||stage.querySelector('.sleeve');if(!card||!stage.clientHeight||!rail.clientHeight||document.body.classList.contains('batchView')){document.body.style.removeProperty('--balanced-mode-offset');document.body.style.removeProperty('--balanced-rail-margin');offset=0;return}const s=stage.getBoundingClientRect(),r=rail.getBoundingClientRect(),m=mode.getBoundingClientRect(),w=widget.getBoundingClientRect();const cardBottom=s.top+s.height/2+card.offsetHeight/2;const dockHeight=parseFloat(getComputedStyle(rail,'::before').height)||r.height;const available=w.top-cardBottom-dockHeight-m.height;const gap=Math.max(0,available/3);const dockTop=cardBottom+gap;const railMargin=dockTop-(r.height-dockHeight)-s.bottom;const target=dockTop+dockHeight+gap;const next=target-(m.top-offset);document.body.style.setProperty('--balanced-rail-margin',`${railMargin}px`);document.body.style.setProperty('--balanced-mode-offset',`${next}px`);offset=next}function schedule(){if(!frame)frame=requestAnimationFrame(update)}const ro=new ResizeObserver(schedule);[stage,rail,mode,widget].forEach(e=>ro.observe(e));new MutationObserver(schedule).observe(stage,{childList:true});new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});window.addEventListener('resize',schedule);schedule()})();
-
-;
-
-// 书签小屋 · 正式连接版。管理员权限由 Supabase 认证及数据库 RLS 控制。
+// 书签小屋 · 第十阶段 · 同步稳定性与性能优化
 ;(() => {
   'use strict'
-const SUPABASE_URL = "https://bmbkahvhqdhbrzbyonuu.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtYmthaHZocWRoYnJ6YnlvbnV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwOTY2MTksImV4cCI6MjA5MjY3MjYxOX0.RW09_EOPzuPHNPOdD2yb44iCOSksqkwRr1mBXEMokcE";
-const ADMIN_EMAIL = "2565667747@qq.com";
+  const SUPABASE_URL = 'https://bmbkahvhqdhbrzbyonuu.supabase.co'
+  const SUPABASE_ANON_KEY =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtYmthaHZocWRoYnJ6YnlvbnV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwOTY2MTksImV4cCI6MjA5MjY3MjYxOX0.RW09_EOPzuPHNPOdD2yb44iCOSksqkwRr1mBXEMokcE'
+  const ADMIN_EMAIL = '2565667747@qq.com'
   // 兼容旧版自定义的拼音、缩写和常用网站别名。
-  const PINYIN_PHRASE_ALIASES = new Map(
-    Object.entries({
-      抖音: 'douyin dy',
-      快手: 'kuaishou ks',
-      小红书: 'xiaohongshu xhs',
-      微博: 'weibo wb',
-      微信: 'weixin wx',
-      知乎: 'zhihu zh',
-      豆瓣: 'douban db',
-      百度: 'baidu bd',
-      谷歌: 'google gg',
-      必应: 'bing by',
-      夸克: 'kuake kk',
-      搜狗: 'sougou sg',
-      神马: 'shenma sm',
-      淘宝: 'taobao tb',
-      天猫: 'tianmao tm',
-      京东: 'jingdong jd',
-      拼多多: 'pinduoduo pdd',
-      闲鱼: 'xianyu xy',
-      美团: 'meituan mt',
-      饿了么: 'eleme elm',
-      腾讯: 'tengxun tx',
-      阿里: 'ali al',
-      网易: 'wangyi wy',
-      搜狐: 'souhu sh',
-      字节: 'zijie zj',
-      飞书: 'feishu fs',
-      钉钉: 'dingding dd',
-      哔哩哔哩: 'bilibili blbl bili',
-      哔哩: 'bili bl',
-      b站: 'bilibili bzhan bz',
-      B站: 'bilibili bzhan bz',
-      苹果: 'apple pingguo pg',
-      微软: 'microsoft weiruan wr',
-      亚马逊: 'amazon yamaxun ymx',
-      脸书: 'facebook lianshu ls',
-      推特: 'twitter tuite tt',
-      油管: 'youtube youguan yg',
-      短信: 'duanxin dx',
-      设备: 'shebei sb',
-      服务: 'fuwu fw',
-      平台: 'pingtai pt',
-      后台: 'houtai ht',
-      系统: 'xitong xt',
-      管理: 'guanli gl',
-      数据: 'shuju sj',
-      代理: 'daili dl',
-      节点: 'jiedian jd',
-      机场: 'jichang jc',
-      飞机: 'feiji fj',
-      网络: 'wangluo wl',
-      工具: 'gongju gj',
-      导航: 'daohang dh',
-      收藏: 'shoucang sc',
-      书签: 'shuqian sq',
-      区块链: 'qukuailian qkl',
-      钱包: 'qianbao qb',
-      交易: 'jiaoyi jy',
-      游戏: 'youxi yx',
-      图片: 'tupian tp',
-      图标: 'tubiao tb',
-      阅读: 'yuedu yd',
-      学习: 'xuexi xx',
-      设计: 'sheji sj',
-      代码: 'daima dm',
-      开发: 'kaifa kf',
-      登录: 'denglu dl',
-      登录页: 'dengluye dly',
-    }),
-  )
+  const PINYIN_PHRASE_ALIASES = Object.entries({
+    抖音: 'douyin dy',
+    快手: 'kuaishou ks',
+    小红书: 'xiaohongshu xhs',
+    微博: 'weibo wb',
+    微信: 'weixin wx',
+    知乎: 'zhihu zh',
+    豆瓣: 'douban db',
+    百度: 'baidu bd',
+    谷歌: 'google gg',
+    必应: 'bing by',
+    夸克: 'kuake kk',
+    搜狗: 'sougou sg',
+    神马: 'shenma sm',
+    淘宝: 'taobao tb',
+    天猫: 'tianmao tm',
+    京东: 'jingdong jd',
+    拼多多: 'pinduoduo pdd',
+    闲鱼: 'xianyu xy',
+    美团: 'meituan mt',
+    饿了么: 'eleme elm',
+    腾讯: 'tengxun tx',
+    阿里: 'ali al',
+    网易: 'wangyi wy',
+    搜狐: 'souhu sh',
+    字节: 'zijie zj',
+    飞书: 'feishu fs',
+    钉钉: 'dingding dd',
+    哔哩哔哩: 'bilibili blbl bili',
+    哔哩: 'bili bl',
+    b站: 'bilibili bzhan bz',
+    B站: 'bilibili bzhan bz',
+    苹果: 'apple pingguo pg',
+    微软: 'microsoft weiruan wr',
+    亚马逊: 'amazon yamaxun ymx',
+    脸书: 'facebook lianshu ls',
+    推特: 'twitter tuite tt',
+    油管: 'youtube youguan yg',
+    短信: 'duanxin dx',
+    设备: 'shebei sb',
+    服务: 'fuwu fw',
+    平台: 'pingtai pt',
+    后台: 'houtai ht',
+    系统: 'xitong xt',
+    管理: 'guanli gl',
+    数据: 'shuju sj',
+    代理: 'daili dl',
+    节点: 'jiedian jd',
+    机场: 'jichang jc',
+    飞机: 'feiji fj',
+    网络: 'wangluo wl',
+    工具: 'gongju gj',
+    导航: 'daohang dh',
+    收藏: 'shoucang sc',
+    书签: 'shuqian sq',
+    区块链: 'qukuailian qkl',
+    钱包: 'qianbao qb',
+    交易: 'jiaoyi jy',
+    游戏: 'youxi yx',
+    图片: 'tupian tp',
+    图标: 'tubiao tb',
+    阅读: 'yuedu yd',
+    学习: 'xuexi xx',
+    设计: 'sheji sj',
+    代码: 'daima dm',
+    开发: 'kaifa kf',
+    登录: 'denglu dl',
+    登录页: 'dengluye dly',
+  }).map(([key, alias]) => [key, alias.split(' ')])
 
-  const PINYIN_CHAR_MAP = {
-    一: 'yi',
-    乙: 'yi',
-    二: 'er',
-    三: 'san',
-    四: 'si',
-    五: 'wu',
-    六: 'liu',
-    七: 'qi',
-    八: 'ba',
-    九: 'jiu',
-    十: 'shi',
-    百: 'bai',
-    千: 'qian',
-    万: 'wan',
-    个: 'ge',
-    全: 'quan',
-    部: 'bu',
-    其: 'qi',
-    他: 'ta',
-    阿: 'a',
-    啊: 'a',
-    爱: 'ai',
-    安: 'an',
-    按: 'an',
-    案: 'an',
-    奥: 'ao',
-    澳: 'ao',
-    吧: 'ba',
-    巴: 'ba',
-    把: 'ba',
-    白: 'bai',
-    版: 'ban',
-    办: 'ban',
-    半: 'ban',
-    包: 'bao',
-    宝: 'bao',
-    保: 'bao',
-    备: 'bei',
-    本: 'ben',
-    比: 'bi',
-    币: 'bi',
-    必: 'bi',
-    便: 'bian',
-    标: 'biao',
-    表: 'biao',
-    别: 'bie',
-    博: 'bo',
-    播: 'bo',
-    不: 'bu',
-    布: 'bu',
-    才: 'cai',
-    采: 'cai',
-    彩: 'cai',
-    菜: 'cai',
-    藏: 'cang',
-    查: 'cha',
-    插: 'cha',
-    产: 'chan',
-    常: 'chang',
-    厂: 'chang',
-    长: 'chang',
-    超: 'chao',
-    车: 'che',
-    成: 'cheng',
-    程: 'cheng',
-    城: 'cheng',
-    持: 'chi',
-    充: 'chong',
-    出: 'chu',
-    储: 'chu',
-    传: 'chuan',
-    创: 'chuang',
-    次: 'ci',
-    从: 'cong',
-    存: 'cun',
-    错: 'cuo',
-    大: 'da',
-    达: 'da',
-    代: 'dai',
-    单: 'dan',
-    导: 'dao',
-    到: 'dao',
-    德: 'de',
-    登: 'deng',
-    等: 'deng',
-    地: 'di',
-    点: 'dian',
-    电: 'dian',
-    店: 'dian',
-    钉: 'ding',
-    定: 'ding',
-    动: 'dong',
-    东: 'dong',
-    抖: 'dou',
-    豆: 'dou',
-    短: 'duan',
-    端: 'duan',
-    队: 'dui',
-    多: 'duo',
-    饿: 'e',
-    发: 'fa',
-    法: 'fa',
-    返: 'fan',
-    方: 'fang',
-    防: 'fang',
-    访: 'fang',
-    飞: 'fei',
-    费: 'fei',
-    分: 'fen',
-    风: 'feng',
-    服: 'fu',
-    符: 'fu',
-    复: 'fu',
-    付: 'fu',
-    富: 'fu',
-    改: 'gai',
-    高: 'gao',
-    告: 'gao',
-    格: 'ge',
-    给: 'gei',
-    更: 'geng',
-    工: 'gong',
-    公: 'gong',
-    功: 'gong',
-    供: 'gong',
-    狗: 'gou',
-    购: 'gou',
-    谷: 'gu',
-    股: 'gu',
-    管: 'guan',
-    关: 'guan',
-    广: 'guang',
-    规: 'gui',
-    归: 'gui',
-    国: 'guo',
-    哈: 'ha',
-    海: 'hai',
-    号: 'hao',
-    好: 'hao',
-    合: 'he',
-    和: 'he',
-    黑: 'hei',
-    很: 'hen',
-    后: 'hou',
-    狐: 'hu',
-    互: 'hu',
-    花: 'hua',
-    画: 'hua',
-    换: 'huan',
-    回: 'hui',
-    会: 'hui',
-    火: 'huo',
-    机: 'ji',
-    基: 'ji',
-    集: 'ji',
-    极: 'ji',
-    级: 'ji',
-    记: 'ji',
-    加: 'jia',
-    家: 'jia',
-    价: 'jia',
-    架: 'jia',
-    检: 'jian',
-    简: 'jian',
-    见: 'jian',
-    件: 'jian',
-    键: 'jian',
-    间: 'jian',
-    节: 'jie',
-    接: 'jie',
-    界: 'jie',
-    京: 'jing',
-    精: 'jing',
-    镜: 'jing',
-    久: 'jiu',
-    具: 'ju',
-    据: 'ju',
-    局: 'ju',
-    剧: 'ju',
-    卷: 'juan',
-    觉: 'jue',
-    决: 'jue',
-    卡: 'ka',
-    开: 'kai',
-    看: 'kan',
-    靠: 'kao',
-    科: 'ke',
-    可: 'ke',
-    客: 'ke',
-    空: 'kong',
-    口: 'kou',
-    快: 'kuai',
-    块: 'kuai',
-    款: 'kuan',
-    况: 'kuang',
-    矿: 'kuang',
-    来: 'lai',
-    蓝: 'lan',
-    栏: 'lan',
-    览: 'lan',
-    老: 'lao',
-    了: 'le',
-    类: 'lei',
-    里: 'li',
-    理: 'li',
-    立: 'li',
-    链: 'lian',
-    联: 'lian',
-    脸: 'lian',
-    量: 'liang',
-    聊: 'liao',
-    列: 'lie',
-    林: 'lin',
-    灵: 'ling',
-    领: 'ling',
-    浏: 'liu',
-    流: 'liu',
-    录: 'lu',
-    路: 'lu',
-    络: 'luo',
-    码: 'ma',
-    买: 'mai',
-    卖: 'mai',
-    猫: 'mao',
-    美: 'mei',
-    门: 'men',
-    密: 'mi',
-    名: 'ming',
-    明: 'ming',
-    模: 'mo',
-    目: 'mu',
-    拿: 'na',
-    哪: 'na',
-    内: 'nei',
-    能: 'neng',
-    你: 'ni',
-    年: 'nian',
-    鸟: 'niao',
-    牛: 'niu',
-    农: 'nong',
-    女: 'nv',
-    牌: 'pai',
-    排: 'pai',
-    盘: 'pan',
-    跑: 'pao',
-    配: 'pei',
-    朋: 'peng',
-    批: 'pi',
-    片: 'pian',
-    频: 'pin',
-    苹: 'ping',
-    平: 'ping',
-    评: 'ping',
-    拼: 'pin',
-    铺: 'pu',
-    期: 'qi',
-    奇: 'qi',
-    企: 'qi',
-    器: 'qi',
-    启: 'qi',
-    气: 'qi',
-    钱: 'qian',
-    前: 'qian',
-    签: 'qian',
-    强: 'qiang',
-    桥: 'qiao',
-    切: 'qie',
-    清: 'qing',
-    情: 'qing',
-    区: 'qu',
-    取: 'qu',
-    趣: 'qu',
-    群: 'qun',
-    热: 're',
-    人: 'ren',
-    任: 'ren',
-    日: 'ri',
-    入: 'ru',
-    软: 'ruan',
-    若: 'ruo',
-    色: 'se',
-    删: 'shan',
-    商: 'shang',
-    上: 'shang',
-    设: 'she',
-    社: 'she',
-    身: 'shen',
-    审: 'shen',
-    生: 'sheng',
-    声: 'sheng',
-    省: 'sheng',
-    时: 'shi',
-    实: 'shi',
-    识: 'shi',
-    首: 'shou',
-    手: 'shou',
-    收: 'shou',
-    书: 'shu',
-    数: 'shu',
-    输: 'shu',
-    双: 'shuang',
-    水: 'shui',
-    说: 'shuo',
-    搜: 'sou',
-    速: 'su',
-    算: 'suan',
-    随: 'sui',
-    索: 'suo',
-    台: 'tai',
-    淘: 'tao',
-    套: 'tao',
-    腾: 'teng',
-    提: 'ti',
-    体: 'ti',
-    天: 'tian',
-    条: 'tiao',
-    贴: 'tie',
-    通: 'tong',
-    同: 'tong',
-    图: 'tu',
-    团: 'tuan',
-    推: 'tui',
-    外: 'wai',
-    网: 'wang',
-    微: 'wei',
-    为: 'wei',
-    未: 'wei',
-    文: 'wen',
-    问: 'wen',
-    我: 'wo',
-    无: 'wu',
-    物: 'wu',
-    西: 'xi',
-    息: 'xi',
-    习: 'xi',
-    系: 'xi',
-    细: 'xi',
-    下: 'xia',
-    先: 'xian',
-    闲: 'xian',
-    显: 'xian',
-    线: 'xian',
-    箱: 'xiang',
-    项: 'xiang',
-    像: 'xiang',
-    小: 'xiao',
-    效: 'xiao',
-    消: 'xiao',
-    些: 'xie',
-    写: 'xie',
-    协: 'xie',
-    信: 'xin',
-    新: 'xin',
-    星: 'xing',
-    型: 'xing',
-    行: 'xing',
-    需: 'xu',
-    选: 'xuan',
-    学: 'xue',
-    讯: 'xun',
-    压: 'ya',
-    亚: 'ya',
-    验: 'yan',
-    言: 'yan',
-    研: 'yan',
-    页: 'ye',
-    业: 'ye',
-    夜: 'ye',
-    易: 'yi',
-    已: 'yi',
-    以: 'yi',
-    义: 'yi',
-    音: 'yin',
-    应: 'ying',
-    用: 'yong',
-    优: 'you',
-    游: 'you',
-    油: 'you',
-    有: 'you',
-    邮: 'you',
-    友: 'you',
-    右: 'you',
-    于: 'yu',
-    语: 'yu',
-    域: 'yu',
-    预: 'yu',
-    源: 'yuan',
-    原: 'yuan',
-    远: 'yuan',
-    月: 'yue',
-    阅: 'yue',
-    云: 'yun',
-    运: 'yun',
-    在: 'zai',
-    站: 'zhan',
-    账: 'zhang',
-    找: 'zhao',
-    折: 'zhe',
-    这: 'zhe',
-    真: 'zhen',
-    正: 'zheng',
-    支: 'zhi',
-    知: 'zhi',
-    直: 'zhi',
-    置: 'zhi',
-    智: 'zhi',
-    中: 'zhong',
-    种: 'zhong',
-    众: 'zhong',
-    重: 'zhong',
-    周: 'zhou',
-    主: 'zhu',
-    注: 'zhu',
-    专: 'zhuan',
-    转: 'zhuan',
-    装: 'zhuang',
-    资: 'zi',
-    字: 'zi',
-    自: 'zi',
-    总: 'zong',
-    组: 'zu',
-    左: 'zuo',
-    作: 'zuo',
+  /* ICU 76 Han-Latin 本地单字读音，按音节分组。
+Copyright: Copyright © 1991-2022 Unicode, Inc.
+License: MIT
+ Permission is hereby granted, free of charge, to any person
+ obtaining a copy of this software and associated
+ documentation files (the "Software"), to deal in the
+ Software without restriction, including without limitation
+ the rights to use, copy, modify, merge, publish, distribute,
+ sublicense, and/or sell copies of the Software, and to
+ permit persons to whom the Software is furnished to do so,
+ subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall
+ be included in all copies or substantial portions of the
+ Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+ KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+ PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+ OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+*/
+  const PINYIN_CHAR_MAP = Object.create(null)
+  for (const [sound, chars] of Object.entries({
+    yi: '一乁乂义乊乙亄亦亿以仪伇伊伿佁佚佾侇依俋倚偯儀億兿冝刈劓劮勚勩匇匜医吚呓呭呹咦咿唈噫囈圛圯坄垼埶埸墿壱壹夁夷奕姨媐嫕嫛嬄嬑嬟宐宜宧寱寲屹峄峓崺嶧嶬嶷已巸帟帠幆庡廙异弈弋弌弬彛彜彝彞役忆怈怡怿恞悒悘悥意憶懌懿扅扆抑拸挹掜揖撎攺敡敼斁旑旖易晹暆曀曎杙枍枻柂栘栧栺桋棭椅椬椸榏槸檍檥檹欥欭歝殔殪殹毅毉沂沶泆洢浂浥浳渏湙溢漪潩澺瀷炈焲熠熤熪熼燚燡燱狋猗獈玴珆瑿瓵畩異疑疫痍痬瘗瘞瘱癔益眙睪瞖矣硛礒祎禕秇移稦穓竩笖箷簃籎縊繄繶繹绎缢羛羠義羿翊翌翳翼耛耴肄肊胰膉臆舣艗艤艺芅苅苡苢萓萟蓺薏藙藝蘙虉蚁蛜蛡蛦蜴螔螘螠蟻衣衤衪衵袘袣裔裛裿褹襼觺訑訲訳詍詑詒詣誃誼謻譩譯議讉讛议译诒诣谊豙豛豷貖貤貽賹贀贻跇跠踦軼輢轙轶辷迆迤迻逘逸遗遺邑郼酏醫醳醷釔釴鈘鈠鉯銥鎰鏔鐿钇铱镒镱陭隿霬靾頉頤頥顊顗颐飴饐饴駅驛驿骮鮨鯣鳦鶂鶃鶍鷁鷊鷖鷧鷾鸃鹝鹢鹥黓黟黳齮齸',
+    ding: '丁仃叮啶奵定嵿帄忊椗濎玎疔盯矴碇碠磸耵聢腚萣薡虰蝊訂订酊釘鋌錠鐤钉锭靪頂顁顶飣饤鼎鼑',
+    kao: '丂尻拷攷栲洘烤犒考銬铐靠髛鮳鯌鲓',
+    qi: '七乞亓亝企俟倛僛其凄剘启呮咠唘唭啓啔啟嘁噐器圻埼夡奇契妻娸婍屺岂岐岓崎嵜帺弃忔忯悽愭慼慽憇憩懠戚捿掑摖攲斉斊旂旗晵暣期杞柒栔栖桤桼棄棊棋棨棲榿槭檱櫀欫欹欺歧气気氣汔汽沏泣洓淇淒湆湇漆濝炁猉玂玘琦琪璂甈畦疧盀盵矵砌碁碕碛碶磜磧磩祁祇祈祺禥竒簯簱籏粸紪綥綦綨綺緀緕纃绮缼罊耆肵脐臍艩芑芞芪萁萋萕葺蕲藄蘄蚑蚔蚚蛣蛴蜝蜞螧蟿蠐褀褄訖諆諬諿讫豈起跂踑蹊軝迄迉邔郪釮錡鏚锜闙霋頎颀騎騏騹骐骑鬐鬿魌鯕鰭鲯鳍鵸鶀鶈麒麡鼜齊齐',
+    shang: '丄上伤傷商垧墒尙尚恦慯扄晌殇殤滳漡熵緔绱蔏螪裳觞觴謪賞贘赏鑜鞝鬺',
+    xia: '丅下乤侠俠傄匣叚吓呷嚇圷夏夓峡峽懗敮暇柙梺炠烚煆狎狭狹珨瑕疜疨睱瞎硖硤碬磍祫筪縀縖罅翈舝舺蕸虲虾蝦谺赮轄辖遐鍜鎋鎼鏬閕閜陜陿霞颬騢魻鰕鶷黠',
+    han: '丆佄傼兯函凾厈含咁哻唅喊圅垾娢嫨寒屽岾崡嵅悍憨憾扞捍撖撼旱晗晘暵梒歛汉汗浛浫涆涵漢澏瀚焊焓熯爳猂琀甝皔睅筨罕翰肣莟菡蔊蘫虷蚶蛿蜬蜭螒譀谽豃邗邯酣釬銲鋎鋡閈闬雗韓韩頇頷顄顸颔馠馯駻鬫魽鶾鼾鿰',
+    wan: '万丸倇刓剜卍卐唍埦塆壪婉婠完宛岏帵弯彎忨惋抏挽捖捥晚晥晩晼杤梚椀汍湾潫澫灣烷玩琓琬畹皖盌睕瞣碗笂紈綩綰纨绾翫脕脘腕芄菀萖萬薍蜿蟃豌貦贃贎踠輐輓鋄鋔錽鎫頑顽',
+    zhang:
+      '丈仉仗傽墇嫜嶂帐帳幛幥张張彰慞扙掌暲杖樟涨涱漲漳獐璋痮瘬瘴瞕礃章粀粻胀脹蔁蟑賬账遧鄣鏱長长障餦騿鱆麞',
+    san: '三仐伞俕傘厁叁壭帴弎散橵毵毶毿犙糁糂糝糣糤繖鏒鏾閐饊馓鬖',
+    ji: '丌丮乩亟亼亽伋伎佶偈偮僟兾冀几击刉刏剂剞剤劑勣卙即卽及叝叽吉咭哜唧喞嗘嘰嚌圾坖垍基堲塈塉墼妀妓姞姫姬嫉季寂寄屐岌峜嵆嵇嵴嶯己幾庴廭彐彑彶徛忌忣急悸惎愱懻戟戢技挤掎揤撃撠擊擠敧旡既旣暨暩曁朞机极枅梞棘楫極槉槣樭機橶檕檝檵櫅殛毄汲泲洎济済湒漃漈潗激濈濟瀱焏犄犱狤玑璣畸畿疾痵瘠癠癪皀皍矶磯祭禝禨积稘稩稷稽穄穊積穖穧笄笈筓箕箿簊籍紀紒級継緝績繋繼级纪继绩缉罽羁羇羈耤耭肌脊膌臮艥芨芰茍茤荠葪蒺蓟蔇蕀蕺薊薺藉蘎蘮蘻虀虮螏蟣裚襀襋覉覊覬觊觙觭計記誋諅譏譤计讥记谻賫賷赍趌跡跻跽踖蹐蹟躋躤躸輯轚辑迹郆鄿銈銡錤鍓鏶鐖鑇鑙际際隮集雞雦雧霁霵霽鞿韲飢饑饥驥骥髻鬾魕魢鯚鰶鰿鱀鱭鱾鲚鲫鳮鵋鶏鶺鷄鷑鸄鸡鹡麂齌齎齏齑',
+    bu: '不佈勏卟吥咘哺喸埔埗埠峬布庯廍怖悑抪捕捗晡柨步歨歩瓿篰簿荹蔀补補誧踄轐逋部郶醭鈈鈽钚钸餔餢鳪鵏鸔鿻',
+    yu: '与乻予于亐伃伛余俁俞俣俼偊傴儥兪匬唹喅喐喩喻噊噳圄圉域堉堣堬妤妪娛娯娱媀嫗嬩宇寓寙屿峪崳嵎嵛嶎嶼庽庾彧御忬悆惐愈愉愚慾懙戫扜扵挧揄敔斔斞於旕旟昱杅桙棛棜棫楀楡楰榆櫲欎欝欤欲歈歟歶毓浴淢淤淯渔渝湡滪漁潏澚澞澦灪焴煜燏燠爩牏狱狳獄玉玗玙琙瑀瑜璵畭瘀瘉瘐癒盂盓睮矞砡硢硲礇礖礜祤禦禹禺秗稢稶穥穻窬窳竽箊篽籅籞籲紆緎繘纡罭羭羽聿肀育腴臾舁舆與艅艈芋芌茟茰萭萮萸蒮蓣蓹蕍蕷蘌蘛虞虶蜟蜮蝓螸衧袬裕褕覦觎誉語諛諭謣譽语谀谕豫貐踰軉輍輿轝込迂迃逳逾遇遹邘郁鄅酑醧鈺銉鋊鋙錥鍝鐭钰閾阈陓隅雓雨雩霱預頨预飫餘饇饫馀馭騟驈驭骬髃鬰鬱鬻魊魚鮽鯲鰅鱊鱼鳿鴥鴧鴪鵒鷠鷸鸆鸒鹆鹬麌齬龉龥',
+    mian: '丏偭免冕勉勔喕娩婂媔嬵宀愐杣棉檰櫋汅沔渑湎澠眄眠矈矊矏糆絻綿緜緬绵缅腼臱芇葂蝒面靣鮸麪麫麵麺黽',
+    gai: '丐乢侅匃匄垓姟峐忋戤摡改晐杚概槩槪溉漑瓂畡盖祴絠絯荄葢蓋該该豥賅賌赅郂鈣钙阣陔隑',
+    chou: '丑丒仇侴俦偢儔吜嚋嬦帱幬怞惆愁懤抽搊杻杽栦椆殠燽犨犫畴疇瘳皗瞅矁稠筹篘籌紬絒綢绸臭臰菗薵裯讎讐踌躊遚酧酬醜醻雔雠魗',
+    zhuan: '专僎叀啭囀堟塼嫥孨専專撰灷瑑瑼甎砖磗磚竱篆篹籑腞膞蒃蟤襈諯譔賺赚転轉转鄟顓颛饌馔鱄',
+    qie: '且切匧厒妾怯悏惬愜挈朅洯淁穕窃竊笡箧篋籡緁聺苆藒蛪踥郄鍥鐑锲鯜',
+    pi: '丕仳伓伾僻劈匹啤噼噽嚊嚭圮坯埤壀媲嫓屁岯崥庀悂憵批披抷揊擗旇朇枇毗毘毞淠潎澼炋焷狉狓琵甓疈疋疲痞癖皮睥砒磇礔礕秛秠稫篺紕纰罴羆翍耚肶脴脾腗膍苉蚍蚽蚾蜱螷蠯諀譬豼豾貔辟邳郫釽鈚鈹鉟銔銢錃錍铍闢阰陂陴霹駓髬魮魾鮍鲏鴄鵧鷿鸊鼙',
+    shi: '世丗乨乭亊事仕佦使侍兘冟势勢匙十卋叓史呞呩嗜噬埘塒士失奭始姼媞嬕实実室宩寔實尸屍屎峕崼嵵市师師式弑弒徥忕恀恃戺拭拾揓施时旹是昰時枾柹柿栻榁榯氏浉湜湤湿溡溮溼澨濕炻烒煶狮獅瑡眂眎眡睗矢石示礻祏竍笶筮篒簭籂絁舐舓莳葹蒒蒔蓍虱蚀蝕蝨螫褷襫襹視视觢試詩誓諟諡謚識识试诗谥豕貰贳軾轼辻适逝遈適遾邿酾釈释釋釶鈰鉂鉃鉇鉈鉐鉽銴鍦铈食飠飾餙餝饣饰駛驶鮖鯴鰘鰣鰤鲥鲺鳲鳾鶳鸤鼫鼭',
+    qiu: '丘丠俅叴唒囚坵媝崷巯巰恘扏搝梂楸殏毬求汓泅浗渞湭煪犰玌球璆皳盚秋秌穐篍糗紌絿緧肍莍萩蓲蘒虬虯蚯蛷蝤蝵蟗蠤裘觓觩訄訅賕赇趥逎逑遒邱酋醔釚釻銶鞦鞧鮂鯄鰌鰍鰽鳅鶖鹙鼽龝',
+    bing: '丙並仌仒併倂偋傡兵冫冰垪寎并幷庰怲抦掤摒昞昺柄栤棅氷炳病眪禀秉稟窉竝苪蛃誁邴鈵鉼鋲陃靐鞆鞞餅餠饼鮩',
+    ye: '业也亪亱倻僷冶叶吔啘嘢噎嚈埜墷壄夜嶪嶫抴捓捙掖揶擛擨擪擫晔暍曄曅曗曳曵枼枽椰業歋殗洂液漜潱澲烨燁爗爷爺璍皣瞱瞸礏耶腋葉蠮謁谒邺鄓鄴野釾鋣鍱鎁鎑鐷铘靥靨頁页餣饁馌驜鵺鸈',
+    cong: '丛从匆叢囪囱婃孮従徖從忩怱悤悰慒憁暰枞棇樅樬樷欉淙漎漗潀潨灇焧熜爜琮瑽璁瞛篵緫繱聡聦聪聰苁茐葱蓯蔥藂蟌誴謥賨賩鍯鏦騘驄骢',
+    dong: '东侗倲働冬冻凍动動咚垌埬墥姛娻嬞岽峒崠崬徚恫懂戙挏昸東栋棟氡氭洞涷湩硐笗箽絧胨胴腖苳菄董蕫蝀諌迵霘駧鮗鯟鶇鶫鸫鼕鿴',
+    si: '丝亖似佀価俬儩兕凘厮厶司咝嗣嘶噝四姒娰媤孠寺巳廝思恖撕斯杫柶楒榹死汜泀泗泤洍涘澌瀃燍牭磃祀禗禠禩私竢笥籭糹絲緦纟缌罳耜肂肆蕬蕼虒蛳蜤螄蟖蟴覗貄釲鈶鈻鉰銯鋖鐁锶颸飔飤飼饲駟騦驷鷥鸶鼶',
+    cheng:
+      '丞乗乘侱偁僜呈城埕堘塍塖娍宬峸庱徎悜惩憆憕懲成承挰掁摚撐撑晟朾枨柽棖棦椉橕橙檉檙泟洆浾湞溗澂澄瀓爯牚珵珹琤畻睈瞠碀秤称程稱穪窚竀筬絾緽罉脀脭荿蛏蟶裎誠诚赪赬逞郕酲鋮鏳鏿鐣铖阷靗頳饓騁騬骋鯎',
+    diu: '丟丢銩铥',
+    liang: '両两亮俍兩凉哴唡啢喨墚悢掚晾梁椋樑涼湸煷粮粱糧綡緉脼良蜽裲諒谅踉輌輛輬辆辌量鍄魉魎鿄鿌',
+    you: '丣亴优佑侑偤優卣又友右呦哊唀嚘囿姷孧宥尤峟峳幼幽庮忧怣怮悠憂懮攸斿有柚栯梄楢槱櫌櫾沋油泑浟游湵滺瀀牖牗牰犹狖猶猷由疣祐禉秞糿纋羐羑耰聈肬脜苃莜莠莸蒏蕕蚰蚴蜏蝣訧誘诱貁輏輶迶逌逰遊邮郵鄾酉酭釉鈾銪铀铕駀魷鮋鱿鲉麀黝鼬',
+    yan: '严乵俨偃偐偣傿儼兖兗剦匽厌厣厭厳厴咽唁啱喭噞嚥嚴堰塩墕壛壧夵奄妍妟姲姸娫娮嫣嬊嬮嬿孍宴岩崦嵃嵒嵓嶖巌巖巗巘巚延弇彥彦恹愝懕懨戭扊抁掞掩揅揜敥昖晏暥曕曣曮棪椻椼楌樮檐檿櫩欕沇沿淊淹渰渷湮溎滟演漹灎灔灧灩炎烟烻焉焑焔焰焱煙熖燄燕爓牪狿猒珚琂琰甗盐眼研砚硏硯硽碞礹筵篶簷綖縯罨胭腌臙艳艶艷芫莚菸萒葕蔅虤蜒蝘衍裺褗覎觃觾言訁訮詽諺讌讞讠谚谳豓豔贋贗赝躽軅遃郔郾鄢酀酓酽醃醶醼釅閆閹閻闫阉阎阏隁隒雁顏顔顩颜餍饜騐験騴驗驠验鬳魇魘鰋鳫鴈鴳鶠鷃鷰鹽麣黡黤黫黬黭黶鼴鼹齞齴龑',
+    sang: '丧喪嗓搡桑桒槡磉褬鎟顙颡',
+    gun: '丨惃棍滚滾璭睔睴磙緄绲蓘蔉衮袞謴輥辊鮌鯀鲧',
+    jiu: '丩久乆九乣倃僦勼匓匛匶厩咎啾奺就廄廏廐慦捄揂揪揫摎救旧朻杦柩柾桕樛欍殧氿汣灸牞玖疚究糺糾紤纠臼舅舊舏萛赳酒镹阄韭韮鬏鬮鯦鳩鷲鸠鹫麔齨',
+    ge: '个仡佮個割匌各呄咯哥哿嗝嗰圪塥彁愅戈戓戨挌搁搿擱敋格槅櫊歌滆滒牫牱犵獦疙硌箇肐胳膈臵舸茖葛虼蛒袼裓觡諽謌輵轕鉻鎶铬镉閣閤阁隔革鞈鞷韐韚騔骼鬲鮯鴐鴚鴿鸽鿔',
+    ya: '丫乛亚亜亞伢俹劜厊压厑厓呀哑唖啞圔圠圧垭埡堐壓娅婭孲岈崕崖庌庘押挜掗揠枒桠椏氩氬涯漄牙犽猚猰玡琊瑘痖瘂睚砑稏窫笌聐芽蕥蚜衙襾訝讶軋轧迓錏鐚铔雅鴉鴨鵶鸦鸭齖齾',
+    qiang:
+      '丬呛唴嗆嗴墏墙墻嫱嬙嶈廧強强戕戗戧抢搶斨枪椌槍樯檣溬漒炝熗牄牆猐獇玱瑲篬繈繦羌羗羟羥羫羻腔艢蔃蔷薔蘠蜣襁謒跄蹌蹡錆鎗鏘鏹锖锵镪',
+    zhong:
+      '中仲伀众偅冢刣喠堹塚塜妐妕媑尰幒彸忠柊歱汷泈炂煄狆瘇盅眾祌种種筗籦終终肿腫舯茽蔠蚛螤螽衆衳衶衷諥踵蹱重鈡銿鍾鐘钟锺鴤鼨',
+    jie: '丯介借倢偼傑刦刧刼劫劼卩卪吤喈喼嗟堦堺姐婕媎媘媫嫅孑尐屆届岊岕崨嵥嶻巀幯庎徣悈戒截拮捷接掲掶揭擑擮昅杢杰桀桔桝椄楐楬楶榤檞櫭毑洁湝滐潔煯犗玠琾界畍疌疖疥痎癤皆睫砎碣礍秸稭竭節結絜结羯脻节芥莭菨蓵蚧蛶蜐蝍蝔蠘蠞蠽街衱衸袺褯解觧訐詰誡誱謯讦诘诫踕迼鉣鍻鎅阶階鞂鞊颉飷骱魝魪鮚鲒鶛',
+    feng: '丰仹俸偑僼冯凤凨凬凮唪堸夆奉妦寷封峯峰崶捀摓枫桻楓檒沣沨浲湗溄漨灃烽焨煈犎猦琒甮疯瘋盽砜碸篈綘縫缝艂葑蘴蜂蠭覂諷讽豐賵赗逢鄷酆鋒鎽鏠锋闏霻靊風飌风馮鳯鳳鴌麷',
+    guan: '丱倌关冠官悹悺惯慣掼摜棺樌毌泴涫潅灌爟琯瓘痯瘝癏盥矔礶祼窤筦管罆罐舘莞蒄覌観觀观貫贯躀輨遦錧鏆鑵関闗關雚館馆鰥鱞鱹鳏鳤鸛鹳',
+    chuan: '串传傳僢剶喘巛川暷椽歂氚汌猭玔瑏穿篅舛舡舩船荈賗踳輲遄釧钏鶨',
+    chan: '丳产僝儃儳冁刬剗剷劖啴嘽嚵囅壥婵嬋孱嵼巉幝幨廛忏懴懺掺搀摌摲攙斺旵梴棎欃毚浐湹滻潹潺澶瀍瀺灛煘燀獑產産硟磛禅禪簅緾繟纏纒缠羼艬蒇蕆蝉蟬蟾裧襜覘觇誗諂譂讇讒谄谗躔辴辿鄽酁鉆鋋鋓鏟鑱铲镡镵閳闡阐韂顫颤饞馋骣',
+    lin: '临亃僯冧凛凜厸吝啉壣崊嶙廩廪恡悋懍懔拎撛斴晽暽林橉檁檩淋潾澟瀶焛燐獜琳璘甐疄痳癛癝瞵碄磷箖粦粼繗翷膦臨菻蔺藺賃赁蹸躏躙躪轔轥辚遴邻鄰鏻閵隣霖驎鱗鳞麐麟',
+    zhuo: '丵倬劅卓叕啄啅圴妰娺彴拙捉撯擆擢斀斫斱斲斵晫桌梲棁棳椓槕櫡汋浊浞涿濁濯灂灼炪烵犳琸硺禚穛穱窡窧篧籗籱罬茁蠗蠿諁諑謶诼酌鋜鐯鐲镯鵫鷟',
+    zhu: '丶主伫佇住侏劚助劯嘱囑坾墸壴孎宔嵀拄斸曯朱杼柱柷株槠樦橥櫧櫫欘殶泏注洙渚潴濐瀦灟炢炷烛煑煮燭爥猪珠疰瘃眝瞩矚砫硃祝祩秼窋竚竹竺笁笜筑筯箸築篫簗紵紸絑纻罜羜翥舳苎茱茿莇著蛀蛛蝫蠋蠩蠾袾註詝誅諸诛诸豬貯贮跓跦躅軴迬逐邾鉒銖鋳鑄钃铢铸陼霔馵駐駯驻鮢鯺鱁鴸麆麈鼄',
+    ba: '丷仈八叐叭吧哵坝坺垻墢壩夿妭岜峇巴巼弝扒把抜拔捌朳柭欛灞炦爸犮玐疤癹矲笆粑紦罢罷羓耙胈芭茇菝蚆覇詙豝跁跋軷釛釟鈀钯霸靶颰魃魞鮊鲃鲅鼥鿱',
+    dan: '丹亶伔但僤儋刐勯匰单単啖啗啿單嘾噉嚪妉媅帎弹弾彈惮憚憺抌担掸撢撣擔旦柦殚殫氮沊泹淡澸澹狚玬瓭甔疍疸瘅癉癚眈砃禫窞箪簞紞繵耼耽聃聸胆腅膽萏蓞蛋蜑衴褝襌觛誕诞贉赕躭郸鄲霮頕饏馾駳髧鴠黕黮鿕',
+    wei: '为亹伟伪位偉偎偽僞儰卫危厃叞味唯喂喡喴囗围圍圩墛壝委威娓媁媙媦寪尉尾屗峗峞崣嵔嵬嶶巍帏帷幃廆徫微惟愄愇慰懀捤揋揻撱斖暐未桅梶椲椳楲欈沩洈洧浘涠渨渭湋溈溦潍潙潿濰濻瀢炜為烓煀煒煟煨熭燰爲犚犩猥猬玮琟瑋璏畏痏痿癓硙碨磈磑維緭緯縅纬维罻胃腲艉芛苇苿荱菋萎葦葨葳蒍蓶蔚蔿薇薳藯蘶蜲蜼蝛蝟螱衛衞褽覣覹詴諉謂讆讏诿谓踓躗躛軎轊违逶違鄬醀鍏鍡鏏闈闱隇隈隗霨霺韋韑韙韡韦韪頠颹餧餵饖骩骪骫魏鮇鮠鮪鰃鰄鲔鳂鳚',
+    jing: '丼井京亰俓倞傹儆兢净凈刭剄坓坕坙境妌婙婛婧宑巠幜弪弳径徑惊憬憼敬旌旍景晶暻曔桱梷橸汫汬泾浄涇淨瀞燝猄獍璄璟璥痉痙睛秔稉穽竞竟竧竫競竸粳精経經经聙肼胫脛腈茎荆荊莖菁葏蟼誩警踁迳逕鏡镜阱靓靖静靚靜頚頸颈驚鯨鲸鵛鶁鶄麖麠鼱',
+    li: '丽例俐俚俪傈儮儷兣凓刕利剓剺劙力励勵历厉厘厤厯厲吏呖哩唎唳喱嚟嚦囄囇坜塛壢娌娳婯嫠孋孷屴岦峢峲巁廲悡悧悷慄戾搮攊攦攭斄暦曆曞朸李杝枥栃栎栗栛梨梩梸棃棙樆檪櫔櫟櫪欐欚歴歷沥沴浬涖溧漓澧濿瀝灕爄爏犁犂犡狸猁珕理琍瑮璃瓅瓈瓑瓥疠疬痢癘癧皪盠盭睝砅砺砾磿礪礫礰礼禮禲离秝穲立竰笠筣篥篱籬粒粝粴糎糲綟縭纚缡罹脷艃苈苙茘荔荲莅莉菞蒚蒞蓠蔾藜藶蘺蚸蛎蛠蜊蜧蝷蟍蟸蠇蠡蠣蠫裏裡褵觻詈謧讈豊貍赲跞躒轢轣轹逦邌邐郦酈醨醴里鉝鋫鋰錅鎘鏫鑗锂隶隷隸離雳靂靋驪骊鬁鯉鯏鯬鱧鱱鱳鱺鲡鲤鳢鳨鴗鵹鷅鸝鹂麗麜黎黧',
+    ju: '举乬侷俱倨倶僪具冣凥剧劇勮匊句咀啹埧埾壉姖娵婅婮寠局居屦屨岠崌巈巨巪弆怇怐怚惧愳懅懼抅拒拘拠挙挶据掬據擧昛梮椇椈椐榉榘橘檋櫸欅歫毩毱沮泃泦洰涺淗湨澽炬烥焗爠犋犑狊狙琚疽痀眗矩砠秬窭窶筥簴粔粷罝耟聚聥腒舉艍苣苴莒菊蒟蘜虡蚷蜛袓裾襷詎諊讵豦貗趄趜跔跙距跼踘踞踽蹫躆躹輂遽邭郹醵鉅鋦鋸鐻钜锔锯閰陱雎鞠鞫颶飓駏駒駶驧驹鮈鮔鴡鵙鵴鶋鶪鼰鼳齟龃',
+    pie: '丿嫳撆撇暼氕瞥苤鐅',
+    fu: '乀乶付伏伕佛俌俘俛俯偩傅冨冹凫刜副匐呋呒咈咐哹嘸坿垘垺复夫妇妋姇娐婦媍嬔孚孵富尃岪峊巿幅幞府弗弣彿復怤怫懯扶抚拂拊捬撨撫敷斧旉服枎柎柫栿桴棴椨椱榑氟泭洑浮涪滏澓炥烰焤父玞玸琈甫甶畉畐痡癁盙砆砩祓祔福禣秿稃稪竎符笰筟箙簠粰糐紨紱紼絥綍綒緮縛绂绋缚罘罦翇肤胕腐腑腹膚艀艴芙芣苻茀茯荂荴莩菔萯葍蕧虙蚥蚨蚹蛗蜅蜉蝜蝠蝮衭袝袱複褔襆襥覄覆訃詂諨讣豧負賦賻负赋赙赴趺跗踾輔輹輻辅辐邞郙郛鄜酜釜釡鈇鉘鉜鍑鍢阜阝附陚韍韨頫颫馥駙驸髴鬴鮄鮒鮲鰒鲋鳆鳧鳬鳺鴔鵩鶝麩麬麱麸黻黼',
+    nai: '乃佴倷奈奶妳嬭孻廼摨柰氖渿熋疓耏耐腉艿萘螚褦迺釢錼鼐',
+    wu: '乄乌五仵伆伍侮俉倵儛兀剭务務勿午卼吳吴吾呉呜唔啎嗚圬坞塢奦妩娪娬婺嫵寤屋屼岉峿嵍嵨巫庑廡弙忢忤怃悞悟悮憮戊扤捂摀敄无旿晤杇杌梧橆歍武毋汙汚污洖洿浯溩潕烏焐無熃熓物牾玝珷珸瑦璑甒痦矹碔祦禑窏窹箼粅舞芜芴茣莁蕪蘁蜈螐蟱誈誣誤譕诬误躌迕逜邬郚鄔鋈錻鎢钨铻阢隖雺雾霚霧靰騖骛鯃鰞鴮鵐鵡鶩鷡鹀鹉鹜鼯鼿齀',
+    tuo: '乇仛佗侂咃唾圫坨堶妥媠嫷岮庹彵托扡拕拖挩捝杔柁柝椭楕槖橐橢毤毻汑沰沱沲涶狏砣砤碢箨籜紽脫脱莌萚蘀袉袥託讬跅跎迱酡陀陁飥饦馱駄駝駞騨驒驝驮驼鬌魠鮀鰖鴕鵎鸵鼉鼍鼧鿳鿸',
+    me: '么嚒嚜濹癦麼',
+    zhi: '之乿侄俧倁値值偫傂儨凪制劕劧卮厔只吱咫嗭址坁坧垁埴執墆墌夂妷姪娡嬂寘峙崻巵帋帙帜幟庢庤廌彘徏徔徝徵志忮怾恉慹憄懥懫戠执扺扻抧挃指挚掷搘搱摭摯擲擳支旘旨晊智枝枳柣栀栉桎梔梽植椥楖榰樴櫍櫛止殖汁汥汦沚治泜洔洷淔淽滍滞滯漐潌瀄炙熫犆狾猘瓆瓡畤疐疷疻痔痣直知砋礩祉祑祗祬禃禔秓秖秩秪秲秷稙稚稺穉窒筫紙紩絷綕緻縶織纸织置翐聀职職肢胑胝脂膣膱至致臸芖芝芷藢蘵蛭蜘螲蟙衹衼袟袠製襧覟觗觯觶訨誌豑豒豸貭質贄质贽趾跖跱踬踯蹠躑躓軄軹軽輊轵轾迣郅酯釞鉄銍鋕鑕铚锧阤阯陟隲隻雉馶馽駤騭騺驇骘鯯鳷鴙鴲鷙鸷黹鼅鿵',
+    zha: '乍偧劄厏吒咤哳喳奓宱扎抯拃挓揸搩搾摣札柞柤査栅楂榨樝渣溠灹炸煠牐甴痄皶皻眨砟箚耫苲蚱蚻觰詐譇譗诈踷醡鍘铡閘闸霅鮓鮺鲊鲝齄齇',
+    hu: '乎乕乥乯互俿冱冴匢匫呼唬唿喖嗀嘑嘝嚛囫垀壶壷壺婟媩嫭嫮寣岵帍幠弖弧忽怘怙恗惚戯戶户戸戽扈抇护搰摢斛昈昒曶枑楛楜槲槴歑汻沍沪泘浒淴湖滬滸滹瀫烀焀煳熩狐猢琥瑚瓠瓳祜笏箶簄粐糊絗綔縠胡膴芐苸萀葫蔛蔰虍虎虖虝蝴螜衚觳謼護軤轷鄠醐錿鍙鍸雐雽韄頀頶餬鬍魱鯱鰗鱯鳠鳸鵠鶘鶦鸌鹕鹱',
+    fa: '乏伐佱傠发垡姂彂栰橃沷法浌灋珐琺疺発發瞂砝笩筏罚罰罸茷蕟藅醱鍅閥阀髪髮',
+    le: '乐了仂叻忇扐楽樂氻泐玏砳竻簕艻阞韷餎饹鰳鳓',
+    yin: '乑乚侌冘凐印吟吲喑噖噾嚚囙因圁垔垠垽堙堷夤姻婣婬寅尹峾崟崯嶾廕廴引愔慇慭憖憗懚斦朄栶檃檭檼櫽歅殥殷氤泿洇洕淫淾湚溵滛濥濦烎犾狺猌珢璌瘖瘾癊癮硍碒磤禋秵窨筃粌絪緸胤苂茚茵荫荶蒑蔩蔭蘟蚓螾蟫裀訔訚訡誾諲讔赺趛輑鄞酳鈏鈝銀銦铟银闉阥阴陰陻隂隐隠隱霒霠霪靷鞇音韾飮飲饮駰骃鮣鷣齗龂龈',
+    ping: '乒俜凭凴呯坪塀娉屏屛岼帡帲幈平慿憑枰檘泙洴涄焩玶瓶甁甹砯竮箳簈缾聠胓艵苹荓萍蓱蘋蚲蛢評评軿輧郱頩鮃鲆',
+    pang: '乓厐嗙嫎庞彷徬旁沗滂炐耪肨胖胮膖舽螃覫逄雱霶鳑龎龐',
+    qiao: '乔侨俏僑僺劁喬嘺墝墽嫶峭嵪巧帩幧悄愀憔撬撽敲桥槗樵橇橋殻毃燆犞癄瞧硗硚磽礄窍竅繑缲翘翹荍荞菬蕎藮誚譙诮谯趫趬跷踍蹺躈郻鄡鄥釥鍫鍬鐈鐰锹陗鞒鞘鞩鞽韒頝顦骹髚髜',
+    guai: '乖叏夬怪恠拐掴摑枴柺箉',
+    mie: '乜吀咩哶孭幭懱搣櫗滅灭烕篾蔑薎蠛衊覕鑖鱴鴓',
+    xi: '习係俙傒僖兮凞匸卌卥厀吸呬咥唏唽喜喺嘻噏嚱囍墍壐夕奚媳嬆嬉屃屖屣屭嵠嶍嶲巇希席徆徙徯忚忥怬怸恄恓息悉悕惁惜慀憘憙戏戱戲扱扸昔晞晰晳暿曦析枲桸椞椺榽槢樨橀橲檄欯欷歖氥汐洗浠淅渓溪滊漇漝潝潟澙烯焁焈焟焬煕熂熄熈熙熹熺熻燨爔牺犀犔犠犧狶玺琋璽瘜皙盻睎瞦矖矽硒磎磶礂禊禧稀稧穸窸粞糦系細綌緆縘縰繥繫细绤羲習翕翖肸肹膝舃舄舾莃菥葈葸蒠蒵蓆蓰蕮薂虩蜥螅螇蟋蟢蠵衋袭襲西覀覡覤觋觹觽觿諰謑謵譆谿豀豨豯貕赥赩趇趘蹝躧邜郋郗郤鄎酅醯釐釳釸鈢鉨鉩錫鎴鏭鑴铣锡闟阋隙隟隰隵雟霫霼飁餏餼饩饻騱騽驨鬩鯑鰼鱚鳛鵗鸂黖鼷',
+    xiang:
+      '乡享亯佭像勨厢向响啌嚮塂姠嶑巷庠廂忀想晑曏栙楿橡欀湘珦瓖瓨相祥稥箱絴緗缃缿翔膷芗萫葙薌蚃蟓蠁衖襄襐詳详象跭郷鄉鄊鄕銄銗鐌鑲镶響項项飨餉饗饟饷香驤骧鮝鯗鱌鱜鱶鲞麘',
+    shu: '书侸倏倐儵叔咰塾墅姝婌孰尌尗属屬庶庻怷恕戍抒捒掓摅攄数數暏暑曙書朮术束杸枢树梳樞樹橾殊殳毹毺沭淑漱潄潻澍濖瀭焂熟瑹璹疎疏癙秫竖竪糬紓絉綀纾署腧舒荗菽蒁蔬薥薯藷虪蜀蠴術裋襡襩豎贖赎跾踈軗輸输述鄃鉥錰鏣陎隃鮛鱪鱰鵨鶐鸀黍鼠鼡',
+    dou: '乧兜兠吺唗唞抖斗斣枓梪橷毭浢痘窦竇篼脰荳蔸蚪豆逗郖都酘鈄钭閗闘阧陡餖饾鬥鬦鬪鬬鬭',
+    nang: '乪儾嚢囊囔擃攮曩欜灢蠰譨饢馕鬞齉',
+    jia: '乫价伽佳假傢價加唊嘉圿埉夹夾婽嫁家岬幏徦忦恝戛戞扴抸拁斚斝架枷梜椵榎榢槚檟毠泇浃浹犌猳玾珈甲痂瘕稼笳糘耞胛腵茄荚莢葭蛱蛺袈裌豭貑賈贾跏跲迦郏郟鉀鉫鉿鋏鎵钾铗镓頬頰颊餄駕驾鴶鵊麚鿼',
+    mao: '乮兞冃冇冐冒卯堥夘媢峁帽愗懋戼旄昴暓枆柕楙毛毷氂泖渵牦犛猫瑁皃眊瞀矛笷罞耄芼茂茅茆萺蓩蝐蝥蟊袤覒貌貓貿贸軞鄚鄮酕鉚錨铆锚髦髳鶜',
+    mai: '买佅劢勱卖唛嘪埋売脈脉荬蕒薶衇買賣迈邁霡霢霾鷶麥麦鿏鿺',
+    luan: '乱亂卵圝圞奱娈孌孪孿峦巒挛攣曫栾欒滦灓灤癴癵羉脔臠虊釠銮鑾鵉鸞鸾龻',
+    zi: '乲仔倳兹剚吇呰咨啙嗞姉姊姕姿子字孜孳孶崰嵫恣杍栥梓椔榟橴淄渍湽滋滓漬澬牸玆璾眥眦矷禌秄秭秶稵笫籽粢紎紫緇缁耔胏胔胾自芓茊茡茲荢葘蓻虸觜訾訿諮谘貲資赀资赼趑趦輜輺辎鄑釨鈭錙鍿鎡锱镃頾頿髭鯔鰦鲻鶅鼒齍龇',
+    ru: '乳侞儒入嗕嚅如媷嬬孺嶿帤扖擩曘杁桇汝洳渪溽濡燸筎縟缛肗茹蒘蓐蕠薷蝡蠕袽褥襦辱邚鄏醹銣铷顬颥鱬鳰鴑鴽',
+    xue: '乴削吷噱坹壆学學岤峃嶨斈桖樰泶澩瀥燢狘疶穴膤艝茓蒆薛血袕觷謔谑趐踅轌辥辪雤雪靴鞾鱈鳕鷽鸴',
+    sha: '乷倽傻儍刹剎厦唦唼啑啥喢嗄帹廈杀桬榝樧歃殺毮沙煞猀痧砂硰箑粆紗繌纱翜翣莎萐蔱裟鎩铩閯霎魦鯊鯋鲨',
+    na: '乸吶呐哪嗱妠娜拏拿挐捺笝納纳肭蒳衲袦豽貀軜那鈉鎿钠镎雫靹魶',
+    gan: '乹亁仠倝凎凲坩尲尴尶尷干幹忓感擀攼敢旰杆柑桿榦橄檊汵泔淦漧澉灨玕甘疳皯盰矸秆稈竿笴筸簳粓紺绀肝芉苷衦詌贑贛赣赶趕迀酐骭魐鰔鱤鳡鳱',
+    suo: '乺傞唆唢嗍嗦嗩娑惢所摍暛桫梭溑溹琐琑瑣璅睃簑簔索縮缩羧莏蓑蜶褨趖逤鎈鎍鎖鎻鏁锁髿鮻',
+    cui: '乼伜倅催凗啐啛墔崔嶉忰悴慛摧榱槯毳淬漼濢焠獕璀疩瘁皠磪竁粋粹紣綷縗缞翆翠脃脆脺膬膵臎萃襊趡鏙顇',
+    zhe: '乽厇哲啠啫喆嗻嚞埑嫬悊折摺晢晣柘樜歽浙淛潪着矺砓磔禇籷粍者蔗虴蛰蜇蟄蟅袩褶襵詟謫謺讁讋谪赭輒輙轍辄辙这這遮銸鍺锗馲鮿鷓鹧',
+    qian: '乾仟仱伣佥俔倩偂傔僉儙兛凵刋前千嗛圱圲堑塹墘壍奷婜媊嬱孯岍岒嵌嵰忴悓悭愆慊慳扦扲拑拪掔掮揵搴撁攐攑攓杄棈椠榩槏槧橬檶櫏欠欦歉歬汘汧浅淺潛潜濳灊牵牽瓩皘竏签箝箞篏篟簽籖籤粁綪縴繾缱羬肷脥膁臤芊芡茜茾蒨蔳蕁虔蚈蜸褰諐謙譴谦谴谸軡輤迁遣遷釺鈆鈐鉗鉛銭錢鎆鏲鑓钎钤钱钳铅阡雃靬韆顅騚騝騫骞鬜鬝鰜鰬鵮鹐黔黚',
+    gui: '亀佹刽刿劊劌匦匭匱厬圭垝妫姽媯嫢嬀宄嶡巂帰庋庪归恑摫撌攰攱昋晷朹柜桂桧椝椢槶槻槼檜櫃櫷歸湀猤珪瑰璝瓌癐癸皈瞡瞶硅祪禬窐筀簂簋胿膭茥蓕蛫螝蟡袿襘規规觤詭诡貴贵跪軌轨邽郌閨闺陒鞼騩鬶鬹鬼鮭鱖鱥鲑鳜龜龟',
+    jue: '亅倔傕决刔劂勪匷厥噘嚼孒孓屩屫崛嶥弡彏憠憰戄抉挗捔掘撅撧攫斍桷橛橜欔欮殌氒決泬灍焳熦爑爝爴爵獗玃玦玨珏瑴疦瘚矍矡砄絕絶绝臄芵蕝蕨虳蚗蟨蟩覐覚覺觉觖觼訣譎诀谲貜赽趉趹蹶蹷蹻躩逫鈌鐍鐝钁镢駃鴂鴃鶌鷢龣',
+    ma: '亇傌吗嗎嘛嘜妈媽嫲嬤孖杩榪溤犘犸獁玛瑪痲睰码碼礣祃禡罵蔴蚂螞蟆蟇遤鎷閁馬駡马骂鬕鰢鷌麻',
+    zheng:
+      '争佂凧埩塣姃媜峥崝崢幀征徰徴怔愸抍拯挣掙掟揁撜政整晸正氶炡烝爭狰猙症癥眐睁睜筝箏篜糽聇蒸証諍證证诤踭郑鄭鉦錚钲铮鬇鯖鴊鿇',
+    er: '二侕儿児兒刵厼咡唲尒尓尔峏弍弐栭栮樲毦洏洱爾珥粫而耳聏胹荋薾衈袻誀貮貳贰趰輀轜迩邇鉺铒陑隭餌饵駬髵鮞鲕鴯鸸',
+    chu: '亍俶傗储儊儲処出刍初厨嘼埱处媰岀幮廚怵憷拀搐摴敊斶杵椘楚楮榋樗橱橻檚櫉櫥欪歜滀滁濋犓珿琡璴畜矗础礎竌竐篨絀绌耡臅芻蒢蒭蓫蕏藸處蜍蟵褚触觸諔豖豠貙趎踀蹰躇躕鄐鉏鋤锄閦除雏雛鶵黜齣齭齼',
+    kui: '亏傀刲匮喟喹嘳夔奎媿嬇尯岿巋巙悝愦愧憒戣揆晆暌楏楑樻櫆欳溃潰煃犪盔睽瞆窥窺篑簣籄聧聩聭聵腃葵蒉蕢藈蘬蘷虁虧蝰謉跬蹞躨逵鄈鍨鍷鐀鑎闚頄頍頯顝餽饋馈馗騤骙魁',
+    yun: '云伝傊允勻匀喗囩夽奫妘孕恽惲愠愪慍抎抣昀晕暈枟橒殒殞氲氳沄涢溳澐煴熅熉熨狁畇眃磒秐筠筼篔紜緷緼縕縜繧纭缊耘耺腪芸荺蒀蒕蒷蕓蕴薀藴蘊蝹褞賱贇赟运運郓郧鄆鄖酝醖醞鈗鋆阭陨隕雲霣韗韞韫韵韻頵餫馧馻齫齳',
+    sui: '亗倠哸埣夊嬘岁嵗旞檖歲歳浽滖澻濉瀡煫熣燧璲瓍眭睟睢砕碎祟禭穂穗穟綏繀繐繸绥膸芕荽荾虽襚誶譢谇賥遀遂邃鐆鐩隋随隧隨雖鞖韢髄髓',
+    gen: '亘亙哏揯搄根艮茛跟',
+    xie: '些亵伳偕偞偰僁写冩劦勰协協卨卸嗋噧垥塮夑奊娎媟寫屑屓屟屧峫嶰廨徢恊愶懈拹挟挾揳携撷擕擷攜斜旪暬械楔榍榭歇泄泻洩渫澥瀉瀣灺炧炨烲焎熁燮燲爕猲獬瑎祄禼糏紲絏絬綊緤緳繲纈绁缬缷翓胁脅脇脋膎薢薤藛蝎蝢蟹蠍蠏衺褉褻襭諧謝讗谐谢躞邂邪鞋鞢鞵韰頡齂齘齛齥龤',
+    tou: '亠偷偸头妵婾媮投敨紏綉緰蘣透鋀鍮頭飳骰黈',
+    wang: '亡亾仼兦妄尢尣尩尪尫彺往徃徍忘惘旺暀望朢枉棢汪瀇王盳網网罒罔莣菵蚟蛧蝄誷輞辋迋魍龬',
+    kang: '亢伉匟囥嫝嵻康忼慷扛抗摃槺漮炕犺砊穅粇糠躿邟鈧鏮钪閌闶鱇',
+    da: '亣剳匒呾咑哒嗒噠垯墶大妲怛打搭撘汏沓溚炟燵畗畣瘩眔笚笪答繨羍耷荅荙薘蟽褡詚跶躂达迏迖迚逹達鎉鎝鐽靼鞑韃龖龘',
+    jiao: '交佼侥僥僬儌剿劋叫呌嘂嘄嘦噍噭姣娇嬌嬓孂峤峧嶕嶠嶣徺徼恔憍憿挍挢捁搅摷撟撹攪敎教敫敽敿斠晈暞曒椒櫵浇湫湬滘漖潐澆灚烄焦煍燋燞狡獥珓璬皎皦皭矫矯礁穚窌窖笅簥絞繳纐绞缴胶脚腳膠膲臫艽芁茭茮蕉藠虠蛟蟜蟭角訆譑譥賋趭跤踋較轇轎轿较郊酵醮釂鉸鐎铰隦餃饺驕骄鮫鱎鲛鵁鵤鷦鷮鹪',
+    hai: '亥咍咳嗐嗨嚡塰妎孩害氦海烸胲还還酼醢頦餀饚駭駴骇骸',
+    heng: '亨哼啈堼姮恆恒悙桁横橫涥烆珩胻脝蘅衡鑅鴴鵆鸻',
+    mu: '亩仫凩募坶墓墲姆峔幕幙慔慕拇暮木朰楘母毣毪氁沐炑牡牧牳狇畆畒畝畞畮目睦砪穆縸胟艒苜莯蚞踇鉧鉬钼雮霂鞪',
+    ting: '亭侹停厅厛听圢娗婷嵉庁庭廰廳廷挺桯梃楟榳汀涏渟烃烴烶珽町甼筳綎耓聤聴聼聽脡艇艼莛葶蜓蝏誔諪邒铤閮霆鞓頲颋鼮',
+    qin: '亲侵勤吢吣唚嗪噙坅埁媇嫀寑寝寢寴嵚嶔庈慬懃懄抋捦揿搇撳擒斳昑梫檎欽沁溱澿瀙珡琴琹瘽禽秦笉綅耹芩芹菣菦菳藽蚙螓螼蠄衾親誛赾鈙鈫鋟钦锓雂靲顉駸骎鬵鮼鳹鵭',
+    bo: '亳仢伯侼僠僰剝剥勃博卜哱啵嚗孹嶓帗帛愽懪拨挬搏撥播擘檗欂波浡淿渤溊煿牔犦犻狛猼玻瓝瓟癶癷盋砵碆礡礴秡箔箥簙簸糪紴缽肑胉脖膊舶艊苩菠萡葧蔔蕃蘗袚袯袰袹襏襮譒豰跛踣蹳郣鈸鉑鉢鋍鎛鑮钵钹铂镈餑餺饽馎馛馞駁駮驋驳髆髉鮁鱍鲌鵓鹁',
+    lian: '亷僆劆匲匳嗹噒堜奁奩媡嫾嬚帘廉怜恋慩憐戀摙敛斂梿楝槤櫣殓殮浰涟湅溓漣潋澰濂濓瀲炼煉熑燫琏瑓璉磏簾籢籨練縺纞练羷翴联聨聫聮聯脸臁臉莲萰蓮蔹薕蘝蘞螊蠊裢裣褳襝覝謰蹥连連鄻錬鍊鎌鏈鐮链镰鬑鰊鰱鲢',
+    duo: '亸凙刴剁剟剫咄哆哚喥嚉嚲垛垜埵堕墮墯多夛夺奪奲尮崜嶞惰憜挅挆掇敓敚敠敪朵朶柮桗椯毲畓痥綞缍舵裰趓跢跥跺踱躱躲軃鈬鐸铎陊陏飿饳鮵鵽',
+    ren: '人亻仁仞仭任刃刄壬妊姙屻岃忈忍忎扨朲杒栠栣梕棯牣祍秂秹稔紉紝絍綛纫纴肕腍芢荏荵葚衽袵訒認认讱躵軔轫鈓銋靭靱韌韧飪餁饪魜鵀',
+    shen: '什伸侁侺兟呻哂堔妽姺娠婶嬸审宷審屾峷弞愼慎扟敒昚曋曑柛棽椹榊氠沈涁深渖渗滲瀋燊珅甚甡甧申瘆瘮眒眘瞫矤矧砷神祳穼籶籸紳绅罙罧肾胂脤腎莘葠蓡蔘薓蜃蜄裑覾訠訷詵諗讅诜谂谉身邥鋠頣駪魫鯓鯵鰰鰺鲹鵢',
+    ze: '仄伬则則唶啧嘖夨嫧崱帻幘庂択择捑擇昃昗樍歵汄沢泎泽溭澤皟瞔矠礋笮箦簀舴蔶蠌襗諎謮責賾责赜迮鸅齚齰',
+    jin: '仅今伒侭僅僸儘兓凚劤劲勁卺厪唫噤嚍埐堇堻墐壗妗嫤嬧寖尽嶜巹巾廑惍搢斤晉晋枃槿歏殣津浕浸溍漌濅濜烬煡燼珒琎琻瑨瑾璡璶盡矜矝砛祲禁筋紟紧緊縉缙荕荩菫蓳藎衿襟覲觐觔謹谨賮贐赆近进進金釒釿錦钅锦靳饉馑鹶黅齽',
+    pu: '仆僕匍噗圃圑圤墣巬巭扑撲擈攴攵普暜曝朴樸檏氆浦溥潽濮瀑炇烳獛璞瞨穙纀脯舖舗莆菐菩葡蒱蒲諩譜谱贌蹼酺鋪鏷鐠铺镤镨陠鯆',
+    reng: '仍扔礽芿辸陾',
+    fo: '仏坲梻',
+    lun: '仑伦侖倫囵圇埨婨崘崙惀抡掄棆沦淪溣碖磮稐綸纶耣腀菕蜦論论踚輪轮錀陯鯩',
+    cang: '仓仺伧倉傖嵢欌沧滄濸獊舱艙苍蒼藏螥賶鑶鶬鸧',
+    ta: '他侤咜嚃嚺塌塔墖她它崉拓挞搨撻榙榻橽毾涾溻澾濌牠狧獭獺祂禢褟誻譶趿踏蹋蹹躢遝遢錔铊闒闥闧闼阘鞜鞳鮙鰨鳎鿎',
+    xian: '仙仚伭佡僊僩僲僴先冼县咞咸哯唌啣嘕垷壏奾妶姭娊娨娴娹婱嫌嫺嫻嬐孅宪尟尠屳岘峴崄嶮幰廯弦忺憪憲憸挦掀搟撊撏攇攕显晛暹杴枮橌櫶毨氙涀涎湺澖瀗灦烍燹狝猃献獫獮獻玁现珗現甉痫癇癎県睍瞯礥祆禒秈稴筅箲籼粯糮絃絤綫線縣繊纎纖纤线缐羡羨胘腺臔臽舷苋苮莧莶薟藓藖蘚蚬蚿蛝蜆衔衘褼襳誢誸諴譣豏賢贒贤赻跣跹蹮躚輱酰醎銑銛銜鋧錎鍁鍌鑦铦锨閑閒闲限陥险陷険險霰韅韯韱顕顯餡馅馦鮮鱻鲜鶱鷳鷴鷼鹇鹹麙麲鼸',
+    hong: '仜叿吰吽呍哄唝嗊嚝垬妅娂宏宖弘彋揈撔晎汯泓洪浤渱渹潂澋澒灴烘焢玒玜硔硡竑竤粠紅紘紭綋红纮翃翝耾苰荭葒葓蕻薨虹訇訌讧谹谼谾軣輷轟轰鈜鉷銾鋐鍧閎閧闀闂闳霐霟鞃鬨魟鴻鸿黉黌',
+    tong: '仝佟僮勭同哃嗵囲峂峝庝彤恸慟憅捅晍曈朣桐桶樋橦氃浵潼炵烔燑犝狪獞痌痛眮瞳砼秱穜童筒筩粡統綂统膧茼蓪蚒衕詷赨通酮鉖鉵銅铜餇鮦鲖',
+    dai: '代侢傣叇呆呔垈埭岱帒带帯帶廗待怠懛戴曃柋歹殆瀻獃玳瑇甙簤紿緿绐艜蚮袋襶貸贷蹛軑軚軩轪迨逮霴靆骀鮘鴏黛黱',
+    ling: '令伶凌刢另呤囹坽夌姈婈孁岭岺嶺彾掕昤朎柃棂櫺欞泠淩澪瀮灵炩燯爧狑玲琌瓴皊砱祾秢竛笭紷綾绫羚翎聆舲苓菱蓤蔆蕶蘦蛉衑袊裬詅跉軨酃醽鈴錂铃閝阾陵零霊霗霛霝靈領领駖魿鯪鲮鴒鸰鹷麢齡齢龄龗',
+    chao: '仦仯勦吵嘲巐巢巣弨怊抄晁朝樔欩漅潮炒焣焯煼牊眧窲罺耖觘訬謿超轈鄛鈔钞麨鼂鼌',
+    chang:
+      '仧仩伥倀倡偿僘償兏厂厰唱嘗嚐场場塲娼嫦尝常廠徜怅悵惝敞昌昶晿暢椙氅淐焻猖琩瑒瑺瓺甞畅畼肠腸膓苌菖萇蟐裮誯鋹鋿錩鏛锠镸閶阊韔鬯鯧鱨鲳鲿鼚',
+    sa: '仨卅挱挲摋撒櫒泧洒潵灑脎萨薩虄訯躠鈒钑隡靸颯飒馺',
+    men: '们們呇悶懑懣扪捫暪椚焖燜玧璊菛虋鍆钔門閅门闷',
+    fan: '仮凡凢凣勫匥反噃墦奿婏嬎嬏帆幡忛憣払旙旛杋柉梵棥樊橎氾汎泛渢滼瀪瀿烦煩燔犯璠畈番盕矾礬笲笵範籓籵緐繁繙羳翻膰舤舧范薠藩蘩蠜襎訉販贩蹯軓軬轓返釩鐇鐢钒颿飜飯飰饭鱕鷭',
+    yang: '仰佒佯傟养劷咉坱垟央姎岟崵崸徉怏恙慃懩扬抰揚攁敭旸昜暘杨柍样楊楧様樣殃氜氧氱泱洋漾瀁炀炴烊煬玚珜疡痒瘍癢眏眻礢禓秧紻羊羏羕羪胦蛘蝆詇諹軮輰鉠鍚鐊钖阦阳陽雵霷鞅颺飏養駚鰑鴦鴹鸉鸯',
+    wo: '仴倭偓卧唩婐媉幄我挝捰捾握撾擭斡枂楃沃涡涴涹渥渦濣焥猧瓁瞃硪窝窩肟腛臒臥莴萵蜗蝸踒雘齷龌',
+    jian: '件俭俴倹健僭儉兼冿减剑剣剪剱劍劎劒劔劗囏囝坚堅堿墹奸姦姧寋尖幵建弿彅徤惤戋戔戩戬拣挸捡揀揃搛撿擶旔暕枧柬栫梘检検椷椾楗榗樫橺檢櫼歼殱殲毽洊涧渐減湔湕溅漸澗濺瀐瀳瀸瀽煎熞熸牋牮犍猏玪珔瑊瑐监監睑睷瞷瞼硷碊碱磵礀礆礛笕笺筧简箋箭篯簡籛糋絸緘縑繝繭缄缣翦肩腱臶舰艦艰艱茧荐菅菺葌葥蒹蔪蕑蕳薦藆虃螹蠒袸裥襇襉襺見覵覸见詃諓諫謇謭譼譾谏谫豜豣賎賤贱趝趼践踐踺蹇轞釼鉴鋻鍳鍵鏩鐗鐧鐱鑑鑒鑬鑯鑳锏键間间鞬鞯韀韉餞餰饯馢鬋鰎鰹鲣鳒鳽鵳鶼鹣鹸鹻鹼麉',
+    yao: '仸倄偠傜吆咬喓嗂垚堯夭妖姚婹媱宎尧尭岆峣崾嶢嶤幺徭愮抭揺搖摇摿暚曜杳枖柼楆榚榣殀溔滧烑熎燿爻狕猺獟珧瑤瑶眑矅磘祅穾窅窈窑窔窯窰筄繇纅耀肴腰舀艞苭药葯葽蓔薬藥蘨袎要覞訞詏謠謡讑谣軺轺遙遥邀邎銚鎐鑰钥闄靿顤颻飖餆餚騕鰩鳐鴁鴢鷂鷕鹞鼼齩',
+    fen: '份偾僨兝兺分吩哛坟墳奋奮妢岎帉幩弅忿愤憤昐朆朌枌梤棻棼橨氛汾濆瀵炃焚燌燓瞓秎竕粉粪糞紛纷羒羵翂肦膹芬蒶蕡蚠蚡衯訜豮豶躮轒酚鈖鐼隫雰餴饙馚馩魵鱝鲼黂黺鼖鼢',
+    di: '仾低俤偙僀厎呧唙啇啲嘀嚁坔坘坻埊埞堤墑墬奃娣媂嫡嶳帝底廸弟弤彽怟慸抵拞掋摕敌敵旳杕枤柢梊梑棣樀氐涤渧滌滴焍牴狄玓珶甋眱睇砥碲磾祶禘笛第篴籴糴締缔羝翟聜腣苖茋荻菂菧蒂蔋蔐蔕藡蝃螮袛覿觌觝詆諦诋谛豴趆踶蹢軧迪递逓遞遰邸釱鉪鍉鏑镝阺隄靮鞮頔馰骶髢鬄鯳鸐',
+    fang: '仿倣匚坊埅堏妨房放方旊昉昘枋汸淓牥瓬眆紡纺肪舫芳蚄訪访趽邡鈁錺钫防髣魴鰟鲂鴋鶭',
+    pei: '伂佩俖呸培姵嶏帔怌斾旆柸毰沛浿珮肧胚蓜衃裴裵賠赔轡辔配醅锫阫陪霈馷駍',
+    diao: '伄凋刁刟叼吊奝屌弔弴彫扚掉殦汈琱瘹瞗碉窎窵竨簓蓧藋虭蛁訋調调貂釣鈟銱鋽鑃钓铞铫雕雿魡鮉鯛鲷鳭鵰鼦',
+    dun: '伅吨噸囤墩墪庉惇撉撴敦楯橔沌潡炖燉犜獤盹盾砘碷礅蜳趸踲蹲蹾躉逇遁遯鈍钝镦頓顿驐',
+    xin: '伈伩信俽噺囟妡嬜孞廞心忄忻惞新昕杺枔欣歆炘焮盺脪舋芯薪衅襑訢訫軐辛邤釁鈊鋅鐔鑫锌阠顖馨馫馸',
+    ai: '伌僾凒叆哀哎唉啀嗌嗳嘊噯埃塧壒娭娾嫒嬡愛懓懝挨捱敱敳昹暧曖欸毐溰溾濭爱瑷璦癌皑皚皧瞹矮砹硋碍礙艾蔼薆藹譪譺躷銰鎄鑀锿閡隘霭靄靉餲馤騃鱫鴱',
+    xiu: '休俢修咻嗅岫峀庥朽樇溴滫潃烋烌珛琇璓秀糔綇繍繡绣羞脙脩臹苬螑袖褎褏貅銝銹鎀鏅鏥鏽锈飍饈馐髤髹鮴鱃鵂鸺齅',
+    tang: '伖倘偒傏傥儻劏唐啺嘡坣埫堂塘帑戃搪摥曭棠榶樘橖汤淌湯溏漟烫煻燙爣瑭矘磄禟篖糃糖糛羰耥膅膛蓎薚蝪螗螳赯趟踼蹚躺鄌醣鎕鎲鏜鐋钂铴镋镗闛隚鞺餳餹饄鶶鼞',
+    huo: '伙佸俰剨劐吙咟嚄嚯嚿夥奯惑或捇掝攉旤曤楇檴沎活湱漷濩瀖火獲癨眓矆矐祸禍秮秳穫耠耯臛艧获蒦藿蠖謋豁貨货邩鈥鍃鑊钬锪镬閄霍靃騞',
+    hui: '会佪僡儶匯卉咴哕喙嘒噅噕噦嚖囘回囬圚婎媈嬒孈寭屶屷幑廻廽彗彙彚徻徽恚恛恢恵悔惠慧憓懳拻挥揮撝晖晦暉暳會楎槥橞檅檓櫘殨毀毁毇汇泋洃洄浍湏滙潓澮濊瀈灰灳烠烣烩煇燬燴獩璤璯痐瘣睳瞺硊禈秽穢篲絵繢繪绘缋翙翚翬翽芔茴荟蔧蕙薈薉藱蘳虺蚘蛔蛕蜖蟪袆褘詯詼誨諱譓譭譿讳诙诲豗賄贿輝辉迴逥鏸鐬闠阓隓隳靧頮顪颒餯鮰鰴麾',
+    che: '伡俥偖勶唓坼屮彻徹扯掣撤撦澈烢爡瞮砗硨硩聅莗蛼車车迠頙',
+    xun: '伨侚偱勋勛勲勳卂噀噚嚑坃埙塤壎壦奞寻尋峋巡巺巽廵徇循恂愻揗攳旬曛杊栒桪樳殉殾毥汛洵浔潠潯灥焄熏燅燖燻爋狥獯珣璕畃矄稄紃纁臐荀荨蔒蕈薫薰蘍蟳訊訓訙詢训讯询賐迅迿逊遜鄩醺鑂顨馴駨驯鱏鱘鲟',
+    nu: '伮傉努女奴孥弩怒恧搙朒沑砮笯籹胬衂衄釹钕駑驽',
+    gu: '估傦僱凅古呱咕唂唃啒嘏固堌夃姑嫴孤尳崓崮愲扢故柧梏棝榖榾橭毂汩沽泒淈濲瀔牯牿痼皷皼盬瞽祻稒穀笟箍箛篐糓縎罛罟羖股脵臌苽菇菰蓇薣蛄蛊蛌蠱觚詁诂谷軱軲轂轱辜逧酤鈲鈷錮钴锢雇顧顾餶馉骨鮕鯝鲴鴣鶻鸪鹄鹘鼓鼔',
+    ni: '伱伲你倪儗儞匿坭埿堄妮婗嫟嬺孴尼屔屰怩惄愵抳拟擬旎昵晲暱柅棿檷氼泥淣溺狔猊眤睨秜籾縌聣聻胒腝腻膩臡苨薿蚭蜺觬誽貎跜輗迡逆郳鈮铌隬霓馜鯢鲵麑齯鿭',
+    ban: '伴办半坂坢姅岅怑扮扳拌搬攽斑斒昄板柈湴版班瓣瓪瘢癍秚粄絆绊舨般蝂螁螌褩辦辬鈑鉡钣闆阪靽頒颁魬鳻',
+    xu: '伵侐俆偦冔勖勗卹叙吁呴喣嘘噓垿墟壻姁婿媭嬃幁序徐怴恤慉戌揟敍敘旭旴昫晇暊朂栩楈槒欨欰欻歔殈汿沀洫湑溆漵潊烅烼煦獝珝珬疞盢盨盱瞁瞲稰稸窢糈絮続緒緖縃繻續绪续聓聟胥芧蒣蓄蓿蕦藇藚虗虚虛蝑裇訏許訹詡諝譃许诩谞賉鄦酗醑銊鑐需須頊须顼驉鬚魆魖魣鱮',
+    zhou: '伷侜僽冑周呪咒咮喌噣妯婤宙州帚徟掫昼晝晭洲淍炿烐珘甃疛皱皺盩睭矪碡箒籀籒籕粙粥紂縐纣绉肘胄舟荮菷葤詋詶謅譸诌诪賙赒軸輈輖轴辀週郮酎銂霌駎駲騆驟骤鯞鵃鸼',
+    qu: '伹佉佢刞劬匤区區厺去取呿唟坥娶屈岖岨岴嶇忂憈戵抾敺斪曲朐欋氍浀淭渠灈璖璩癯瞿磲祛竘竬筁籧粬紶絇翑耝胊胠臞菃葋蕖蘧蛆蛐蝺螶蟝蠷蠼衐衢袪覰覷覻觑詓詘誳诎趋趣趨躣躯軀軥迲鑺镼閴闃阒阹駆駈驅驱髷魼鰸鱋鴝鸜鸲麮麯麴麹黢鼁鼩齲龋',
+    ci: '伺佌佽偨刺刾呲垐嬨庛慈朿柌栨次此泚濨玼珁瓷甆疵皉磁礠祠糍絘縒茈茦茨莿薋蛓螆蠀詞词賜赐趀跐辝辞辤辭雌飺餈骴髊鮆鴜鶿鷀鹚齹',
+    beng: '伻傰嘣埄埲塴奟崩嵭揼泵琣琫甏甭痭祊絣綳繃绷菶蹦迸逬鏰镚閍鞛',
+    dian: '佃傎典厧嚸坫垫墊壂奌奠婝婰嵮巅巓巔店惦扂掂攧敁敟椣槇槙橂橝殿淀滇澱点猠玷琔电甸瘨癜癫癲碘簟蒧蕇蜔跕踮蹎钿阽電靛顚顛颠驔點齻',
+    bi: '佊佖俾偪匕吡咇哔啚嗶坒堛壁夶奰妣妼婢嬖嬶屄币幣幤庇庳廦弊弻弼彃彼必怭怶愊愎敝斃朼枈柀柲梐楅榌比毕毖毙毴沘湢滗滭潷濞煏熚狴獘獙珌璧畀畁畢疕疪痹痺皕睤碧禆秕笓笔筆筚箄箅箆篦篳粃粊綼縪繴罼聛腷臂舭芘苾荜荸萆萞蓖蓽蔽薜蜌螕袐裨襅襞襣觱詖诐豍貏貱賁贔赑跸蹕躃躄逼避邲鄙鄨鄪鉍鎞鏎鐴铋閇閉閟闭陛鞸韠飶饆馝駜驆髀髲魓鮅鰏鲾鵖鷝鷩鼊鼻',
+    zhao: '佋兆召啁垗妱巶找招旐昭曌枛棹櫂沼炤照燳爪爫狣瑵皽盄瞾窼笊罀罩羄肁肇肈詔诏赵趙釗鉊鍣钊駋鮡',
+    zuo: '佐作侳做咗唑嘬坐岝岞左座怍捽昨椊琢祚秨稓筰糳繓胙莋葃葄蓙袏酢鈼阼飵',
+    ti: '体倜偍剃剔厗啼嗁嚏嚔屉屜崹徲悌悐惕惖惿戻挮掦提揥擿替朑梯楴歒殢洟涕漽瑅瓋碮禵稊笹籊綈緹绨缇罤苐荑蕛薙蝭裼褅褆謕趧趯踢蹄蹏躰軆逖逷遆醍銻鍗锑題题騠骵體髰鬀鮧鮷鯷鳀鴺鵜鶗鶙鷈鷉鷤鹈',
+    zhan: '佔偡占噡嫸展崭嶃嶄嶘惉战戦戰搌斩斬旃旜枬栈栴桟棧榐橏毡氈氊沾湛琖盏盞瞻站粘綻绽菚薝蘸虥虦蛅覱詀詹譧譫讝谵趈輚輾轏辗邅醆閚霑颭飐飦饘驏驙魙鱣鳣鸇鹯黵龪',
+    he: '何佫劾合呵咊和哬啝喝嗃嗬垎壑姀寉峆惒抲敆曷柇核楁欱毼河涸渮澕焃煂熆熇燺爀狢癋皬盇盉盍盒碋礉禾秴穒篕籺粭紇纥翮翯荷菏萂蚵螛蠚袔褐覈訶訸詥謞诃貈賀贺赫郃鉌鑉闔阂阖隺靍靎靏鞨頜颌饸魺鲄鶡鶮鶴鸖鹖鹤麧齕龁龢',
+    she: '佘厍厙奢射弽慑慴懾捨摂摄摵攝檨欇歙涉涻渉滠灄猞畬畲社舌舍舎蔎虵蛇蛥蠂設设賒賖赊赦輋韘騇麝',
+    gou: '佝冓勾坸垢够夠姤媾岣彀搆撀构枸構沟溝煹狗玽笱篝簼緱缑耇耈耉芶苟茩蚼袧褠覯觏訽詬诟豿購购遘鈎鉤钩雊鞲韝',
+    ning: '佞侫倿儜凝咛嚀嬣宁寍寕寗寜寧拧擰柠橣檸泞澝濘狞獰甯矃聍聹苧薴鑏鬡鸋',
+    yong: '佣俑傛傭勇勈咏喁嗈噰埇塎墉壅嫞嵱庸廱彮怺恿悀惥愑愹慂慵拥揘擁柡栐槦永泳涌湧滽澭灉牅用甬痈癕癰砽硧禜臃苚蛹詠踊踴邕郺鄘醟鏞镛雍雝顒颙饔鯒鰫鱅鲬鳙鷛',
+    wa: '佤劸咓哇嗗嗢娃娲媧屲挖搲攨洼溛漥瓦瓲畖砙穵窊窪聉腽膃蛙袜襪邷韈韤鼃',
+    ka: '佧卡咔咖喀垰擖胩衉裃鉲',
+    bao: '佨保儤勹勽包堡堢報媬嫑孢宝宲寚寳寶忁怉报抱暴曓枹煲爆珤窇笣緥胞苞菢葆蕔薄藵虣蚫袌褒褓襃豹賲趵鉋鑤铇闁雹靌靤飹飽饱駂骲髱鮑鲍鳵鴇鸨齙龅',
+    lao: '佬僗劳労勞咾哰唠嗠嘮姥嫪崂嶗恅憥憦捞撈朥栳橯浶涝澇烙牢狫珯痨癆硓磱窂簩粩老耂耢耮荖蛯蟧躼軂轑酪醪銠鐒铑铹顟髝鮱鿲',
+    bai: '佰庍拜拝挀捭掰摆擺敗柏栢猈瓸白百稗竡粨粺絔薭襬贁败韛',
+    ming: '佲冥凕名命姳嫇慏掵明暝朙椧榠洺溟猽眀眳瞑茗蓂螟覭詺鄍酩銘铭鳴鸣',
+    hen: '佷很恨拫狠痕詪鞎',
+    quan: '佺全券劝勧勸啳圈圏埢奍姾婘孉峑巏弮恮悛惓拳搼权棬椦楾権權汱泉洤湶烇牶牷犈犬犭瑔畎痊硂筌絟綣縓绻荃葲虇蜷蠸觠詮诠跧踡輇辁醛銓鐉铨闎韏顴颧駩騡鬈鰁鳈齤',
+    tiao: '佻嬥宨岧岹庣恌挑斢旫晀朓条條樤眺祒祧窕窱笤粜糶絩聎脁芀萔蓚蓨蜩螩覜誂趒跳迢鋚鎥鞗髫鯈鰷鲦齠龆',
+    xing: '侀倖兴刑哘型垶姓娙婞嬹幸形性悻惺擤星曐杏洐涬滎煋猩瑆皨睲硎箵篂緈腥臖興荇荥莕蛵行裄觪觲謃邢郉醒鈃鉶銒鋞钘铏陉陘饧騂骍鮏鯹鿿',
+    kan: '侃偘冚刊勘坎埳堪塪墈崁嵁惂戡栞槛檻欿歁看瞰矙砍磡竷莰衎輡轗闞阚顑龕龛',
+    lai: '來俫倈唻婡崃崍庲徕徠来梾棶櫴涞淶濑瀨瀬猍琜癞癩睐睞筙箂籁籟莱萊藾襰賚賴赉赖逨郲錸铼頼顂騋鯠鵣鶆麳',
+    chi: '侈侙傺勅勑卶叱叺吃呎哧啻喫嗤噄垑墀妛媸尺岻弛彨彲彳恜恥慗憏懘抶持摛攡敕斥杘欼歭歯池湁漦灻炽烾熾瓻痓痴痸瘈瘛癡眵瞝硳竾笞筂箎篪粚絺翄翅翤翨耻肔胣胵腟茌荎蚇蚩蚳螭袲袳裭褫訵誺謘豉貾赤赿趍趩跮踟迟遅遟遫遲鉓鉹銐雴飭饎饬馳驰魑鴟鵄鶒鷘鸱麶黐齒齝齿',
+    kua: '侉咵垮夸姱挎胯舿誇跨銙骻',
+    guang: '侊俇僙光咣垙姯广広廣撗桄欟洸灮炗炚炛烡犷獷珖胱臦臩茪輄逛銧黆',
+    mi: '侎冖冞冪咪嘧塓孊宓宻密峚幂幎幦弥弭彌戂擟攠敉榓樒櫁汨沕沵泌洣淧渳滵漞濔濗瀰灖熐爢猕獼瓕眫眯瞇祕祢禰秘簚米粎糜糸縻羃羋脒芈葞蒾蔝蔤藌蘼蜜袮覓覔覛觅詸謎謐谜谧迷醚醾醿釄銤镾靡鸍麊麋麛鼏鿹',
+    an: '侒俺儑唵啽垵埯堓婩媕安岸峖庵按揞晻暗案桉氨洝犴玵痷盦盫罯胺腤荌菴萻葊蓭誝諳谙豻貋銨錌铵闇隌雸鞌鞍韽馣鮟鵪鶕鹌黯鿷',
+    lu: '侓侣侶僇儢剹勎勠勴卢卤吕呂噜嚕嚧圥坴垆垏塶塷壚娽寽屡屢履峍嵂庐廘廬彔录律慮戮挔捋捛掳摝撸擄擼攎旅曥枦栌梠椂榈樐樚橹櫓櫖櫚櫨氀氇氌氯泸淕淥渌滤滷漉潞澛濾瀂瀘炉焒熝爈爐獹率玈琭璐璷瓐甪盝盧睩矑硉硵碌磠祣祿禄稆稑穋穞穭箓箻簏簬簵簶籙籚粶絽綠緑縷繂纑绿缕罏胪膂膐膔膟膢臚舮舻艣艪艫芦菉葎蓾蔍蕗藘蘆虂虏虑虜螰蠦褛褸觮謢賂赂趢路踛蹗輅轆轤轳辂辘逯郘醁鈩鋁錄録錴鏀鏕鏴鐪鑢鑥鑪铝镥閭闾陆陸露顱颅馿騄騼驢驴髗魯魲鯥鱸鲁鲈鵦鵱鷜鷺鸕鸬鹭鹵鹿麓黸',
+    mou: '侔劺哞恈某洠牟眸瞴繆缪蛑謀谋踎鉾鍪鴾麰',
+    cha: '侘偛叉嗏垞奼姹察岔嵖差扠挿插揷搽杈查槎檫汊猹疀碴秅紁肞臿艖茬茶衩詧詫诧蹅銟鍤鑔锸镲靫餷馇',
+    gong: '供公共功匑匔厷塨宫宮工巩幊廾弓恭愩慐拱拲攻杛栱汞熕珙碽糼羾肱莻蚣觥觵貢贡躬躳輁鞏髸龏龔龚',
+    cun: '侟刌吋存寸忖拵村澊皴竴籿膥踆邨',
+    zhen: '侦侲偵圳塦嫃寊屒帧帪弫抮挋振揕搸敶斟昣朕枕栕栚桢桭楨榛樼殝浈潧澵獉珍珎瑧甄甽畛疹眕眞真眹砧碪祯禎禛稹箴籈紖紾絼縥纼缜聄胗臻萙葴蒖蓁薽袗裖診誫诊貞賑贞赈軫轃轸遉酖酙針鉁鋴錱鍼鎭鎮针镇阵陣震靕駗鬒鱵鴆鸩黰',
+    ce: '侧側冊册厕厠墄廁恻惻憡拺敇测測畟笧策筞筴箣簎粣荝萗萴蓛',
+    kuai: '侩儈凷哙噲圦块塊墤巜廥快擓旝狯獪筷糩脍膾蒯郐鄶鱠鲙',
+    chai: '侪儕喍囆拆柴犲瘥祡芆茝虿蠆袃訍豺釵钗齜',
+    nong: '侬儂农哝噥弄挊挵檂欁浓濃燶癑禯秾穠繷脓膿蕽襛農辳醲齈',
+    hou: '侯候厚后吼喉垕堠帿後洉犼猴瘊睺矦篌糇翭翵葔豞逅郈鄇鍭餱骺鮜鯸鱟鲎鲘齁',
+    jiong: '侰僒冂冋冏囧坰埛扃泂浻澃炅炯烱煚煛熲燛窘絅綗蘏蘔褧迥逈颎駉駫',
+    tui: '侻俀僓娧尵弚推煺穨腿蓷藬蘈蛻蜕褪蹆蹪退隤頹頺頽颓駾骽魋',
+    nan: '侽南喃囡娚婻戁抩揇暔枏柟楠湳煵男畘腩莮萳蝻諵赧遖难難',
+    xiao: '侾俲傚効呺咲哓哮啸嘋嘐嘨嘯嘵嚣嚻囂婋孝宯宵小崤庨彇恷憢揱效敩斅斆晓暁曉枭枵校梟櫹歊歗殽毊洨消涍淆潇瀟灱灲焇熽猇獢痚痟皛皢硝硣穘窙笑筊筱筿箫篠簘簫綃绡翛肖膮萧萷蕭藃虈虓蟂蟏蟰蠨訤詨誟誵謏踃逍郩銷销霄驍骁髇髐魈鴞鴵鷍鸮',
+    bian: '便匾卞变変峅弁徧忭惼扁抃揙昪汳汴炞煸牑猵獱玣甂砭碥稨窆笾箯籩糄編緶缏编艑苄萹藊蝙褊覍變貶贬辡辧辨辩辫辮辯边辺遍邉邊釆鍽閞鞭鯾鯿鳊鴘',
+    cu: '促噈媨徂憱殂猝瘄瘯簇粗縬脨蔟觕誎趗踧蹙蹴蹵醋顣麁麄麤鼀',
+    e: '俄偔僫匎卾厄吪呃呝咢咹噁噩囮垩堊堨堮妸妿姶娥娿婀屙屵岋峉峨峩崿廅恶悪惡愕戹扼搤搹擜枙櫮歞歺涐湂珴琧痾皒睋砈砐砨硆磀礘腭苊莪萼蕚蚅蛾蝁覨訛詻誐諤譌讍讹谔豟軛軶轭迗遌遏遻鄂鈋鈪鋨鍔鑩锇锷閼阨阸頋頞頟額顎颚额餓餩饿騀魤魥鰐鰪鱷鳄鵈鵝鵞鶚鹅鹗齃齶',
+    ku: '俈刳哭喾嚳圐堀崫库庫廤扝枯桍焅狜瘔矻秙窟絝绔苦袴裤褲趶跍郀酷骷鮬',
+    jun: '俊儁军君呁均埈姰寯峻懏捃攈攟晙桾棞汮浚濬焌燇珺畯皲皸皹碅竣箘箟莙菌葰蚐蜠袀覠軍郡鈞銁銞鍕钧陖餕馂駿骏鮶鲪鵔鵕鵘麇麏麕',
+    zu: '俎傶卆卒哫唨崒崪族爼珇祖租箤組组菹葅蒩詛诅足踤踿鎺鏃镞阻靻',
+    hun: '俒倱圂堚婚忶惛慁掍昏昬梡棔殙浑涽混渾溷焝珲琿睧睯碈繉荤葷觨諢诨轋閽阍餛馄魂鼲',
+    su: '俗傃僳嗉囌塐塑夙嫊宿愫愬憟梀榡樎樕橚櫯殐泝洬涑溯溸潚潥玊珟璛甦碿稣穌窣簌粛粟素縤肃肅膆苏莤蔌藗蘇蘓觫訴謖诉谡趚蹜速遡遬酥鋉餗驌骕鯂鱐鷫鹔',
+    lia: '俩倆',
+    pai: '俳哌廹徘拍排棑派渒湃牌犤猅簰簲蒎輫鎃',
+    biao: '俵儦墂婊幖彪摽杓标標檦淲滮瀌灬熛爂猋瘭磦穮脿膘臕藨表裱褾諘謤贆錶鏢鑣镖镳颩颮颷飆飇飈飊飑飙飚驃驫骉骠髟鰾鳔',
+    fei: '俷剕匪厞吠啡奜妃婓婔屝废廃廢悱扉斐昲暃曊朏杮棐榧櫠沸淝渄濷狒猆疿痱癈篚緋绯翡肥肺胇胐腓芾菲萉蕜蜚蜰蟦裶誹诽費费鐨镄陫霏靅非靟飛飝飞餥馡騑騛鯡鲱鼣',
+    bei: '俻倍偝偹備僃北卑呗唄备孛悖悲惫愂憊揹昁杯桮梖棓椑焙牬犕狈狽珼琲盃碑碚禙糒背苝蓓藣蛽被褙誖貝贝軰輩辈邶郥鄁鉳鋇鐾钡鞁鞴骳鵯鹎',
+    zong: '倊倧偬傯堫宗嵏嵕嵸总惣惾愡捴揔搃摠昮朡棕椶潈熧燪猔猣疭瘲碂磫稯粽糉糭綜緃総緵縂縦縱總纵综翪腙葼蓗蝬豵踨踪蹤錝鍐鏓鑁騌騣骔鬃鬉鬷鯮鯼',
+    tian: '倎兲唺塡填天婖屇忝恬悿掭搷晪殄沺淟添湉琠瑱璳甛甜田畋畑畠痶盷睓睼碵磌窴緂胋腆舔舚菾覥觍賟酟鈿錪鍩闐阗靔靝靦餂鴫鷆鷏黇鿬',
+    dao: '倒刀刂到叨噵壔导導岛島嶋嶌嶹忉悼捣捯搗擣朷椡槝檤氘燾瓙盗盜祷禂禱稲稻箌纛翢翿舠艔菿衜衟蹈軇道釖陦隝隯魛鱽',
+    tan: '倓傝僋叹嗿嘆坍坛坦埮墰墵壇壜婒忐怹惔憛憳憻探摊擹攤昙暺曇榃檀歎毯湠滩潭灘炭燂璮痑痰瘫癱碳磹罈罎舑舕菼藫袒襢覃談譚譠谈谭貚貪賧贪郯醈醓醰鉭錟钽锬顃餤',
+    chui: '倕吹圌垂埀捶搥棰槌炊箠腄菙錘鎚锤陲顀龡',
+    peng: '倗剻匉嘭堋塳弸彭怦恲憉抨挷捧掽朋梈棚椖椪槰樥淎淜漰澎烹熢皏砰硑硼碰磞稝竼篣篷纄膨芃莑蓬蘕蟚蟛踫軯輣錋鑝閛韸韼騯髼鬅鬔鵬鹏',
+    kong: '倥埪孔崆恐悾控涳硿空箜躻錓鞚鵼',
+    juan: '倦劵勌勬卷呟埍奆姢娟巻帣慻捐捲桊涓淃焆狷獧瓹眷睊睠絭絹縳绢罥羂脧臇菤蔨蠲裐鄄錈鎸鐫锩镌隽雋飬餋鵑鹃',
+    luo: '倮儸剆啰囉峈摞攞曪椤欏泺洛洜漯濼犖猡玀珞瘰癳硦笿箩籮絡纙络罖罗羅脶腡臝荦萝落蓏蘿螺蠃裸覙覶覼躶逻邏鏍鑼锣镙雒頱饠駱騾驘骆骡鮥鴼鵅鸁',
+    song: '倯傱凇娀宋崧嵩嵷庺忪怂悚愯慫憽松枀枩柗梥楤檧淞濍硹竦耸聳菘蜙訟誦讼诵送鍶鎹頌颂餸駷鬆',
+    leng: '倰冷堎塄崚愣棱楞睖碐稜薐踜輘',
+    ben: '倴坋坌奔奙捹撪本栟桳楍泍渀犇獖畚笨翉苯贲輽逩錛锛',
+    cai: '倸偲啋埰婇寀彩才採材棌毝猜睬綵縩纔菜蔡裁財财跴踩采',
+    zhai: '债債夈宅寨捚摘斋斎榸檡瘵砦窄粂鉙齋',
+    qing: '倾傾儬凊剠勍卿圊埥夝寈庆庼廎情慶掅擎擏晴暒棾樈檠檾櫦殑殸氢氫氰淸清漀濪甠硘碃磬箐綮罄苘葝蜻請謦请輕轻郬鑋靑青靘頃顷鲭黥',
+    ying: '偀僌啨営嘤噟嚶塋婴媖媵嫈嬰嬴孆孾巊应廮影応愥應摬撄攍攖映暎朠桜梬楹樱櫻櫿浧渶溁溋滢潁潆濙濚濴瀅瀛瀠瀯瀴灐灜煐熒營珱瑛瑩璎瓔甇甖瘿癭盁盈矨硬碤礯穎籝籯緓縈纓绬缨罂罃罌膡膺英茔荧莹莺萤营萦萾蓥藀蘡蛍蝇蝧蝿螢蠅蠳褮覮謍譍譻賏贏赢軈迎郢鍈鎣鐛鑍锳霙鞕韺頴颍颕颖鱦鴬鶑鶧鶯鷪鷹鸎鸚鹦鹰',
+    ruan: '偄堧壖媆撋朊瑌瓀碝礝緛耎軟輭软阮',
+    chun: '偆唇堾媋惷旾春暙杶椿槆橁櫄浱淳湻滣漘犉瑃睶箺純纯脣莼萅萶蒓蓴蝽蠢賰輴醇醕錞陙鯙鰆鶉鶞鹑',
+    ruo: '偌叒婼嵶弱捼楉渃焫爇箬篛若蒻鄀鰙鰯鶸',
+    pian: '偏囨媥楄楩片犏篇翩胼腁覑諚諞谝貵賆跰蹁鍂駢騈騗騙骈骗骿魸鶣',
+    sheng:
+      '偗剩剰勝升呏圣墭声嵊憴斘昇晠曻枡栍榺橳殅泩渻湦焺牲狌珄琞生甥盛省眚竔笙縄繩绳聖聲胜苼蕂譝貹賸鉎鍟阩陞陹鵿鼪',
+    huang:
+      '偟兤凰喤堭塃墴奛媓宺崲巟幌徨怳恍惶愰慌晃晄曂朚楻榥櫎湟滉潢炾煌熀熿獚瑝璜癀皇皝皩磺穔篁篊簧縨肓艎荒葟蝗蟥衁詤諻謊谎趪遑鍠鎤鐄锽隍韹餭騜鰉鱑鳇鷬黃黄',
+    duan: '偳剬塅媏断斷椴段毈煅瑖短碫端簖籪緞缎耑腶葮褍躖鍛鍴锻',
+    ou: '偶吘呕嘔塸怄慪櫙欧歐殴毆沤漚熰瓯甌筽耦腢膒蕅藕藲謳讴鏂鴎鷗鸥齵',
+    za: '偺匝咂咋喒囋囐帀拶杂沞沯砸磼紥紮臜臢襍迊鉔雑雜雥韴魳',
+    lou: '偻僂剅喽嘍塿娄婁屚嵝嶁廔慺搂摟楼樓溇漊漏熡甊瘘瘺瘻瞜篓簍耧耬艛蒌蔞蝼螻謱軁遱鏤镂陋鞻髅髏',
+    sou: '傁凁叜叟嗖嗽嗾廀廋捜搜摉摗擞擻櫢溲獀瘶瞍籔艘蒐蓃薮藪螋鄋醙鎪锼颼颾飕餿馊騪',
+    yuan: '傆元円冤剈原厡厵员員噮囦园圆圎園圓垣垸塬夗妧妴媛媴嫄嬽寃怨悁惌愿掾援杬棩榞榬橼櫞沅淵渁渆渊渕湲源溒灁爰猨猿獂瑗盶眢禐笎箢緣縁缘羱肙苑茒葾蒝蒬薗蚖蜎蜵蝝蝯螈衏袁裫裷褑褤謜貟贠轅辕远逺遠邍邧酛鈨鋺鎱院願駌騵魭鳶鴛鵷鶢鶰鸢鸳鹓黿鼋鼘鼝',
+    rong: '傇冗坈媶嫆嬫宂容峵嵘嵤嶸巆戎搈搑曧栄榕榮榵毧氄溶瀜烿熔爃狨瑢穁穃絨縙绒羢肜茙茸荣蓉蝾融螎蠑褣軵鎔镕駥髶',
+    jiang:
+      '傋僵勥匞匠壃夅奖奨奬姜将將嵹弜弶彊摪摾桨槳橿櫤殭江洚浆滰漿犟獎畕畺疅疆礓糡糨絳繮绛缰翞耩膙茳葁蒋蔣薑螀螿袶講謽讲豇酱醤醬降韁顜鱂鳉',
+    bang: '傍垹塝帮幇幚幫捠搒梆棒榜浜牓玤磅稖綁縍绑膀艕蒡蚌蜯謗谤邦邫鎊镑鞤髈',
+    hao: '傐儫号哠嗥嘷噑嚆嚎壕好恏悎昊昦晧暤暭曍椃毜毫浩淏滈澔濠灏灝獆獋獔皓皜皞皡皥秏竓籇耗聕茠蒿薃薅薧號蚝蠔諕譹豪貉郝鄗鎬顥颢鰝',
+    shan: '傓僐删刪剡剼善嘇圸埏墠墡姍姗嬗山嶦幓彡扇挻搧擅敾晱杉柵椫樿檆歚汕潬潸澘灗炶煔煽熌狦珊疝痁睒磰笘縿繕缮羴羶脠膳膻舢芟苫蟮蟺衫覢訕謆譱讪贍赡赸跚軕邖鄯釤銏鐥钐閃閊闪陕陝饍騸骟鯅鱓鱔鳝鿃',
+    zai: '傤儎再哉在宰崽扗栽洅渽溨災灾烖甾睵縡菑賳載载酨',
+    bin: '傧儐宾彬摈擯斌梹椕槟檳殡殯氞汃滨濒濱濵瀕玢瑸璸砏繽缤膑臏虨豩豳賓賔邠鑌镔霦顮髌髕髩鬂鬓鬢',
+    nuo: '傩儺喏愞懦懧挪掿搦搻梛榒橠稬穤糑糥糯諾诺蹃逽郍锘',
+    can: '傪儏参參叄叅喰嬠惨惭慘慙慚憯摻朁残殘湌澯灿燦爘璨穇篸粲薒蚕蝅蠶蠺謲飡餐驂骖黪黲',
+    lei: '傫儡儽勒厽嘞垒塁壘壨嫘擂攂樏檑櫐櫑欙泪洡涙淚灅瓃畾癗矋磊磥礌礧礨禷类累絫縲纇纍纝缧罍羸耒肋腂蔂蕌蕾藟蘱蘲蘽虆蠝誄讄诔轠酹銇錑鐳鑘鑸镭雷靁頛頪類颣鱩鸓鼺',
+    zao: '傮凿唕唣喿噪慥早枣栆梍棗澡灶煰燥璪皁皂竃竈簉糟繰艁薻藻蚤譟趮蹧躁造遭醩鑿',
+    ao: '傲凹厫嗷嗸坳垇墺奡奥奧媪媼嫯岙岰嶅嶴廒慠懊扷抝拗摮擙敖柪梎滶澳熬爊獒獓璈磝翱翶翺聱芺蔜薁螯袄襖謷謸軪遨鏊鏖镺隞隩驁骜鰲鳌鷔鼇鿫',
+    chuang: '傸凔刅创刱剏剙創噇幢床怆愴摐摤牀牎牕疮瘡磢窓窗窻闖闯',
+    piao: '僄剽勡嘌嫖彯徱慓旚殍漂犥瓢皫瞟票篻縹缥翲蔈薸螵醥闝顠飃飄飘魒',
+    man: '僈墁姏嫚屘幔悗慢慲摱曼槾樠満满滿漫澷熳獌睌瞒瞞矕縵缦蔄蔓蘰蛮螨蟎蠻襔謾谩鄤鏋鏝镘鞔顢颟饅馒鬗鬘鰻鳗',
+    zun: '僔噂墫壿尊嶟捘撙樽繜罇譐遵銌鐏鱒鳟鶎鷷',
+    liao: '僚叾嘹嫽寥寮尞尥尦屪嵺嶚嶛廖廫憀憭撂撩敹料暸曢橑漻潦炓燎爎爒獠璙疗療瞭窷竂簝繚缭聊膋膫蓼藔蟟豂賿蹘蹽辽遼鄝釕鐐钌镣镽飉髎鷯鹩',
+    tie: '僣呫帖怗聑萜蛈貼贴銕鐡鐵铁飻餮驖鴩',
+    seng: '僧鬙',
+    min: '僶冺刡勄垊姄岷崏忞怋悯惽愍慜憫抿捪敃敏敯旻旼暋民泯湣潣珉琘琝瑉痻皿盿砇笢笽簢緍緡缗罠苠蠠鈱錉鍲閔閩闵闽鰵鳘鴖黾',
+    sai: '僿嗮嘥噻塞愢揌毢毸簺腮賽赛顋鰓鳃',
+    dang: '儅党凼噹圵垱壋婸宕嵣当愓挡擋攩档檔欓氹潒澢灙珰璗璫瓽當盪瞊砀碭礑筜簜簹艡荡菪蕩蘯蟷裆襠譡讜谠趤逿鐺铛闣雼黨',
+    xuan: '儇吅咺喧塇媗嫙宣弲怰悬愃愋懁懸揎旋昍昡晅暄暶梋楥楦檈泫渲漩炫烜煊玄玹琁琄瑄璇璿痃癣癬眩眴睻矎碹禤箮絢縇縼繏绚翧翾萱萲蓒蔙蕿藼蘐蜁蝖蠉衒袨諠諼譞讂谖贙軒轩选選鉉鋗鍹鏇铉镟鞙顈颴駽鰚',
+    tai: '儓冭台囼坮太夳嬯孡忲态態抬擡旲枱檯汰泰溙炱炲燤箈籉粏肽胎臺舦苔菭薹跆邰酞鈦钛颱駘鮐鲐',
+    lan: '儖兰厱嚂囒囕壈婪嬾孄孏岚嵐幱惏懒懢懶拦揽擥攔攬斓斕栏榄欄欖欗浨滥漤澜濫瀾灆灠灡烂燗燣燷爁爛爤爦璼瓓礷篮籃籣糷繿纜缆罱葻蓝藍蘭褴襕襤襴襽覧覽览譋讕谰躝醂鑭钄镧闌阑韊顲',
+    meng: '儚冡勐夢夣孟幪懜懞懵掹擝曚朦梦橗檬氋溕濛猛獴瓾甍甿盟瞢矇矒礞艋艨莔萌蒙蕄蘉虻蜢蝱蠓鄳鄸錳锰霥霿靀顭饛鯍鯭鸏鹲鼆',
+    qiong: '儝卭宆惸憌桏橩焪焭煢熍琼璚瓊瓗睘瞏穷穹窮竆笻筇舼茕藑藭蛩蛬赹跫邛銎',
+    lie: '儠冽列劣劽咧哷埒埓姴峛巤挒挘捩擸栵毟洌浖烈烮煭犣猎猟獵睙聗脟茢蛚裂趔躐迾颲鬛鬣鮤鱲鴷',
+    kuang:
+      '儣况劻匡匩卝哐圹壙夼岲忹恇懬懭抂旷昿曠框況洭爌狂狅眖眶矌矿砿硄礦穬筐筺絋絖纊纩誆誑诓诳貺贶軖軠軦軭邝邼鄺鉱鋛鑛鵟黋',
+    zan: '儧儹兂咱噆寁揝撍攅攒攢昝暂暫桚濽灒瓉瓒瓚禶簪簮糌襸讃讚賛贊赞趱趲蹔鄼酂酇錾鏨鐕鐟饡',
+    chen: '儭嗔嚫塵墋夦宸尘忱愖抻捵揨敐晨曟梣榇樄櫬沉煁琛疢瘎瞋硶碜磣綝縝臣茞莀莐蔯薼螴衬襯訦諃諶謓讖谌谶賝贂趁趂趻踸軙辰迧郴醦鈂鍖陈陳霃鷐麎齓齔龀',
+    teng: '儯幐滕漛熥疼痋籐籘縢腾膯藤虅螣誊謄邆霯駦騰驣鰧鼟',
+    long: '儱咙哢嚨垄垅壟壠屸嶐巃巄徿拢攏昽曨朧栊梇槞櫳泷湰滝漋瀧爖珑瓏癃眬矓砻礱礲窿竉竜笼篢篭籠聋聾胧茏蕯蘢蠪蠬襱豅贚躘鏧鑨陇隆隴霳靇驡鸗龍龒龓龙',
+    rang: '儴勷嚷壌壤懹攘瀼爙獽瓤禳穣穰纕蘘譲讓让躟鬤',
+    xiong: '兄兇凶匂匈哅夐忷恟敻汹洶焸焽熊胷胸芎訩詗詾讻诇賯雄',
+    chong: '充冲嘃宠寵崇崈徸忡憃憧揰摏沖浺漴爞珫緟罿翀舂艟茺虫蝩蟲衝褈蹖銃铳隀',
+    dui: '兊兌兑垖堆塠对対對嵟怼憝憞懟濧瀩痽碓磓祋綐薱襨譈譵鐓鐜队陮隊頧鴭',
+    ke: '克刻勀勊匼可嗑坷堁壳娔客尅岢嵑嵙嶱恪愙揢搕敤柯棵榼樖殼氪渇渴溘炣牁犐珂疴瞌砢碦磕礊礚科稞窠緙缂翗胢艐苛萪薖蝌課课趷軻轲醘鈳钶锞顆颏颗騍骒髁',
+    tu: '兎兔凃凸吐唋図图圕圖圗土圡堍堗塗宊屠峹嵞嶀庩廜徒怢悇捈捸揬梌汢涂涋湥潳痜瘏禿秃稌突筡腯荼莵菟葖蒤跿迌途酴釷鈯鋵鍎钍馟駼鵌鵚鵵鶟鷋鷵鼵',
+    nei: '內内娞氝脮腇錗餒馁鮾鯘',
+    liu: '六刘劉嚠塯媹嬼嵧廇懰旈旒柳栁桞桺榴橊橮沠流浏溜澑瀏熘熮珋琉瑠瑬璢畂畄留畱疁瘤癅硫磂磟綹绺罶羀翏蒥蓅藰蟉裗蹓遛鋶鎏鎦鏐鐂锍镏镠雡霤飀飂飅飗餾馏駠駵騮驑骝鬸鰡鶹鷚鹠鹨麍',
+    shou: '兽収受售垨壽夀守寿手扌授收涭狩獣獸痩瘦綬绶膄艏鏉首龵',
+    ran: '冄冉呥嘫姌媣染橪然燃珃繎肰苒蒅蚦蚺衻袇袡髥髯',
+    gang: '冈冮刚剛堈堽岗岡崗戅戆掆杠棡槓港焵焹牨犅疘矼筻綱纲缸罁罓罡肛釭鋼鎠钢鿍',
+    gua: '冎刮剐剮劀卦叧啩坬寡挂掛栝歄煱瓜絓緺罣罫胍褂詿诖趏踻銽颪颳騧鴰鸹',
+    kou: '冦剾劶口叩宼寇彄扣抠摳敂滱眍瞉瞘窛筘簆芤蔲蔻釦鷇',
+    pan: '冸判叛媻幋拚搫攀槃沜泮洀溿潘瀊炍爿牉畔畨盘盤盼眅磐磻縏聁萠蒰蟠袢襻詊跘蹒蹣鋬鎜鑻鞶頖鵥',
+    qia: '冾圶峠帢恰愘拤掐殎洽硈葜袷跒酠鞐髂',
+    mei: '凂呅坆堳塺妹娒媄媒媚媺嬍寐嵄嵋徾抺挴攗旀昧枚栂梅楣楳槑毎每沒没沬浼渼湄湈煝煤燘猸玫珻瑂痗眉眛睂睸矀祙禖穈篃美脄脢腜苺莓葿蘪蝞袂跊躾郿酶鋂鎂鎇镁镅霉韎鬽魅鶥鹛黣黴',
+    zhun: '准凖埻宒準稕窀綧肫衠訰諄谆迍',
+    cou: '凑湊腠輳辏',
+    du: '凟剢匵厾嘟堵妒妬嬻帾度杜椟櫝殬殰毒涜渎渡瀆牍牘犊犢独獨琽瓄皾督睹秺笃篤肚芏荰蝳螙蠧蠹裻覩読讀讟读豄賭贕赌醏錖鍍鑟镀闍阇靯韇韣韥騳髑黩黷',
+    kai: '凯凱剀剴勓嘅垲塏奒嵦开忾恺愒愷愾慨揩暟楷欬炌炏烗蒈輆鍇鎎鎧鐦铠锎锴開闓闿颽',
+    deng: '凳噔墱嬁嶝戥朩櫈灯燈璒登瞪磴竳等簦艠覴豋蹬邓鄧鐙镫隥',
+    wen: '刎匁吻呚呡問塭妏彣忟抆揾搵文昷桽榅榲殟汶渂温溫炆玟珳瑥璺瘒瘟稳穏穩紊紋纹聞肳脗芠莬蕰蚉蚊螡蟁豱輼轀辒鎾閺閿闅闦问闻阌雯鞰顐饂馼駇魰鰛鰮鳁鳼鴍鼤',
+    hua: '划劃化华哗嘩埖夻姡婲婳嫿嬅崋搳摦撶杹枠桦椛槬樺滑澅猾画畫畵砉硴磆糀繣舙花芲華蒊蕐蘤螖觟話誮諙諣譁譮话釪釫鋘錵鏵铧驊骅鷨黊',
+    yue: '刖妜嬳岄岳嶽彟彠恱悅悦戉抈捳曰曱月樾瀹爚玥矱礿禴箹篗籆籥籰粤粵約约蘥蚎蚏越跀跃躍軏鈅鉞钺閱閲阅鸑鸙黦龠',
+    bie: '別别彆徶憋瘪癟癿莂虌蛂蟞襒蹩鱉鳖鼈龞',
+    pao: '刨匏咆垉奅庖抛拋泡炮炰爮狍疱皰砲礟礮脬萢袍褜跑軳鞄麃麅麭',
+    geng: '刯哽埂堩峺庚挭暅更梗椩浭焿畊絚綆緪縆绠羮羹耕耿莄菮賡赓郠骾鯁鲠鶊鹒',
+    shua: '刷唰耍誜',
+    cuo: '剉剒厝夎嵯嵳挫措搓撮斮棤瑳痤睉矬磋脞莝莡蒫蓌蔖虘蹉躦逪遳醝銼錯锉错鹺鹾',
+    kei: '剋',
+    la: '剌啦喇嚹垃拉揦揧搚攋旯柆楋溂爉瓎瘌砬磖翋腊臈臘菈藞蜡蝋蝲蠟辢辣邋鑞镴鞡鬎鯻',
+    pou: '剖咅哣娝婄抔抙捊掊犃箁裒錇',
+    tuan: '剸团団團彖慱抟摶槫檲湍湪漙煓猯疃篿糰褖貒鏄鷒鷻',
+    mo: '劘劰唜嗼嚤嚩嚰圽塻墨妺嫫嫼嬷寞尛帓帞庅怽懡抹摩摸摹擵昩暯末枺模橅歾歿殁沫湐漠瀎爅獏瘼皌眜眽眿瞐瞙砞磨礳秣粖糢絈纆耱膜茉莈莫蓦藦蘑蛨蟔謨謩谟貃貊貘銆鏌镆陌靺饃饝馍驀髍魔魩魹麽麿默黙',
+    keng: '劥吭坑妔挳摼牼硁硜硻誙銵鍞鏗铿阬',
+    shao: '劭勺卲哨娋少弰捎旓柖梢潲烧焼燒玿睄稍筲紹綤绍艄芍苕莦蕱蛸袑輎邵韶颵髾鮹',
+    gao: '勂吿告夰峼搞暠杲槀槁槔槹橰檺櫜滜皋皐睾祮祰禞稁稾稿筶篙糕縞缟羔羙膏臯菒藁藳誥诰郜鋯锆镐韟餻高髙鷎鷱鼛',
+    lang: '勆唥啷埌塱嫏崀廊斏朖朗朤桹榔樃欴浪烺狼琅瑯硠稂筤艆莨蒗蓈蓢蜋螂誏躴郎郒郞鋃鎯锒閬阆駺鿶鿾',
+    weng: '勜嗡塕奣嵡攚暡滃瓮甕瞈罋翁聬蓊蕹螉鎓鶲鹟齆',
+    tao: '匋咷啕夲套嫍幍弢慆掏搯桃梼槄檮洮涛淘滔濤焘瑫祹絛綯縚縧绦绹萄蜪裪討詜謟讨轁迯逃醄鋾錭陶鞀鞉鞱韜韬飸饀饕駣騊鼗',
+    nao: '匘呶垴堖夒嫐孬峱嶩巎怓恼悩惱憹挠撓淖猱獶獿瑙硇碙碯脑脳腦臑蛲蟯詉譊鐃铙閙闹鬧',
+    zang: '匨塟奘弉牂羘脏臓臟臧葬蔵賍賘贓贜赃銺駔驵髒',
+    suan: '匴狻痠祘笇筭算蒜酸',
+    nian: '卄哖唸埝姩年廿念拈捻撚撵攆涊淰焾碾秊秥簐艌蔫跈蹍蹨躎輦辇鮎鯰鲇鲶鵇黏',
+    shuai: '卛帅帥摔甩蟀衰',
+    ang: '卬岇昂昻枊盎肮醠骯',
+    que: '却卻埆塙墧崅悫愨慤搉榷炔燩琷瘸皵硞确碏確碻礐礭缺蒛趞闋闕阕阙雀鵲鹊',
+    mang: '厖吂哤壾娏尨庬忙恾杗杧氓汒浝漭牤牻狵痝盲硥硭笀芒茫茻莽莾蛖蟒蠎邙釯鋩铓駹',
+    zui: '厜嗺嘴噿嶊嶵晬最朘栬槜樶檇檌璻祽稡穝絊纗罪蕞蟕辠酔酻醉鋷錊',
+    rou: '厹媃宍揉柔楺渘煣瑈瓇禸粈糅肉腬葇蝚蹂輮鍒鞣韖騥鰇鶔',
+    shuang: '双塽孀孇慡樉欆漺灀爽礵縔艭鏯雙霜騻驦骦鷞鸘鹴',
+    die: '叠哋喋垤堞峌嵽幉恎惵戜挕揲昳曡楪殜氎爹牃牒瓞畳疂疉疊眣眰碟絰绖耊耋胅臷艓苵蜨蝶褋褺詄諜谍趃跌蹀迭镻鰈鲽',
+    rui: '叡壡婑枘桵橤汭瑞甤睿緌繠芮蕊蕋蕤蘂蘃蚋蜹銳鋭锐',
+    po: '叵嘙坡婆尀岥岶敀昢桲櫇泊泼洦溌潑烞珀皤破砶笸粕蒪蔢謈迫鄱酦醗釙鉕鏺钋钷頗颇駊魄',
+    a: '吖啊錒锕阿',
+    tun: '吞呑啍噋坉屯忳旽暾朜氽涒焞畽臀臋芚豘豚軘霕飩饨魨鲀黗',
+    fou: '否妚殕紑缶缹缻裦雬鴀',
+    shun: '吮橓瞚瞬舜蕣順顺鬊',
+    guo: '呙咼啯嘓囯囶囻国圀國埚堝墎崞帼幗彉彍惈慖果椁槨淉漍濄猓瘑粿綶聒聝腘膕菓蔮虢蜾蝈蟈裹褁輠过過郭鈛錁鍋鐹锅餜馃馘',
+    pen: '呠喯喷噴歕湓瓫盆翸葐',
+    ne: '呢抐疒眲訥讷',
+    m: '呣',
+    huai: '咶坏壊壞徊怀懐懷槐櫰淮瀤耲蘹蘾褢褱踝',
+    pin: '品嚬姘娦嫔嬪拼榀汖牝玭琕矉礗穦聘薲蠙貧贫頻顰频颦馪驞',
+    ha: '哈奤蛤铪',
+    yo: '哟唷喲',
+    o: '哦喔噢',
+    shuo: '哾妁搠朔槊欶烁爍獡矟硕碩箾蒴說説说鎙鑠铄',
+    huan: '唤喚喛嚾圜奂奐嬛宦寏寰峘嵈幻患愌懽换換擐攌桓梙槵欢歓歡洹浣涣渙漶澣澴烉焕煥犿狟獾环瑍環瓛痪瘓睆糫絙綄緩繯缓缳羦肒荁萈萑藧讙豢豲貆貛轘逭郇酄鉮鍰鐶锾镮闤阛雈驩鬟鯇鯶鰀鲩鴅鵍鹮',
+    nou: '啂槈檽獳羺耨譳鎒鐞',
+    ken: '啃垦墾恳懇掯肎肯肻裉褃豤錹齦',
+    chuai: '啜揣搋膗膪踹',
+    pa: '啪妑帊帕怕掱杷潖爬琶皅筢舥葩袙趴',
+    se: '啬嗇懎擌栜歮歰涩渋澀澁濇濏瀒琗瑟璱瘷穑穡穯繬色譅轖銫鏼铯閪雭飋',
+    nie: '啮喦嗫噛嚙囁囓圼孼孽嵲嶭巕帇惗捏揑摰敜枿槷櫱涅湼痆篞籋糱糵聂聶臬臲苶菍蘖蠥讘踂踗踙蹑躡錜鎳鑈鑷钀镊镍闑陧隉顳颞齧',
+    wai: '喎外夞崴歪竵顡',
+    miao: '喵妙媌嫹庙庿廟描杪淼渺玅眇瞄秒竗篎緢緲缈苗藐邈鱙鶓鹋',
+    ng: '嗯',
+    dia: '嗲',
+    cao: '嘈嶆愺懆撡操曹曺槽漕糙肏艚艸艹草蓸螬褿襙鄵鏪騲',
+    ga: '嘎嘠噶尕尜尬旮玍釓錷钆魀',
+    de: '嘚地得徳德恴悳惪棏淂的脦鍀锝',
+    hei: '嘿潶黑黒',
+    ceng: '噌层層嶒曽曾竲蹭驓',
+    hm: '噷',
+    ca: '嚓囃擦攃礤礸遪',
+    chuo: '嚽娕娖婥惙戳擉歠涰磭綽繛绰腏趠踔輟辍辵辶逴酫鑡齪龊',
+    zen: '囎怎譖譛谮',
+    lo: '囖',
+    nin: '囜您拰脌',
+    kun: '困坤堃堒壸壼婫尡崐崑悃捆昆晜梱涃潉焜熴猑琨瑻睏硱祵稇稛綑菎蜫裈裍裩褌貇醌錕锟閫閸阃騉髠髡髨鯤鲲鵾鶤鹍',
+    qun: '囷夋宭峮帬羣群裙裠逡',
+    ri: '囸日釰鈤馹驲',
+    lue: '圙掠擽略畧稤鋝鋢锊',
+    zhui: '坠墜娷惴桘椎沝甀畷硾礈笍綴縋缀缒膇諈贅赘轛追醊錐錣鑆锥隹餟騅骓鵻',
+    hang: '垳夯斻杭沆笐筕絎绗航苀蚢貥迒頏颃魧',
+    sao: '埽嫂慅扫掃掻搔氉溞瘙矂繅缫臊螦騒騷骚髞鰠鱢鳋',
+    zeng: '増增憎橧熷璔甑矰磳繒缯罾譄贈赠鄫鋥锃鱛',
+    zhuang: '壮壯壵妆妝娤庄庒戇撞桩梉樁湷焋状狀粧糚荘莊装裝',
+    en: '奀峎恩摁煾蒽',
+    zou: '奏揍棷棸楱箃緅菆諏诹走赱邹郰鄒鄹陬騶驺鯐鯫鲰黀齱齺龰',
+    nuan: '奻暖渜煖煗餪',
+    niu: '妞忸扭汼炄牛牜狃紐纽莥鈕钮靵',
+    rao: '娆嬈扰擾桡橈繞绕荛蕘襓遶隢饒饶',
+    niang: '娘嬢孃酿醸釀',
+    niao: '嫋嬝嬲尿樢脲茑蔦袅裊褭鳥鸟',
+    nen: '嫩嫰恁',
+    sun: '孙孫损損搎榫槂狲猻笋筍箰簨荪蓀蕵薞鎨隼飧飱鶽',
+    kuan: '宽寛寬欵款歀窽窾臗鑧髋髖',
+    cen: '岑嵾涔笒',
+    cuan: '巑撺攛櫕欑殩汆熶爨穳窜竄篡簒蹿躥鋑鑹镩',
+    shui: '帨水氵氺涗涚睡祱稅税脽裞誰閖',
+    kuo: '廓懖扩拡括挄擴桰濶筈萿葀蛞闊阔霩鞟鞹韕頢髺鬠',
+    te: '忑忒慝特蟘貣鋱铽',
+    re: '惹热熱',
+    zei: '戝蠈賊贼鯽鰂鱡鲗',
+    den: '扥扽',
+    zhua: '抓檛簻膼髽',
+    shuan: '拴栓涮腨閂闩',
+    zhuai: '拽跩',
+    rua: '挼',
+    zuan: '攥籫繤纂纉纘缵躜鑚鑽钻',
+    shai: '晒曬筛篩簁簛繺釃閷',
+    sen: '森椮槮襂',
+    run: '橍润潤瞤膶閏閠闰',
+    chua: '歘',
+    nue: '疟瘧硸虐',
+    gei: '給给',
+    neng: '能',
+    fiao: '覅',
+    ei: '誒诶',
+    miu: '謬谬',
+    shei: '谁',
+    eng: '鞥',
+    nun: '黁',
+  })) {
+    for (const ch of chars) PINYIN_CHAR_MAP[ch] = sound
   }
-
+  const readings = {
+    重庆: 'chong qing',
+    银行: 'yin hang',
+    行业: 'hang ye',
+    航空: 'hang kong',
+    行长: 'hang zhang',
+    音乐: 'yin yue',
+    乐器: 'yue qi',
+    乐谱: 'yue pu',
+    长安: 'chang an',
+    长沙: 'chang sha',
+    长江: 'chang jiang',
+    长城: 'chang cheng',
+    重量: 'zhong liang',
+    重复: 'chong fu',
+    重新: 'chong xin',
+    厦门: 'xia men',
+    会计: 'kuai ji',
+    朝阳: 'chao yang',
+    调试: 'tiao shi',
+    收藏: 'shou cang',
+    下载: 'xia zai',
+    便宜: 'pian yi',
+    快乐: 'kuai le',
+    角色: 'jue se',
+    处理: 'chu li',
+    重启: 'chong qi',
+    重要: 'zhong yao',
+    长春: 'chang chun',
+    行程: 'xing cheng',
+    行为: 'xing wei',
+    旅行: 'lv xing',
+    旅游: 'lv you',
+    乐队: 'yue dui',
+    长大: 'zhang da',
+    长短: 'chang duan',
+    调色: 'tiao se',
+    调整: 'tiao zheng',
+    调节: 'tiao jie',
+    校对: 'jiao dui',
+    单独: 'dan du',
+    单词: 'dan ci',
+    歌曲: 'ge qu',
+    乐章: 'yue zhang',
+    朝代: 'chao dai',
+  }
+  for (const key in readings) readings[key] = readings[key].split(' ')
   // 图形和文案共用一份定义，菜单、快捷键与手机端使用同一个操作入口。
   const paths = {
-    disc:'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M5 12a7 7 0 0 1 7-7m0 14a7 7 0 0 0 7-7',
-    prev:'M20 12H4m7-7-7 7 7 7',
-    forward:'M4 12H20m-7-7 7 7-7 7',
+    controls:
+      'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    layers: 'm2 8 10-5 10 5-10 5Z M2 12l10 5 10-5M2 16l10 5 10-5',
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6.5V12l4 2',
+    rain: 'M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11.6 1A3.5 3.5 0 1 1 18 14H6ZM8 17l-1 3m6-3-1 3m6-3-1 3',
+    snow: 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M17 18l-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1',
+    weather:
+      'M6 19h12a4 4 0 1 0-1-7.8A6 6 0 0 0 5.7 12 3.5 3.5 0 0 0 6 19ZM14 6a4 4 0 0 1 7 3M16 2l.4 1M21 4l-.8.8',
+    full: 'M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4',
+    left: 'm15 5-7 7 7 7',
+    right: 'm9 5 7 7-7 7',
+    calc: 'M5 3h14v18H5ZM8 7h8M9 12h.1m5.9 0h.1M9 16h.1m5.9 0h.1',
+    qr: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h2v3h5v4h-3m-4-1v1m7-8v1',
+    key: 'M14 14a6 6 0 1 0-4-4l-8 8v4h4v-3h3v-3ZM16 7h.1',
+    color: 'M12 2C7 9 5 11 5 15a7 7 0 1 0 14 0c0-4-2-6-7-13Z',
+    units: 'M3 7h18l-5-5M21 17H3l5 5',
+    disc: 'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M5 12a7 7 0 0 1 7-7m0 14a7 7 0 0 0 7-7',
     search: 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z',
     all: 'M3 4q0-1 1-1h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1zM14 4q0-1 1-1h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1zM3 15q0-1 1-1h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1zM14 15q0-1 1-1h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1z',
     book: 'M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 0-4-2-9 0ZM12 6v14',
     mark: 'M5 5q0-2 2-2h10q2 0 2 2v16l-7-4-7 4Z',
-    compact:
-      'M4 4h2v2H4zM11 4h2v2h-2zM18 4h2v2h-2zM4 11h2v2H4zM11 11h2v2h-2zM18 11h2v2h-2zM4 18h2v2H4zM11 18h2v2h-2zM18 18h2v2h-2z',
     mini: 'M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11',
-    recent: 'M3 11a9 9 0 1 1 2 7M3 5v6h5m4-4v6l3 2',
     star: 'm12 2 3.1 6.35L22 9.4l-5 4.9 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-4.9 6.9-1.05Z',
     heart: 'M12 21 3.7 12.4C-1.5 6.8 6 0 12 6.5 18 0 25.5 6.8 20.3 12.4Z',
     tool: 'M14 3a6 6 0 0 0-6 8L2.7 16.3a3.5 3.5 0 0 0 5 5l5.3-5.4a6 6 0 0 0 8-7L17 13l-5-5 4-4Z',
@@ -545,24 +620,21 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     up: 'm6 15 6-6 6 6',
     close: 'M6 6l12 12M18 6 6 18',
     add: 'M5 12h14M12 5v14',
-    more: 'M5 11a1 1 0 1 0 .01 0M12 11a1 1 0 1 0 .01 0M19 11a1 1 0 1 0 .01 0',
     keyboard:
       'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm2 4h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 16h8',
-    sort: 'M4 6h16M4 12h11M4 18h6',
     edit: 'm4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1Zm10-10 5 5',
     copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
     delete: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7',
     check: 'M4 12l5 5L20 6',
-    select: 'M4 4h16v16H4z',
     batch: 'M3 5h11M3 12h8M3 19h7m3-3 3 3 6-8',
     drag: 'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
     sync: 'M21 10a9 9 0 0 0-16-4L3 9m0-6v6h6M3 14a9 9 0 0 0 16 4l2-3m0 6v-6h-6',
     text: 'M4 7V4h16v3M12 4v16m-4 0h8',
     health: 'M2 12h5l3-8 4 16 3-8h5',
     storage: 'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0Zm0 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
-    home: 'm2 11 10-9 10 9m-18-1v11h6v-7h4v7h6V10',
   }
   const groupIcons = {
+    folder: '文件夹',
     'paw-cat': '猫咪',
     'paw-dog': '爪印',
     star: '星星',
@@ -575,7 +647,6 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     link: '链接',
     heart: '喜欢',
   }
-  const colors = ['#df537d', '#3872de', '#0a9b82', '#8652e7', '#e48a27', '#308bbc', '#c15ab6', '#729832']
   const densityNames = { comfortable: '舒适', compact: '紧凑', mini: '极简' }
   const labels = {
     'brand.title': ['网站名称', '书签小屋'],
@@ -601,6 +672,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     'empty.title': ['空列表标题', '还没有书签'],
     'empty.desc': ['空列表说明', '这个分组暂时没有收藏。'],
   }
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const $ = (selector) => document.querySelector(selector)
   const query = $('#query'),
     results = $('#results'),
@@ -651,19 +723,24 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       return fallback
     }
   }
-  function urlOf(value) {
+  function parsedUrl(value) {
     const s = String(value ?? '').trim()
-    if (!s || /[\x00-\x1f\\]/.test(s)) return ''
-    if (/^[a-z][a-z\d+.\-]*:/i.test(s) && !/^https?:\/\//i.test(s) && !/^[\w.-]+:\d+(\/|$)/.test(s)) return ''
+    if (!s || /[\x00-\x1f\\]/.test(s)) return null
+    if (/^[a-z][a-z\d+.\-]*:/i.test(s) && !/^https?:\/\//i.test(s) && !/^[\w.-]+:\d+(\/|$)/.test(s))
+      return null
     try {
       const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s.replace(/^\/\//, ''))
-      if (u.username || u.password || !['https:', 'http:'].includes(u.protocol)) return ''
-      return u.href
+      // 部分浏览器会把主机名中的空格转成 %20。路径与查询参数仍允许合法转义。
+      if (!u.hostname || /[%\s]/.test(u.hostname)) return null
+      if (u.username || u.password || !['https:', 'http:'].includes(u.protocol)) return null
+      return u
     } catch {
-      return ''
+      return null
     }
   }
+  const urlOf = (value) => parsedUrl(value)?.href || ''
   const validIcon = (value) => {
+    if (!value) return ''
     const url = urlOf(value)
     return url.startsWith(SUPABASE_URL + '/storage/v1/object/public/bookmark-icons/') ? url : ''
   }
@@ -705,7 +782,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     groupMap = new Map()
   let scope = 'all',
     visible = [],
-    order = 'default',
+    order = ['name', 'newest'].includes(get(CACHE + '-order')) ? get(CACHE + '-order') : 'default',
     batch = false,
     selected = new Set()
   let density = Object.hasOwn(densityNames, get(DENSITY)) ? get(DENSITY) : 'comfortable'
@@ -715,18 +792,25 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     fresh = false,
     live = false,
     loading = true
-  let dataKey = '',
-    revision = 0,
+  let snapshotTime = 0,
+    lastSuccess = 0,
+    cacheWarning = '',
+    snapshotDirty = false
+  let revision = 0,
+    lastData = null,
     partial = [],
     lastError = '',
     retryDelay = 3000
+  let activeRead = null,
+    pending = false,
+    offline = false,
+    reloadTimer
   let client,
     sdkTask,
-    channel,
-    reloadTimer,
-    authCounter = 0,
-    loadingId = 0
+    authCounter = 0
+  let linkIndex = new Map()
   const badIcons = new Set()
+  const iconVersions = new Map()
   const B = 'bookmarks',
     C = 'categories',
     L = 'bookmark_categories',
@@ -739,12 +823,15 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   }
 
   // 公开浏览独立于认证组件。所有数据请求都有限时，分页以服务端实际返回条数为准。
-  async function request(path, { method = 'GET', body, token, prefer, timeout = 14000 } = {}) {
+  async function request(path, { method = 'GET', body, token, prefer, timeout = 14000, signal } = {}) {
     const headers = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (token || SUPABASE_ANON_KEY) }
     if (prefer) headers.Prefer = prefer
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeout)
+    const abort = () => controller.abort()
+    if (signal?.aborted) abort()
+    else signal?.addEventListener('abort', abort, { once: true })
+    const timer = setTimeout(abort, timeout)
     try {
       const res = await fetch(SUPABASE_URL + path, {
         headers,
@@ -770,6 +857,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       const total = res.headers.get('Content-Range')?.split('/')[1]
       return { data, total: total && total !== '*' ? Number(total) : null }
     } finally {
+      signal?.removeEventListener('abort', abort)
       clearTimeout(timer)
     }
   }
@@ -780,52 +868,98 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       fail('会话已失效，请重新登录')
     return data.session.access_token
   }
-  async function read(table, filter = '', fields = columns[table], privateRead = false, limit = 500) {
+  // 同一轮同步共享取消信号。读取分页时核对总数及主键，拒绝半份结果。
+  async function read(table, filter = '', fields = columns[table], privateRead = false, limit = 500, signal) {
     const token = privateRead ? await sessionToken() : null
-    const rows = []
-    do {
+    const rows = [],
+      seen = new Set()
+    let expected = null
+    for (;;) {
       const path =
         '/rest/v1/' + table + '?select=' + fields + filter + '&limit=' + limit + '&offset=' + rows.length
-      const { data, total } = await request(path, { token, prefer: 'count=exact' })
+      const { data, total } = await request(path, { token, prefer: 'count=exact', signal })
       if (!Array.isArray(data)) fail('无法读取 ' + table)
-      rows.push(...data)
-      if (limit === 1 || !data.length || (total === null ? data.length < limit : rows.length >= total)) break
-    } while (true)
+      if (total !== null) {
+        if (!Number.isSafeInteger(total) || total < 0 || (expected !== null && expected !== total))
+          fail('分页期间数据发生变化，请重新同步')
+        expected = total
+      }
+      if (data.length > limit || (expected !== null && rows.length + data.length > expected))
+        fail('分页记录数量异常')
+      for (const row of data) {
+        const id = recordKey(table, row)
+        if (seen.has(id)) fail(table === T ? '文案键重复' : '分页记录重复，请重新同步')
+        seen.add(id)
+        rows.push(row)
+      }
+      if (limit === 1 || rows.length === expected) break
+      if (!data.length) {
+        if (expected !== null) fail('分页未读完，已保留上次结果')
+        break
+      }
+      if (expected === null && data.length < limit) break
+    }
     return rows
   }
+  function recordKey(table, row) {
+    if (!row || typeof row !== 'object' || (table === C && typeof row.name !== 'string')) fail('记录格式异常')
+    if (table === L) {
+      if (row.bookmark_id == null || row.category_id == null) fail('缺少书签关联')
+      return String(row.bookmark_id) + '/' + row.category_id
+    }
+    const id = table === T ? row.key : row.id
+    if (id == null || String(id) === '') fail('缺少记录标识')
+    return String(id)
+  }
   const schemaError = (e) => ['42703', 'PGRST204', 'PGRST205', '42P01'].includes(e.code)
-  async function publicData() {
+  async function publicData(signal) {
     const warnings = []
-    async function table(name, filter, fallback) {
+    async function table(name, filter, alternates = []) {
+      const fetchRows = (where, fields) => read(name, where, fields, false, 500, signal)
       try {
-        return await read(name, filter)
+        return await fetchRows(filter)
       } catch (e) {
-        if (name === B && !schemaError(e)) throw e
+        if (signal.aborted) throw e
         warnings.push(name)
-        if (schemaError(e) && fallback) return fallback()
-        if (name === B || (ready && !schemaError(e) && name !== T)) throw e
+        for (const [where, fields] of alternates) {
+          if (!schemaError(e)) break
+          try {
+            return await fetchRows(where, fields)
+          } catch (next) {
+            e = next
+          }
+        }
+        // 文案与书签独立。分组、关联表临时不可用时不能用空数组覆盖上次完整数据。
+        if (name === T) return lastData?.strings || []
+        if (name === B || (ready && !(schemaError(e) && partial.includes(name)))) throw e
         return []
       }
     }
+    const active = '&is_active=eq.true',
+      legacy = active + '&order=id.asc'
+    const visibleFilter = active + '&or=(is_deleted.is.null,is_deleted.eq.false)'
+    const minimal = 'id,title,url,description,category,is_active,created_at'
     const [rows, categories, links, strings] = await Promise.all([
-      table(
-        B,
-        '&is_active=eq.true&or=(is_deleted.is.null,is_deleted.eq.false)&order=sort_order.asc,created_at.desc,id.asc',
-        () =>
-          read(B, '&is_active=eq.true&order=id.asc', 'id,title,url,description,category,is_active,created_at'),
-      ),
-      table(C, '&is_active=eq.true&order=sort_order.asc,created_at.asc,id.asc', () =>
-        read(C, '&is_active=eq.true&order=id.asc', 'id,name,sort_order,is_active,created_at'),
-      ),
+      table(B, visibleFilter + '&order=sort_order.asc,created_at.desc,id.asc', [
+        [visibleFilter + '&order=id.asc', minimal + ',is_deleted'],
+        [legacy, minimal],
+      ]),
+      table(C, active + '&order=sort_order.asc,created_at.asc,id.asc', [
+        [legacy, 'id,name,sort_order,is_active,created_at'],
+      ]),
       table(L, '&order=bookmark_id.asc,category_id.asc'),
-      table(T, '&order=key.asc', () => read(T, '&order=key.asc', 'key,value')),
+      table(T, '&order=key.asc', [['&order=key.asc', 'key,value']]),
     ])
     return { rows, categories, links, strings, warnings }
   }
+
   function status() {
     const sync = $('#sync')
     const ok = fresh && !partial.length
     sync.dataset.state = !fresh && !loading ? 'error' : ok && live ? 'live' : 'wait'
+    sync.setAttribute('aria-busy', String(loading))
+    const time = syncTime()
+    sync.setAttribute('aria-description', lastError || time)
     sync.lastElementChild.textContent = !fresh
       ? loading
         ? '连接中'
@@ -837,57 +971,181 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         : live
           ? '实时同步'
           : '已读取'
-    sync.title =
-      (lastError || (partial.length ? '检查 ' + partial.join('、') : live ? '实时连接正常' : '定时同步')) +
-      ' · 点击刷新'
+    const note = loading
+      ? '正在同步'
+      : lastError || (partial.length ? '检查 ' + partial.join('、') : live ? '实时连接正常' : '定时同步')
+    sync.title = [note, time, cacheWarning, '点击刷新'].filter(Boolean).join(' · ')
+    sync.setAttribute('aria-label', sync.lastElementChild.textContent + '，重新同步')
+    reflectControlState()
   }
-  function schedule(delay = 400) {
+  function syncTime() {
+    const at = lastSuccess || snapshotTime
+    return at
+      ? '上次完整同步 ' +
+          new Date(at).toLocaleString('zh-CN', {
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })
+      : ''
+  }
+  // 轮询、重连和实时通知共用一个计时器，手动重复点击复用同一次读取。
+  function schedule(delay) {
     clearTimeout(reloadTimer)
-    reloadTimer = setTimeout(() => refresh(), delay)
+    if (!offline && !document.hidden) reloadTimer = setTimeout(() => refresh(), delay)
   }
-  async function refresh(force = false) {
-    if (busy && !force) {
-      schedule(1200)
-      return
-    }
-    const ticket = ++loadingId
+  function changed(delay = 350) {
+    if (pending) return
+    pending = true
+    if (!busy && !activeRead) schedule(delay)
+  }
+  function cancelRead() {
+    clearTimeout(reloadTimer)
+    const old = activeRead
+    activeRead = null
+    old?.controller.abort()
+    loading = false
+  }
+  function refresh(force = false) {
+    if (offline || (busy && !force)) return Promise.resolve(false)
+    if (activeRead && !force) return activeRead.task
+    cancelRead()
+    pending = false
+    const run = (activeRead = { controller: new AbortController() })
     loading = true
     status()
+    run.task = syncOnce(run)
+    return run.task
+  }
+  async function syncOnce(run) {
+    let next = 60000
     try {
-      const data = await publicData()
-      if (ticket !== loadingId) return
-      partial = data.warnings
-      const key = JSON.stringify(data)
+      const { warnings, ...data } = await publicData(run.controller.signal)
+      if (activeRead !== run) return false
+      const updated = install(data)
       fresh = true
+      partial = warnings
       lastError = ''
-      if (!ready || key !== dataKey) {
-        install(data)
-        dataKey = key
-        save(CACHE + '-snapshot', JSON.stringify({at:Date.now(),data}))
-      }
-      
       retryDelay = 3000
-      schedule(partial.length ? 25000 : live ? 300000 : 60000)
+      if (updated) snapshotDirty = true
+      if (!partial.length) {
+        lastSuccess = Date.now()
+        if (snapshotDirty || lastSuccess - snapshotTime > 3600000) writeSnapshot(lastData, lastSuccess)
+      }
+      next = partial.length ? 25000 : live ? 300000 : 60000
       return true
     } catch (e) {
-      if (ticket !== loadingId) return
+      if (activeRead !== run) return false
+      run.controller.abort()
       fresh = false
       lastError = describe(e)
       if (!ready) draw()
-      schedule(retryDelay)
+      next = retryDelay
       retryDelay = Math.min(45000, retryDelay * 2)
       return false
     } finally {
-      if (ticket === loadingId) {
+      if (activeRead === run) {
+        activeRead = null
         loading = false
         status()
+        schedule(pending ? 120 : next)
       }
     }
   }
+
+  const snapshotKey = CACHE + '-snapshot'
+  // 常规快照沿用原键。容量不足时改用浏览器对象存储，只保存访客可读的四张表。
+  function largeSnapshot(value) {
+    return new Promise((resolve, reject) => {
+      const open = window.indexedDB.open(CACHE + '-offline', 1)
+      open.onupgradeneeded = () => open.result.createObjectStore('cache')
+      open.onerror = open.onblocked = () => reject(new Error('缓存不可用'))
+      open.onsuccess = () => {
+        const db = open.result
+        const tx = db.transaction('cache', value ? 'readwrite' : 'readonly')
+        const store = tx.objectStore('cache')
+        const op = value ? store.put(value, 'public') : store.get('public')
+        tx.oncomplete = () => resolve(op.result)
+        tx.onabort = () => reject(tx.error)
+        db.close()
+      }
+    })
+  }
+  let cacheGeneration = 0
+  function writeSnapshot(data, at) {
+    const ticket = ++cacheGeneration
+    const value = { at, data }
+    const finish = (error = false) => {
+      if (ticket !== cacheGeneration) return
+      snapshotDirty = error
+      cacheWarning = error ? '本机缓存不可用，刷新后需联网' : ''
+      if (!error) snapshotTime = at
+    }
+    try {
+      localStorage.setItem(snapshotKey, JSON.stringify(value))
+      finish()
+    } catch {
+      largeSnapshot(value)
+        .then(() => {
+          if (ticket !== cacheGeneration) return
+          try {
+            const old = stored(snapshotKey, null)
+            if (!old || old.at <= at) localStorage.removeItem(snapshotKey)
+          } catch {}
+          finish()
+        })
+        .catch(() => {
+          finish(true)
+          status()
+        })
+    }
+  }
+  function restoreSnapshot(saved) {
+    if (
+      ready ||
+      !saved?.data ||
+      !(saved.at > 0) ||
+      saved.at > Date.now() + 60000 ||
+      Date.now() - saved.at >= 864000000
+    )
+      return
+    const { rows, categories, links, strings } = saved.data
+    try {
+      for (const [table, items] of [
+        [B, rows],
+        [C, categories],
+        [L, links],
+        [T, strings],
+      ]) {
+        if (!Array.isArray(items)) return
+        const ids = new Set()
+        for (const item of items) {
+          const id = recordKey(table, item)
+          if (ids.has(id)) return
+          ids.add(id)
+        }
+      }
+      install({ rows, categories, links, strings })
+      snapshotTime = Number(saved.at)
+      status()
+    } catch {
+      ready = false
+      lastData = null
+    }
+  }
+
   function setAdmin(value) {
     if (value === admin) return
     admin = value
     if (!admin) {
+      dropUndo()
+      clearJob()
+      trashRows = []
+      sortHistory = []
+      originalDraft = []
+      draft = []
       batch = false
       selected.clear()
       panel.close()
@@ -898,32 +1156,61 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   }
   async function checkSession() {
     const ticket = ++authCounter
-    const { data } = await client.auth.getSession()
-    const user = data.session ? (await client.auth.getUser()).data.user : null
-    if (ticket === authCounter)
-      setAdmin(Boolean(user && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()))
+    try {
+      const { data, error } = await client.auth.getSession()
+      if (error) throw error
+      const user = data?.session ? (await client.auth.getUser()).data?.user : null
+      if (ticket === authCounter) setAdmin(user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase())
+    } catch (err) {
+      if (ticket === authCounter) setAdmin(false)
+      throw err
+    }
   }
   async function connect() {
-    let lib;
-    for(const url of ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm','https://esm.sh/@supabase/supabase-js@2']){try{lib=await import(url);break}catch{}}
-    if(!lib) throw new Error('认证组件加载失败，请重试');
-    client = lib.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)
+    let lib
+    for (const url of [
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
+      'https://esm.sh/@supabase/supabase-js@2',
+    ]) {
+      let timer
+      try {
+        lib = await Promise.race([
+          import(url),
+          new Promise((_, reject) => {
+            timer = setTimeout(reject, 8000)
+          }),
+        ])
+        if (typeof lib.createClient === 'function') break
+        lib = null
+      } catch {
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    if (!lib) throw new Error('认证组件加载失败，请重试')
+    client = lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     client.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         authCounter++
         setAdmin(false)
       }
       if (['SIGNED_IN', 'USER_UPDATED', 'TOKEN_REFRESHED'].includes(event))
-        setTimeout(() => checkSession().catch(() => setAdmin(false)), 0)
+        setTimeout(() => checkSession().catch(() => {}), 0)
     })
-    checkSession().catch(() => setAdmin(false))
-    channel = client.channel('bookmark-house')
+    checkSession().catch(() => {})
+    const channel = client.channel('bookmark-house')
     for (const table of [B, C, L, T])
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => schedule())
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => changed())
+    let subscribed = false
     channel.subscribe((state) => {
       const previous = live
-      live = state === 'SUBSCRIBED'
-      if (previous !== live && !loading) schedule(live ? 900 : 15000)
+      live = !offline && state === 'SUBSCRIBED'
+      if (previous !== live) {
+        if (live) {
+          if (subscribed || !loading) changed(200)
+          subscribed = true
+        } else if (!loading && !pending) schedule(15000)
+      }
       status()
     })
     return client
@@ -940,432 +1227,837 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   // 索引仅在数据变化时建立。关联表优先，旧版仅有 category 的记录仍可浏览和编辑。
   function searchIndex(title) {
     const name = norm(title),
-      parts = [name, compact(name)]
-    for (const [phrase, alias] of PINYIN_PHRASE_ALIASES) if (title.includes(phrase)) parts.push(alias)
-    let full = '',
-      first = ''
-    for (const c of name) {
-      const py = PINYIN_CHAR_MAP[c] || (/[a-z0-9]/.test(c) ? c : '')
-      full += py
-      first += py[0] || ''
+      syllables = [],
+      aliases = []
+    if (/[\u3400-\u9fff]/.test(title)) {
+      for (const [phrase, keys] of PINYIN_PHRASE_ALIASES) if (title.includes(phrase)) aliases.push(...keys)
     }
-    return parts.join(' ') + ' ' + full + ' ' + first
+    const chars = Array.from(name)
+    for (let i = 0; i < chars.length; i++) {
+      const pair = chars[i] + (chars[i + 1] || ''),
+        sound = readings[pair]
+      if (sound) {
+        syllables.push(...sound)
+        i++
+        continue
+      }
+      const py = PINYIN_CHAR_MAP[chars[i]] || (/[a-z0-9]/.test(chars[i]) ? chars[i] : '')
+      if (py) syllables.push(py)
+    }
+    const full = syllables.join(''),
+      initials = syllables.map((x) => x[0]).join('')
+    const words = name.match(/[a-z0-9]+/g) || []
+    if (words.length > 1) aliases.push(words.map((w) => w[0]).join(''))
+    return { name, flat: compact(name), keys: [...new Set([full, initials, ...aliases])].filter(Boolean) }
   }
-  function install({ rows, categories, links, strings }) {
-    const linked = new Map()
-    words = Object.fromEntries(
-      strings
-        .filter((x) => Object.hasOwn(labels, x.key) && String(x.value ?? '').trim())
-        .map((x) => [x.key, String(x.value)]),
-    )
-    groups = categories
-      .filter((g) => g.is_active !== false && !reserved(g.name))
-      .sort(byOrder)
-      .map((g, i) => ({
-        ...g,
-        id: String(g.id),
-        icon: Object.hasOwn(groupIcons, g.icon) ? g.icon : 'folder',
-        color: colors[i % colors.length],
-      }))
-    groupMap = new Map(groups.map((g) => [g.id, g]))
-    const byName = new Map(groups.map((g) => [norm(g.name), g]))
-    for (const link of links) {
-      const b = String(link.bookmark_id),
-        c = String(link.category_id)
-      if (!groupMap.has(c)) continue
-      if (!linked.has(b)) linked.set(b, new Set())
-      linked.get(b).add(c)
-    }
-    books = rows
-      .filter((x) => x.is_active !== false && !x.is_deleted)
-      .map((x) => {
-        const id = String(x.id),
-          title = String(x.title || x.url || '未命名'),
-          url = urlOf(x.url)
-        const ids = [...(linked.get(id) || [])]
-        const assigned = ids.map((k) => groupMap.get(k)).sort(byOrder)
-        const fallback = byName.get(norm(x.category))
-        if (!assigned.length && fallback) assigned.push(fallback)
-        const names = assigned.map((g) => g.name)
-        if (!names.length && !reserved(x.category)) names.push(x.category)
-        return {
-          ...x,
-          id,
-          title,
-          href: url,
-          host: url ? new URL(url).hostname.replace(/^www\./, '') : '链接格式无效',
-          ids: assigned.map((g) => g.id),
-          linked: ids,
-          names,
-          search: searchIndex(title),
-          is_pinned: !!x.is_pinned,
+  // 比较原始表的平面字段。未变化的行沿用原引用，避免重做 URL 解析和拼音索引。
+  function shareRows(rows, before) {
+    if (!before) return rows
+    let same = before.length === rows.length
+    for (let i = 0; i < rows.length; i++) {
+      const prev = before[i],
+        next = rows[i]
+      if (prev === next) continue
+      if (prev) {
+        const keys = Object.keys(next)
+        if (keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === next[k])) {
+          rows[i] = prev
+          continue
         }
-      })
-      .sort(
-        (a, b) =>
-          Number(b.is_pinned) - Number(a.is_pinned) ||
-          byOrder(a, b) ||
-          String(b.created_at).localeCompare(String(a.created_at)),
+      }
+      same = false
+    }
+    return same ? before : rows
+  }
+  function install(data) {
+    const previous = lastData
+    let updated = !ready
+    for (const key of ['rows', 'categories', 'links', 'strings']) {
+      data[key] = shareRows(data[key], previous?.[key])
+      if (data[key] !== previous?.[key]) updated = true
+    }
+    if (!updated) return false
+    const { rows, categories, links, strings } = data
+    const sameGroups = categories === previous?.categories
+    const sameLinks = links === previous?.links && sameGroups
+    const sameNav = sameGroups && strings === previous?.strings
+    const oldScope = scope,
+      hadLoose = !!buckets.get('loose')?.length
+    const linked = sameLinks ? linkIndex : new Map(),
+      groupKeys = new Map()
+    function groupIndex(name) {
+      if (!groupKeys.has(name)) groupKeys.set(name, searchIndex(name))
+      return groupKeys.get(name)
+    }
+    if (strings !== previous?.strings)
+      words = Object.fromEntries(
+        strings
+          .filter((x) => Object.hasOwn(labels, x.key) && String(x.value ?? '').trim())
+          .map((x) => [x.key, String(x.value)]),
       )
-    bookMap = new Map(books.map((x) => [x.id, x]))
+    if (!sameGroups) {
+      groups = categories
+        .filter((g) => g.is_active !== false && !reserved(g.name))
+        .sort(byOrder)
+        .map((g) => ({
+          ...g,
+          id: String(g.id),
+          icon: Object.hasOwn(groupIcons, g.icon) ? g.icon : 'folder',
+        }))
+      groupMap = new Map(groups.map((g) => [g.id, g]))
+    }
+    const byName = new Map(groups.map((g) => [norm(g.name), g]))
+    if (!sameLinks)
+      for (const link of links) {
+        const b = String(link.bookmark_id),
+          c = String(link.category_id)
+        if (!groupMap.has(c)) continue
+        if (!linked.has(b)) linked.set(b, new Set())
+        linked.get(b).add(c)
+      }
+    const list = []
+    for (const [i, x] of rows.entries()) {
+      if (x.is_active === false || x.is_deleted) continue
+      const id = String(x.id),
+        old = bookMap.get(id)
+      const ids = sameLinks && old ? old.linked : [...(linked.get(id) || [])]
+      if (
+        old &&
+        previous?.rows[i] === x &&
+        sameGroups &&
+        (sameLinks || (ids.length === old.linked.length && ids.every((key, j) => key === old.linked[j])))
+      ) {
+        list.push(old)
+        continue
+      }
+      const title = String(x.title || x.url || '未命名')
+      const sameUrl = old && old.url === x.url
+      const parsed = sameUrl ? null : parsedUrl(x.url)
+      const url = sameUrl ? old.href : parsed?.href || ''
+      const assigned = ids.map((k) => groupMap.get(k)).sort(byOrder)
+      if (!assigned.length && x.category) {
+        const fallback = byName.get(norm(x.category))
+        if (fallback) assigned.push(fallback)
+      }
+      const names = assigned.map((g) => g.name)
+      if (!names.length && !reserved(x.category)) names.push(String(x.category))
+      list.push({
+        ...x,
+        id,
+        title,
+        href: url,
+        host: sameUrl ? old.host : parsed ? parsed.hostname.replace(/^www\./, '') : '链接格式无效',
+        ids: assigned.map((g) => g.id),
+        linked: ids,
+        names,
+        search: old?.title === title ? old.search : searchIndex(title),
+        address: sameUrl ? old.address : norm(url),
+        summary: old && old.description === x.description ? old.summary : norm(x.description),
+        groupsIndex: names.map(groupIndex),
+        is_pinned: !!x.is_pinned,
+      })
+    }
+    books = list.sort(
+      (a, b) =>
+        Number(b.is_pinned) - Number(a.is_pinned) ||
+        byOrder(a, b) ||
+        String(b.created_at).localeCompare(String(a.created_at)),
+    )
+
+    bookMap = new Map()
     buckets = new Map([
       ['all', books],
-      ['pins', books.filter((b) => b.is_pinned)],
+      ['pins', []],
       ['loose', []],
     ])
     for (const g of groups) buckets.set(g.id, [])
     for (const x of books) {
+      bookMap.set(x.id, x)
+      if (x.is_pinned) buckets.get('pins').push(x)
       if (!x.ids.length) buckets.get('loose').push(x)
       for (const id of x.ids) buckets.get(id).push(x)
     }
-    if (!buckets.has(scope)) scope = 'all'
+    if (!buckets.has(scope) || (scope === 'loose' && !buckets.get('loose').length)) {
+      scope = 'all'
+      searchOrigin = null
+    }
+    if (returnPoint && !buckets.has(returnPoint.scope)) clearReturn()
     for (const id of selected) if (!bookMap.has(id)) selected.delete(id)
+    linkIndex = linked
+    lastData = data
     ready = true
     revision++
     hideMenu()
-    layout()
-    draw()
+    if (!sameNav || oldScope !== scope || hadLoose !== !!buckets.get('loose').length) layout()
+    draw(false, anchorId(), sameNav && scope === oldScope)
+    updateFinder?.()
+    reflectControlState()
+    return true
+  }
+  function matchesGroup(g, q, short) {
+    return (
+      g.name.includes(q) || (!!short && (g.flat.includes(short) || g.keys.some((k) => k.includes(short))))
+    )
+  }
+  // 两个入口共用索引和排序，同一匹配等级再按用户选定的顺序排列。
+  function rank(x, q, short) {
+    const t = x.search
+    if (t.name === q || (short && t.flat === short)) return 0
+    if (t.name.startsWith(q)) return 1
+    if (t.name.includes(q) || (short && t.flat.includes(short))) return 2
+    if (short && t.keys.some((k) => k === short)) return 3
+    if (short && t.keys.some((k) => k.includes(short))) return 4
+    if (x.address.includes(q)) return 5
+    if (x.summary.includes(q)) return 6
+    if (x.groupsIndex.some((g) => matchesGroup(g, q, short))) return 7
+    return -1
+  }
+  const byNameForSearch = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+  function sorted(list) {
+    if (order === 'default') return list
+    return list.sort(
+      (a, b) =>
+        Number(b.is_pinned) - Number(a.is_pinned) ||
+        (order === 'name'
+          ? byNameForSearch.compare(a.title, b.title)
+          : String(b.created_at).localeCompare(String(a.created_at))),
+    )
   }
   function filterBooks(source, value) {
-    if (!value) return source
-    if (/^[a-z0-9\u4e00-\u9fff]+$/i.test(value)) {
-      const term = value.toLowerCase()
-      return source.filter((x) => x.search.includes(term))
+    const q = norm(value)
+    if (!q) return order === 'default' ? source : sorted(source.slice())
+    const short = compact(q),
+      levels = Array.from({ length: 8 }, () => [])
+    for (const x of source) {
+      const n = rank(x, q, short)
+      if (n >= 0) levels[n].push(x)
     }
-    const q = norm(value),
-      short = compact(q)
-    return source.filter((x) => x.search.includes(q) || (short && short !== q && x.search.includes(short)))
+    const result = []
+    for (const level of levels) for (const item of sorted(level)) result.push(item)
+    return result
   }
   function choices() {
     return [
-      { id: 'all', name: text('top.allTitle'), icon: 'all' },
+      { id: 'all', name: text('top.allTitle'), icon: 'layers' },
       { id: 'pins', name: '置顶收藏', icon: 'star' },
       ...groups,
       ...(buckets.get('loose')?.length ? [{ id: 'loose', name: '未分组', icon: 'folder' }] : []),
     ]
   }
   const scopeName = () => choices().find((g) => g.id === scope)?.name || text('top.allTitle')
-  function navItem(g) {
-    return `<button class="navItem" data-do="scopeTo" data-id="${esc(g.id)}" ${scope === g.id ? 'aria-current="page"' : ''} title="${esc(g.name)}">
-    <span style="color:${g.color || 'inherit'}">${icon(g.icon)}</span><span>${esc(g.name)}</span><small>${buckets.get(g.id)?.length || 0}</small></button>`
+  function navItem(g, withCount = false) {
+    return `<button type="button" class="navItem" data-do="scopeTo" data-id="${esc(g.id)}" ${scope === g.id ? 'aria-current="page"' : ''} title="${esc(g.name)}">${withCount || ['all', 'pins'].includes(g.id) ? icon(g.icon) : ''}<span class="cut">${esc(g.name)}</span>${withCount ? '<small>' + (buckets.get(g.id)?.length || 0) + '</small>' : ''}</button>`
+  }
+  const strip = $('#strip')
+  function updateScope() {
+    const active = strip.querySelector('[aria-current]')
+    active?.removeAttribute('aria-current')
+    const next = strip.querySelector('[data-id="' + CSS.escape(scope) + '"]')
+    next?.setAttribute('aria-current', 'page')
+    if (next && strip.clientWidth) revealInStrip(next, strip)
+    scopeButton()
   }
   function layout() {
     document.body.classList.toggle('adminView', admin)
-    document.body.dataset.density = density
+
     document.title = $('#brand').textContent = text('brand.title')
     $('.brand').title = text('brand.subtitle')
-    $('#groups').ariaLabel = text('sidebar.groupTitle')
-    $('#groupTitle').textContent = text('sidebar.groupTitle')
-    $('#help').innerHTML = icon('keyboard') + '<span>快捷键</span><kbd>?</kbd>'
-    query.placeholder = innerWidth < 590 ? '搜索书签' : text('search.placeholder')
-    $('#shortcut').textContent = /mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
-    $('#shortcut').title = text('search.idle')
+    $('.brand').setAttribute('aria-label', text('brand.title') + '，返回全部书签')
+    $('#groups').setAttribute('aria-label', text('sidebar.groupTitle'))
+
     $('.searchBox [data-svg]').innerHTML = icon('search')
     $('#clearQuery').innerHTML = icon('close')
     const nav = choices()
-    $('#quick').innerHTML = nav.slice(0, 2).map(navItem).join('')
-    $('#groups').innerHTML = nav.slice(2).map(navItem).join('')
-    const activeQuick = $('#quick [aria-current=page]')
-    if(activeQuick) revealInStrip(activeQuick)
-    const activeGroup = $('#groups [aria-current=page]')
-    if (activeGroup) {
-      const strip = $('#groups')
-      const a = activeGroup.getBoundingClientRect(), b = strip.getBoundingClientRect()
-      if (a.left < b.left) strip.scrollLeft -= b.left - a.left + 3
-      else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 3
-    }
-    $('#scope').innerHTML =
-      '<span>' + esc(scope === 'all' ? '全部分组' : scopeName()) + '</span>' + icon('down')
-    $('#groupTools').innerHTML = ''
-    $('#density').innerHTML = Object.entries(densityNames)
-      .map(([k, v]) =>
-        square('density', v, k === 'comfortable' ? 'all' : k, k, '', `aria-pressed="${density === k}"`),
-      )
+    $('#quick').innerHTML = nav
+      .slice(0, 2)
+      .map((g) => navItem(g))
       .join('')
-    $('#theme').innerHTML = '☷'
-    const loginLabel = text(admin ? 'admin.logoutButton' : 'admin.loginButton')
-    $('#account').innerHTML = icon('user') + '<span class="cut">' + esc(loginLabel) + '</span>'
-    $('#account').title = loginLabel
-    $('#account').ariaLabel = loginLabel
-    $('#adminShortcuts').innerHTML = admin ? button('tools','管理','more','','','aria-label="管理工具"')+square('add','新增书签','add') : ''
-    $('#actions').innerHTML =
-      button('open', '一键打开', 'open', '', '', 'aria-label="一键打开当前书签"') +
-      (admin
-        ? button('tools', '管理', 'more', '', '', 'title="' + esc(text('admin.badge')) + '"') +
-          button('add', text('bookmark.addButton').replace(/^[＋+]\s*/, ''), 'add', 'primary')
-        : '')
-    mobile()
-  }
-  function mobile() {
-    const searching = !!query.value.trim()
-    const key = searching ? 'search' : groupMap.has(scope)||scope==='loose' ? 'scope' : 'home'
-    $('#mobile').innerHTML = [
-      ['home', '首页', 'home'],
-      ['scope',groupMap.has(scope)||scope==='loose'?scopeName():'分组','folder'],
-      ['search', '搜索', 'search'],
-      admin ? ['add', '新增', 'add'] : ['account', '体验', 'user'],
-      admin && !directory && !batch ? ['tools','管理','more'] : ['theme', '主题', document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'],
-    ]
-      .map(([a, n, i]) => button(a, n, i, '', '', `aria-pressed="${key === a}"`))
+    $('#groups').innerHTML = nav
+      .slice(2)
+      .map((g) => navItem(g))
       .join('')
+    updateScope()
+    $('#theme').innerHTML = icon('controls')
+    const account = $('#account')
+    account.title = text(admin ? 'admin.logoutButton' : 'admin.loginButton')
+    account.setAttribute('aria-label', account.title)
+    account.innerHTML = icon('user')
+    $('#adminShortcuts').innerHTML = admin
+      ? square('tools', text('admin.badge'), 'tool') + square('add', text('bookmark.addButton'), 'add')
+      : ''
+    for (const b of $('#viewDock').children)
+      b.innerHTML = icon(b.dataset.id === 'list' ? 'all' : 'disc') + b.textContent
   }
-  function go(id, reset = false) {
-
-    const changed = scope !== id
-    scope = id
-    if(reset) currentId = ''
+  function animateIn(el, offset = 10) {
+    if (!el || motion.matches) return
+    el.getAnimations().forEach((a) => a.cancel())
+    el.animate(
+      [
+        { opacity: 0.25, transform: 'translateX(' + offset + 'px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 205, easing: 'cubic-bezier(.2,.7,.25,1)' },
+    )
+  }
+  // 使用书签 ID 记忆位置。只在当前标签页有效，搜索不会覆盖原分组的位置。
+  const positions = new Map()
+  let pendingTrack = '',
+    searchOrigin = null,
+    returnPoint = null
+  function anchorId() {
+    if (directory) return pendingTrack
+    return wheelFrame ? playlist[wrap(Math.round(flowTarget))]?.id : currentId
+  }
+  function remember() {
+    if (batch) return
+    const id = searchOrigin ? searchOrigin.id : anchorId()
+    if (id) positions.set(scope, id)
+  }
+  function clearReturn() {
+    returnPoint = null
+    $('#returnGroup')?.remove()
+  }
+  function go(id, reset = false, destination = '', keepReturn = false) {
+    if (scope === id && !reset) return
+    cancelAnimationFrame(frame)
+    remember()
+    if (!keepReturn) clearReturn()
+    const before = scope
     if (reset) query.value = ''
-    layout()
-    draw(true)
-    if(changed && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      // Keep the opaque Launchpad shell stationary; animate only its contents.
-      const inLaunch=directory&&!batch;
-      const target=inLaunch?(results.querySelector('.launchGrid')||results.firstElementChild):stage;
-      if(target){
-        target.getAnimations().forEach(a=>a.cancel());
-        target.animate([{opacity:0,transform:'translateX(8px)'},{opacity:1,transform:'translateX(0)'}],{duration:220,easing:'ease-out'});
-      }
+    scope = id
+    const home = positions.get(id) || ''
+    searchOrigin = query.value ? { id: home } : null
+    updateScope()
+    draw(true, destination || (!query.value ? home : ''))
+    if (before !== scope) {
+      const target =
+        directory || batch || deck.hidden
+          ? results.querySelector('.launchGrid,.empty') || results.firstElementChild
+          : stage
+      const ids = choices().map((g) => g.id)
+      animateIn(target, ids.indexOf(id) > ids.indexOf(before) ? 12 : -12)
     }
   }
-  function logo(x){
-    const marks={
-      'figma.com':['#19191b','<svg viewBox="0 0 20 30"><path fill="#ff5a39" d="M10 0H5a5 5 0 000 10h5Z"/><path fill="#ff9980" d="M10 0h5a5 5 0 010 10h-5Z"/><circle cx="15" cy="15" r="5" fill="#2ac1ff"/><path fill="#ae77ff" d="M10 10H5a5 5 0 000 10h5Z"/><path fill="#27d79d" d="M10 20H5a5 5 0 105 5Z"/></svg>'],
-      'github.com':['#242426','<svg viewBox="0 0 24 24" fill="white"><path d="M5 8L4 3 9 5Q12 4 15 5L20 3 19 8C23 14 18 17 15 17L16 22H8L9 17C3 16 2 12 5 8"/></svg>'],
-      'notion.so':['#292927','<svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="1.6"><path d="M3 4L19 3 21 6V21L5 22 3 19Z M7 17V8L16 18V8 M6 8H9 M14 8H18"/></svg>'],
-      'youtube.com':['#ef2732','<svg viewBox="0 0 24 24" fill="white"><path d="M6 4L20 12 6 20Z"/></svg>'],
-      'chatgpt.com':['#149475',icon('ai')],
-      'zh.wikipedia.org':['#26272d','W'],
-      'bilibili.com':['#19aeda','哔'],
-      'translate.google.com':['#4081ee','译'],
-      'feishu.cn':['#4078f0',icon('open')],
-      'douyin.com':['#242424','♪'],
-      'wechat.com':['#09a455','微'],
-      'cloudflare.com':['#ec782a','C'],
-      'jd.com':['#d02531','JD']
-    }
-    const [tone,mark]=Object.hasOwn(marks,x.host)?marks[x.host]:[vinylColor(x),esc(Array.from(x.title)[0])]
-    const cached=validIcon(x.icon_url);
-    const letter=esc(Array.from(x.title)[0]||'?');
-    return '<span class="logo" aria-hidden="true" data-letter="'+letter+'" style="--tone:'+tone+'">'+(cached&&!badIcons.has(cached)?'<img src="'+esc(cached)+'" alt="" decoding="async">':mark)+'</span>' 
+  const marks = {
+    'figma.com': [
+      '#19191b',
+      '<svg viewBox="0 0 20 30"><path fill="#ff5a39" d="M10 0H5a5 5 0 000 10h5Z"/><path fill="#ff9980" d="M10 0h5a5 5 0 010 10h-5Z"/><circle cx="15" cy="15" r="5" fill="#2ac1ff"/><path fill="#ae77ff" d="M10 10H5a5 5 0 000 10h5Z"/><path fill="#27d79d" d="M10 20H5a5 5 0 105 5Z"/></svg>',
+    ],
+    'github.com': [
+      '#242426',
+      '<svg viewBox="0 0 24 24" fill="white"><path d="M5 8L4 3 9 5Q12 4 15 5L20 3 19 8C23 14 18 17 15 17L16 22H8L9 17C3 16 2 12 5 8"/></svg>',
+    ],
+    'notion.so': [
+      '#292927',
+      '<svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="1.6"><path d="M3 4L19 3 21 6V21L5 22 3 19Z M7 17V8L16 18V8 M6 8H9 M14 8H18"/></svg>',
+    ],
+    'youtube.com': ['#ef2732', '<svg viewBox="0 0 24 24" fill="white"><path d="M6 4L20 12 6 20Z"/></svg>'],
+    'chatgpt.com': ['#149475', icon('ai')],
+    'zh.wikipedia.org': ['#26272d', 'W'],
+    'bilibili.com': ['#19aeda', '哔'],
+    'translate.google.com': ['#4081ee', '译'],
+    'feishu.cn': ['#4078f0', icon('open')],
+    'douyin.com': ['#242424', '♪'],
+    'wechat.com': ['#09a455', '微'],
+    'cloudflare.com': ['#ec782a', 'C'],
+    'jd.com': ['#d02531', 'JD'],
   }
-  function highlight(x, q) {
-    const pos = q ? x.title.toLowerCase().indexOf(q.toLowerCase()) : -1
-    const title =
-      pos === -1
-        ? esc(x.title)
-        : esc(x.title.slice(0, pos)) +
-          '<mark>' +
-          esc(x.title.slice(pos, pos + q.length)) +
-          '</mark>' +
-          esc(x.title.slice(pos + q.length))
-    return { title, caption: x.host + (q && pos < 0 ? ' · 拼音匹配' : '') }
+  function logo(x) {
+    const name = x.title.trim()
+    const initials = name.match(/[A-Za-z0-9]+/g) || []
+    const label = /^[a-z0-9]/i.test(name)
+      ? (initials.length > 1 ? initials[0][0] + initials[1][0] : initials[0].slice(0, 2)).toUpperCase()
+      : Array.from(name)[0] || '?'
+    const [tone, mark] = Object.hasOwn(marks, x.host) ? marks[x.host] : [vinylColor(x), esc(label)]
+    const cached = validIcon(x.icon_url)
+    const source = iconVersions.has(cached)
+      ? cached + (cached.includes('?') ? '&' : '?') + 'v=' + iconVersions.get(cached)
+      : cached
+    const letter = esc(label)
+    return (
+      '<span class="logo' +
+      (!mark.startsWith('<') && (!cached || badIcons.has(cached)) ? ' fallback' : '') +
+      '" aria-hidden="true" data-letter="' +
+      letter +
+      '" style="--tone:' +
+      tone +
+      '">' +
+      (cached && !badIcons.has(cached)
+        ? '<img src="' + esc(source) + '" data-src="' + esc(cached) + '" alt="" decoding="async">'
+        : mark) +
+      '</span>'
+    )
+  }
+  function highlight(value, q) {
+    const s = String(value || '')
+    if (!q) return esc(s)
+    const key = q.toLowerCase(),
+      low = s.toLowerCase()
+    let pos = 0,
+      out = '',
+      i
+    while ((i = low.indexOf(key, pos)) >= 0) {
+      out += esc(s.slice(pos, i)) + '<mark>' + esc(s.slice(i, i + key.length)) + '</mark>'
+      pos = i + key.length
+    }
+    return out + esc(s.slice(pos))
   }
   function card(x, q) {
     const id = esc(x.id)
-    const tags = x.names.length ? x.names.slice(0, 2) : ['未分组']
-    const chips = tags
-      .map(
-        (name, i) =>
-          `<span class="chip" style="--tag:${groupMap.get(x.ids[i])?.color || 'var(--soft)'}">${esc(name)}</span>`,
-      )
-      .join('')
-    const { title, caption } = highlight(x, q)
-    const desc = x.description || text('bookmark.emptyDesc')
-    const hint = [x.title, desc, x.names.join(' · '), text('bookmark.openHint')].filter(Boolean).join('\n')
-    const link = batch
-      ? `data-do="choose" data-id="${id}" role="checkbox" aria-checked="${selected.has(x.id)}" tabindex="0"`
+    const hint = esc(
+      [x.title, x.description || text('bookmark.emptyDesc'), x.names.join(' · '), text('bookmark.openHint')]
+        .filter(Boolean)
+        .join('\n'),
+    )
+    const attr = batch
+      ? `role="checkbox" tabindex="0" data-do="choose" data-id="${id}" aria-checked="${selected.has(x.id)}"`
       : x.href
-        ? `href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" data-visit="${id}"`
+        ? `href="${esc(x.href)}" rel="noopener noreferrer" target="_blank"`
         : 'tabindex="0" data-do="invalid"'
-    const menu = batch
-      ? square('choose', '选择书签', selected.has(x.id) ? 'check' : 'select', x.id, 'more')
-      : square('more', '更多操作 · ' + x.title, 'more', x.id, 'more', 'aria-haspopup="true"')
-    return `<article class="card${selected.has(x.id) ? ' selected' : ''}${x.href ? '' : ' disabled'}" data-book="${id}" style="--card-tint:${groupMap.get(x.ids[0])?.color || '#84b6ed'}">
-    <a class="cardLink" ${link} title="${esc(hint)}">
-      <div class="cardHead">${logo(x)}<div class="info">
-        <h3 class="${x.title.length > 15 ? 'long' : ''}">${title}</h3>
-        <div class="meta">${esc(caption)}</div>
-      </div></div>
-      <div class="under"><p class="desc">${esc(desc)}</p><div class="tags">${chips}${x.names.length > 2 ? '<small>+' + (x.names.length - 2) + '</small>' : ''}</div></div>
-    </a>${menu}</article>`
-  }
-  // 同一批数据的常用卡片直接复用。批量勾选有独立状态，不参与缓存。
-  const cardNodes = new WeakMap()
-  function appendCards(grid, items, q) {
-    if (!batch && items.every((x) => cardNodes.has(x))) {
-      const nodes = items.map((x) => {
-        const entry = cardNodes.get(x)
-        if (entry.q !== q) {
-          const { title, caption } = highlight(x, q)
-          entry.el.querySelector('h3').innerHTML = title
-          entry.el.querySelector('.meta').textContent = caption
-          entry.q = q
-        }
-        return entry.el
-      })
-      grid.append(...nodes)
-      return
-    }
-    const start = grid.childElementCount
-    grid.insertAdjacentHTML('beforeend', items.map((x) => card(x, q)).join(''))
-    if (!batch && start < 96) items.forEach((x, i) => cardNodes.set(x, { el: grid.children[start + i], q }))
-  }
-  const sections = new Map()
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting } of entries)
-        if (isIntersecting && target.isConnected) nextPage(target)
-    },
-    { root: scroller, rootMargin: '380px' },
-  )
-  function nextPage(btn) {
-    const state = sections.get(btn.dataset.id)
-    if (!state || !btn.isConnected) return
-    const chunk = state.rows.slice(state.index, state.index + 48)
-    appendCards(btn.previousElementSibling, chunk, state.q)
-    state.index += chunk.length
-    observer.unobserve(btn)
-    if (state.index >= state.rows.length) btn.remove()
-    else observer.observe(btn)
+    const desc = batch
+      ? `<small class="cut">${esc(x.host)}</small><small class="cut">${esc(x.names.join(' · ') || '未分组')}</small>`
+      : ''
+    return `<article class="card${selected.has(x.id) ? ' selected' : ''}" data-book="${id}"><a class="cardLink" ${attr} title="${hint}">${logo(x)}<div class="info"><h3 class="cut" dir="auto">${highlight(x.title, q)}</h3>${desc}</div>${batch ? icon('check') : ''}</a></article>`
   }
   const orderNames = { default: '默认排序', newest: '最近添加', name: '名称排序' }
-  function section(key, name, glyph, rows, q, sortControl) {
-    const reorder = admin && !batch && !q && order === 'default' && scope !== 'recent' && scope !== 'likes' && rows.length > 1
-    const more = rows.length > 48
-    sections.set(key, { rows, q, index: 48 })
-    const tools =
-      (scope === 'recent' ? button('clearHistory', '清空记录') : '') +
-      (reorder ? button('reorder', '整理', 'drag', '', key) : '') +
-      (sortControl && scope !== 'recent' ? button('order', orderNames[order], 'sort') : '')
-    return `<section><div class="sectionHead">${icon(glyph)}<h2>${esc(name)}</h2><span class="num">${rows.length}</span>
-    <div class="tools">${tools}</div></div>
-    <div class="grid${key === 'pins' ? ' featured' : ''}"></div>
-    ${more ? button('next', '显示更多', '', 'next', key) : ''}</section>`
-  }
+  const pageSize = 48
+  let batchPage = 0
+  const currentPage = () => visible.slice(batchPage * pageSize, (batchPage + 1) * pageSize)
   function empty(name, desc, action = '', glyph = 'mark') {
     return `<div class="empty">${icon(glyph)}<h3>${esc(name)}</h3><p>${esc(desc)}</p>${action}</div>`
   }
-  let launchPage=0, launchCapacity=35, launchCols=7, launchWheel=0;
-  function renderLaunchpad(reset=false){
-    if(reset)launchPage=0;
-    launchCols=innerWidth<480?4:innerWidth<760?5:7;
-    const panelHeight=Math.min(scroller.clientHeight*(innerWidth<=800?.88:.82),innerWidth<=800?Infinity:560);
-    const rows=Math.max(1,Math.min(5,Math.floor((panelHeight-75)/(innerHeight<=550?78:innerWidth<=800?86:100))));
-    launchCapacity=launchCols*rows;
-    const items=[...visible.filter(x=>x.is_pinned),...visible.filter(x=>!x.is_pinned)];
-    const pages=Math.max(1,Math.ceil(items.length/launchCapacity));launchPage=Math.max(0,Math.min(launchPage,pages-1));
-    results.innerHTML='<div class="launchGrid" style="--cols:'+launchCols+'">'+items.slice(launchPage*launchCapacity,(launchPage+1)*launchCapacity).map(x=>card(x,query.value.trim())).join('')+'</div><nav class="launchDots" aria-label="启动台分页">'+Array.from({length:pages>1?pages:0},(_,i)=>'<button type="button" data-page="'+i+'" aria-label="第 '+(i+1)+' 页" aria-current="'+(i===launchPage)+'"></button>').join('')+'</nav>';
+  let launchPage = 0,
+    launchCapacity = 1,
+    launchCols = 1
+  const launchHandle = '<button class="handleClose" data-do="switchView" aria-label="收起启动台"></button>'
+  function renderLaunchpad(travel = 0) {
+    clearSlides()
+    const focused = results.contains(document.activeElement) && document.activeElement.matches('.cardLink')
+    const first = Math.max(
+      0,
+      visible.findIndex((x) => x.id === pendingTrack),
+    )
+    const w = results.clientWidth,
+      h = results.clientHeight
+    const scale = { comfortable: 1, compact: 0.85, mini: 0.72 }[density]
+
+    const mobile = touchScreen.matches || shortLandscape.matches
+    const small = mobile && h < 330
+    const baseWidth = mobile ? (w < 600 ? 83 : small ? 97 : w <= 900 ? 114 : 126) : w < 600 ? 83 : 135
+    launchCols = Math.min(10, Math.max(3, Math.floor(Math.min(1240, w - 24) / (baseWidth * scale))))
+    const desired = Math.max(66, Math.max(92, Math.min(w / launchCols, 112)) * scale)
+    const head = mobile ? Math.min(34, Math.max(20, Math.floor(h * 0.115))) : 24
+    const foot = mobile ? 44 : 36
+    let room = Math.max(55, h - head - foot - 2)
+    const minRow = small ? Math.max(54, Math.min(h < 218 ? 58 : 66, desired * 0.68)) : desired
+    let rows = Math.max(1, Math.min(7, Math.floor(room / minRow)))
+    const onePage =
+      visible.length <= launchCols * Math.max(1, Math.min(7, Math.floor((room + foot - 6) / minRow)))
+    if (mobile && onePage) {
+      room += foot - 6
+      rows = Math.max(1, Math.min(7, Math.floor(room / minRow)))
+    }
+    launchCapacity = launchCols * rows
+    const pages = Math.max(1, Math.ceil(visible.length / launchCapacity))
+    launchPage = Math.min(pages - 1, Math.floor(first / launchCapacity))
+    results.style.setProperty('--grip', head + 'px')
+    results.style.setProperty('--pager', mobile && onePage ? '6px' : foot + 'px')
+    const rowSize = Math.min(desired, room / rows)
+    const maxSize = Math.max(
+      24,
+      Math.min(72 * scale, rowSize - (small ? 24 : 31), ((w - 24) / launchCols) * 0.69),
+    )
+    const useDots = pages <= 7 && (!mobile || pages * 42 + 90 <= w - 14)
+    const jump = mobile
+      ? button(
+          'jumpPage',
+          `${launchPage + 1} / ${pages}`,
+          '',
+          'jumpButton',
+          '',
+          'aria-label="跳转到页，当前第 ' + (launchPage + 1) + ' 页，共 ' + pages + ' 页"',
+        )
+      : `<label class="jump"><input type="number" min="1" max="${pages}" value="${launchPage + 1}" aria-label="跳转到页" inputmode="numeric"> / ${pages}</label>`
+    const dots =
+      pages > 1
+        ? `<nav class="launchDots" aria-label="启动台分页">${square('pagePrev', '上一页', 'left', '', '', launchPage ? '' : 'disabled')}${useDots ? Array.from({ length: pages }, (_, i) => `<button data-page="${i}" aria-label="第 ${i + 1} 页" aria-current="${launchPage === i}"></button>`).join('') : jump}${square('pageNext', '下一页', 'right', '', '', launchPage < pages - 1 ? '' : 'disabled')}</nav>`
+        : ''
+    results.innerHTML = `${launchHandle}<div class="launchGrid" style="--cols:${launchCols};--cell:${maxSize}px;--row:${rowSize}px"></div>${dots}`
+
+    const grid = results.querySelector('.launchGrid')
+    fillPage(grid, launchPage)
+    const selected = results.querySelector('[data-book="' + CSS.escape(pendingTrack) + '"] .cardLink')
+    selected?.setAttribute('aria-current', 'true')
+    if (focused && !travel) selected?.focus({ preventScroll: true })
   }
-  function launchTurn(n){if(!directory||batch||!visible.length)return;const p=Math.max(0,Math.min(Math.ceil(visible.length/launchCapacity)-1,launchPage+n));if(p!==launchPage){launchPage=p;renderLaunchpad()}}
-  results.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){launchPage=Number(b.dataset.page);renderLaunchpad()}});
-  scroller.addEventListener('wheel',e=>{if(!directory||batch||panel.open||!pop.hidden||e.ctrlKey||e.metaKey)return;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!d)return;e.preventDefault();if(performance.now()-launchWheel>350){launchWheel=performance.now();launchTurn(Math.sign(d))}},{passive:false});
-  let launchTouch=null;results.addEventListener('touchstart',e=>{launchTouch=e.touches[0].clientX},{passive:true});results.addEventListener('touchend',e=>{if(launchTouch!==null){const dx=e.changedTouches[0].clientX-launchTouch;if(Math.abs(dx)>45)launchTurn(dx<0?1:-1);launchTouch=null}},{passive:true});
-  window.addEventListener('resize',()=>{if(directory&&!batch&&ready&&visible.length)renderLaunchpad()});
-  function draw(reset = false) {
-    const q = query.value.trim()
-    const source = buckets.get(scope) || []
-    visible = filterBooks(source, q)
-    if (order !== 'default' && scope !== 'recent') {
-      visible = [...visible].sort((a, b) =>
-        order === 'name'
-          ? a.title.localeCompare(b.title, 'zh-CN')
-          : String(b.created_at).localeCompare(String(a.created_at)),
+  // 按下时还无法判断是否为滑动。只在确认点击或键盘移焦后同步。
+  function selectLaunchCard(target) {
+    const card = target.closest('.launchGrid:not([inert]) .cardLink')
+    if (!card || batch || !directory) return
+    pendingTrack = card.closest('[data-book]').dataset.book
+    results.querySelector('.cardLink[aria-current]')?.removeAttribute('aria-current')
+    card.setAttribute('aria-current', 'true')
+  }
+  results.addEventListener('focusin', (e) => {
+    if (!gesture?.open) selectLaunchCard(e.target)
+  })
+  function fillPage(grid, page) {
+    const from = page * launchCapacity
+    const items = visible.slice(from, from + launchCapacity)
+
+    grid.innerHTML = items.map((x) => card(x, query.value.trim())).join('')
+  }
+  let ghost = null,
+    slide = null
+  function clearSlides() {
+    slide?.cancel()
+    slide = null
+    ghost?.remove()
+    ghost = null
+    results.querySelector('.launchGrid')?.style.removeProperty('transform')
+  }
+  function shiftPage(dx) {
+    const grid = results.querySelector('.launchGrid')
+    if (!grid) return 0
+    const direction = dx < 0 ? 1 : -1
+    const next = launchPage + direction
+    const width = results.clientWidth
+    if (ghost && ghost.page !== next) {
+      ghost.remove()
+      ghost = null
+    }
+    const valid = next >= 0 && next * launchCapacity < visible.length
+    const offset = valid ? Math.sign(dx) * Math.min(width, Math.abs(dx)) : dx / (3 + Math.abs(dx) / 42)
+    if (valid && !ghost) {
+      ghost = grid.cloneNode(false)
+      ghost.page = next
+      ghost.inert = true
+      ghost.setAttribute('aria-hidden', 'true')
+      fillPage(ghost, next)
+      ghost.querySelectorAll('[data-book]').forEach((el) => el.removeAttribute('data-book'))
+      results.append(ghost)
+    }
+    if (ghost) ghost.style.transform = 'translateX(' + (offset + width * direction) + 'px)'
+    grid.style.transform = 'translateX(' + offset + 'px)'
+    return offset
+  }
+  function glide(el, from, to) {
+    return el.animate(
+      [{ transform: 'translateX(' + from + 'px)' }, { transform: 'translateX(' + to + 'px)' }],
+      { duration: 285, easing: 'cubic-bezier(.2,.8,.24,1)' },
+    )
+  }
+  results.addEventListener('change', (e) => {
+    if (!e.target.matches('.jump input')) return
+    const page = Math.max(
+      1,
+      Math.min(Math.ceil(visible.length / launchCapacity), Math.round(Number(e.target.value) || 1)),
+    )
+    e.target.value = page
+    if (launchTurn(page - 1 - launchPage))
+      results.querySelector('.jump input')?.focus({ preventScroll: true })
+  })
+  results.addEventListener('keydown', (e) => {
+    if (e.target.matches('.jump input') && e.key === 'Enter') {
+      e.preventDefault()
+      e.target.blur()
+    }
+  })
+  function launchTurn(n, offset = 0) {
+    if (!directory || batch || !visible.length) return false
+    if (!n) return false
+    const next = launchPage + n
+    if (next < 0 || next * launchCapacity >= visible.length) {
+      if (offset) return false
+      if (!motion.matches)
+        results
+          .querySelector('.launchGrid')
+          ?.animate(
+            [
+              { transform: 'translateX(0)' },
+              { transform: 'translateX(' + -Math.sign(n) * 13 + 'px)' },
+              { transform: 'translateX(0)' },
+            ],
+            { duration: 220 },
+          )
+      return false
+    }
+    const old = results.querySelector('.launchGrid')
+    const distance = Math.sign(n) * results.clientWidth
+    const focus = results.contains(document.activeElement)
+    launchPage = next
+    pendingTrack = visible[next * launchCapacity].id
+    renderLaunchpad(Math.sign(n))
+    if (old && !motion.matches) {
+      old.inert = true
+      old.setAttribute('aria-hidden', 'true')
+      old.querySelectorAll('[data-book]').forEach((el) => el.removeAttribute('data-book'))
+      ghost = old
+      results.append(old)
+      old.style.transform = 'translateX(' + -distance + 'px)'
+      glide(old, offset, -distance)
+      slide = glide(results.querySelector('.launchGrid'), distance + offset, 0)
+      slide.onfinish = () => {
+        if (ghost === old) clearSlides()
+      }
+    }
+    if (focus)
+      results
+        .querySelector('.launchDots [aria-current=true],.launchDots button:enabled')
+        ?.focus({ preventScroll: true })
+    return true
+  }
+  results.addEventListener('click', (e) => {
+    if (!e.defaultPrevented && e.target.closest('.cardLink[href]')) selectLaunchCard(e.target)
+    const btn = e.target.closest('[data-page]')
+    if (btn && launchTurn(Number(btn.dataset.page) - launchPage))
+      results.querySelector('button[aria-current=true]')?.focus({ preventScroll: true })
+  })
+  let wheelTime = -Infinity,
+    acc = 0
+  scroller.addEventListener(
+    'wheel',
+    (e) => {
+      if (
+        !directory ||
+        gesture?.axis ||
+        viewMotion ||
+        e.target.closest('.jump') ||
+        batch ||
+        islandOpen() ||
+        panel.open ||
+        !pop.hidden ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.defaultPrevented
       )
+        return
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      if (!d) return
+      e.preventDefault()
+      if (performance.now() - wheelTime < 260) return
+      if (Math.sign(d) !== Math.sign(acc)) acc = 0
+      acc += d * (e.deltaMode ? 18 : 1)
+      if (Math.abs(acc) > 32) {
+        launchTurn(Math.sign(acc))
+        acc = 0
+        wheelTime = performance.now()
+      }
+    },
+    { passive: false },
+  )
+  // 捕获在固定舞台上，拖动过程中前景切换不会丢失指针。
+  let gesture = null,
+    skipTap = false
+  scroller.addEventListener('dragstart', (e) => {
+    if (directory && !batch) e.preventDefault()
+  })
+  scroller.addEventListener(
+    'pointerdown',
+    (e) => {
+      skipTap = false
+      if (
+        !e.isPrimary ||
+        e.button !== 0 ||
+        busy ||
+        batch ||
+        viewMotion ||
+        !ready ||
+        e.target.closest('#rail,.launchDots,input') ||
+        (!directory && !e.target.closest('#stage'))
+      )
+        return
+      gesture = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        open: directory,
+        time: e.timeStamp,
+        last: 0,
+        v: 0,
+        offset: 0,
+      }
+    },
+    true,
+  )
+  scroller.addEventListener(
+    'pointermove',
+    (e) => {
+      const g = gesture
+      if (!g || g.id !== e.pointerId) return
+      const x = e.clientX - g.startX,
+        y = e.clientY - g.startY
+      if (!g.axis) {
+        const dx = Math.abs(x),
+          dy = Math.abs(y),
+          distance = Math.max(dx, dy)
+        if (distance < 8) return
+        clearTimeout(pressTimer)
+        // 轻微斜滑先等待明确方向，再交给唯一的处理器。
+        if (distance < 19 && Math.abs(dx - dy) < 4) return
+        const vertical = dy > dx * 1.12
+        if (!g.open && !vertical) {
+          gesture = null
+          return
+        }
+        if (!g.open && y > 0) {
+          skipTap = true
+          swipe = gesture = null
+          return
+        }
+        if (!vertical && !results.querySelector('.launchGrid')) {
+          gesture = null
+          return
+        }
+        g.axis = vertical ? 'y' : 'x'
+        clearTimeout(pressTimer)
+        swipe = null
+        skipTap = true
+        scroller.setPointerCapture(e.pointerId)
+        clearSlides()
+        if (vertical) {
+          if (g.open) commitLaunch()
+          else beginLaunch()
+          g.height = results.offsetHeight
+        }
+      }
+      const value = g.axis === 'y' ? y : x
+      g.v = 0.3 * g.v + (0.7 * (value - g.last)) / Math.max(8, e.timeStamp - g.time)
+      g.last = value
+      g.time = e.timeStamp
+      if (g.axis === 'y') {
+        g.progress = Math.max(0, Math.min(1, Number(g.open) - y / g.height))
+        if (!motion.matches) results.style.transform = 'translateY(' + (1 - g.progress) * 100 + '%)'
+      } else if (!motion.matches) g.offset = shiftPage(x)
+    },
+    true,
+  )
+  function releaseGesture(e) {
+    const g = gesture
+    if (!g || g.id !== e.pointerId || (e.type === 'lostpointercapture' && e.target !== scroller)) return
+    gesture = null
+    if (!g.axis) return
+    const v = g.v * Math.exp(-Math.max(0, e.timeStamp - g.time) / 70)
+    const projected = g.last + v * 130
+    const accepted = e.type === 'pointerup' && Math.abs(g.last) > 16
+    if (g.axis === 'y') {
+      const change = accepted && (g.open ? projected : -projected) > Math.min(165, g.height * 0.34)
+      settleLaunch(change ? !g.open : g.open, g.progress)
+    } else {
+      const n = -Math.sign(g.last)
+      if (accepted && -n * projected > Math.min(150, results.clientWidth * 0.26) && launchTurn(n, g.offset))
+        return
+      const grid = results.querySelector('.launchGrid')
+      if (!grid || motion.matches) {
+        clearSlides()
+        return
+      }
+      const distance = n * results.clientWidth
+      if (ghost) glide(ghost, distance + g.offset, distance)
+      slide = glide(grid, g.offset, 0)
+      slide.onfinish = clearSlides
+    }
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    scroller.addEventListener(name, releaseGesture, true)
+  scroller.addEventListener(
+    'click',
+    (e) => {
+      if (skipTap && e.detail) {
+        skipTap = false
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
+    },
+    true,
+  )
+  function draw(reset = false, preferred = reset ? '' : anchorId(), preservePage = false) {
+    const before = visible
+    const q = query.value.trim()
+    visible = filterBooks(buckets.get(scope) || [], q)
+    if (batch && selected.size) {
+      const allowed = new Set(visible.map((x) => x.id))
+      const before = selected.size
+      for (const id of selected) if (!allowed.has(id)) selected.delete(id)
+      if (before > selected.size) notify('已取消选择筛选范围外的 ' + (before - selected.size) + ' 项')
     }
     const count = visible.length
-    $('#title').textContent = scopeName()
+    if (!batch) {
+      const next = visible.some((x) => x.id === preferred) ? preferred : visible[0]?.id || ''
+      if (directory) pendingTrack = next
+      else if (reset) currentId = next
+    }
     $('#count').textContent = !ready
       ? lastError
         ? '暂时无法连接'
         : '正在读取书签…'
       : text(q ? 'top.searchSubtitle' : scope === 'all' ? 'top.allSubtitle' : 'top.categorySubtitle', count)
-    $('#shortcut').hidden = !!q
-    $('#clearQuery').hidden = !q
-    query.title = q ? text(count ? 'search.found' : 'search.empty', count) : '支持名称、拼音、首字母'
-    const open = $('#actions [data-do=open]')
-    open.disabled = !count
-    open.title = '打开当前结果（' + count + '）'
-    observer.disconnect()
-    sections.clear()
+    updateSearchEntry()
+    $('#clearQuery').hidden = !query.value
+    $('#inlineCount').hidden = !query.value
+    $('#inlineCount').textContent = count + ' 项'
+    query.title = q
+      ? text(count ? 'search.found' : 'search.empty', count)
+      : '支持名称、拼音、首字母、域名和简介'
+    batchPage = reset || !batch ? 0 : Math.max(0, Math.min(batchPage, Math.ceil(count / pageSize) - 1))
     const top = reset ? 0 : scroller.scrollTop
-    let html = ''
-    if (!ready) {
-      html = lastError
+    batchBar()
+    renderDeck(reset)
+    if (!batch && !directory && count) {
+      results.replaceChildren()
+      return
+    }
+    if (!ready)
+      results.innerHTML = lastError
         ? empty('书签加载失败', lastError, button('sync', '重新连接', 'sync', 'primary'), 'sync')
-        : '<div class="sectionHead"></div><div class="grid">' +
-          '<div class="skeleton"></div>'.repeat(8) +
-          '</div>'
-    } else if (!count) {
-      html = q
+        : empty('正在读取书签…', '', '', 'sync')
+    else if (!count)
+      results.innerHTML = q
         ? empty(
             text('search.empty'),
             '换个关键词，或切换到全部分组。',
             button('clear', '清空搜索', 'close', 'plain'),
             'search',
           )
-        : scope === 'likes'
-          ? empty('还没有喜欢的唱片','用心形按钮收藏书签，喜欢的记录保留在本机。',button('home','浏览全部','','plain'),'heart')
-        : scope === 'recent'
-          ? empty('暂无访问记录', '最近打开的书签仅保存在此浏览器。', '', 'recent')
-          : empty(
-              text('empty.title'),
-              text('empty.desc'),
-              admin ? button('add', '新增书签', 'add', 'primary') : '',
-            )
+        : empty(
+            text('empty.title'),
+            text('empty.desc'),
+            admin
+              ? button('add', '新增书签', 'add', 'primary')
+              : button('home', '浏览全部', 'layers', 'plain'),
+          )
+    else if (batch) {
+      results.innerHTML =
+        '<div class="grid">' +
+        currentPage()
+          .map((x) => card(x, q))
+          .join('') +
+        '</div>'
+      scroller.scrollTop = top
     } else {
-      const split = !q && scope !== 'recent' && scope !== 'likes'
-      const pins = split ? visible.filter((x) => x.is_pinned) : []
-      const rest = pins.length ? visible.filter((x) => !x.is_pinned) : visible
-      if (pins.length) html += section('pins', '置顶收藏', 'star', pins, q, !rest.length)
-      if (rest.length)
-        html += section(
-          'books',
-          q ? '搜索结果' : scope === 'recent' ? '最近访问' : '书签列表',
-          q ? 'search' : scope === 'recent' ? 'recent' : 'mark',
-          rest,
-          q,
-          true,
-        )
+      const first = launchPage * launchCapacity
+      const unchanged =
+        preservePage &&
+        !iconsDirty &&
+        before.length === count &&
+        results.querySelector('.launchGrid') &&
+        visible.slice(first, first + launchCapacity).every((x, i) => before[first + i] === x)
+      if (!unchanged) renderLaunchpad()
     }
-    renderDeck(reset)
-    if (!deck.hidden && !directory) {
-      results.replaceChildren()
-      scroller.scrollTop=0
-      batchBar()
-      mobile()
-      return
-    }
-    if(directory&&!batch&&ready&&count){renderLaunchpad(reset);batchBar();mobile();return}
-    results.innerHTML = html
-    const grids = results.querySelectorAll('.grid')
-    let i = 0
-    for (const state of sections.values()) appendCards(grids[i++], state.rows.slice(0, 48), q)
-    for (const btn of results.querySelectorAll('.next')) {
-      while (!reset && top && btn.isConnected && btn.offsetTop < top + scroller.clientHeight) nextPage(btn)
-      if (btn.isConnected) observer.observe(btn)
-    }
-    if (!reset || scroller.scrollTop) scroller.scrollTop = top
-    batchBar()
-    mobile()
+    if (directory && !batch && (!count || !ready)) results.insertAdjacentHTML('afterbegin', launchHandle)
   }
-  document.addEventListener(
-    'load',
-    (e) => {
-      if (e.target.tagName === 'IMG') e.target.classList.add('loaded')
-    },
-    true,
-  )
   document.addEventListener(
     'error',
     (e) => {
-      if (e.target.tagName !== 'IMG' || !e.target.closest('.logo')) return
-      const host = e.target.parentNode
-      badIcons.add(e.target.src)
-      if (host) host.textContent = host.dataset.letter
+      const img = e.target
+      if (img.tagName !== 'IMG' || !img.closest('.logo')) return
+      const host = img.parentNode
+      badIcons.add(img.dataset.src || img.src)
+      host.textContent = host.dataset.letter
+      host.classList.add('fallback')
     },
     true,
   )
-
   // 表单使用原生 dialog 的焦点管理。菜单挂在根节点，避免卡片、滚动区裁切。
   let menuAnchor,
     onSubmit,
@@ -1373,7 +2065,9 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     dialogClose,
     modalId = 0
   function hideMenu(back = false) {
-    if (!pop.hidden && back) menuAnchor?.focus()
+    closeActions()
+    if (!pop.hidden && back)
+      (menuAnchor?.querySelector('.cardLink') || menuAnchor)?.focus({ preventScroll: true })
     menuAnchor?.setAttribute('aria-expanded', 'false')
     pop.hidden = true
     menuAnchor = null
@@ -1389,16 +2083,43 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     pop.hidden = false
     const above =
       box.top > innerHeight - box.bottom && innerHeight - box.bottom < Math.min(385, pop.scrollHeight + 12)
-    const room = Math.max(120,Math.min(560, (above ? box.top : innerHeight - box.bottom) - 16,innerHeight - 16))
+    const room = Math.max(
+      120,
+      Math.min(560, (above ? box.top : innerHeight - box.bottom) - 16, innerHeight - 16),
+    )
     pop.style.maxHeight = room + 'px'
-    pop.style.left = Math.max(8, Math.min(box.right - pop.offsetWidth, innerWidth - 8 - pop.offsetWidth)) + 'px'
-    pop.style.top = Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,above ? box.top-pop.offsetHeight-6 : box.bottom+6))+'px'
+    pop.style.left =
+      Math.max(8, Math.min(box.right - pop.offsetWidth, innerWidth - 8 - pop.offsetWidth)) + 'px'
+    pop.style.top =
+      Math.max(
+        8,
+        Math.min(innerHeight - pop.offsetHeight - 8, above ? box.top - pop.offsetHeight - 6 : box.bottom + 6),
+      ) + 'px'
     pop.querySelector('button')?.focus({ preventScroll: true })
   }
   function closeButton(name = '取消') {
     return button('close', name, '', 'plain')
   }
-  function dialog(title, content, submit = '', handler = null, { wide = false, left = '', after = null } = {}) {
+  let initialFields = ''
+  const fieldSnapshot = () =>
+    JSON.stringify(
+      panel.querySelector('#draft') ? draft.map((x) => x.id) : [...new FormData(panel.querySelector('form'))],
+    )
+  function canDismiss() {
+    return (
+      !busy &&
+      (!initialFields || fieldSnapshot() === initialFields || confirm('还有未保存的修改，确定放弃吗？'))
+    )
+  }
+  function dialog(
+    title,
+    content,
+    submit = '',
+    handler = null,
+    { wide = false, left = '', after = null } = {},
+  ) {
+    $('#notice').hidden = true
+    const back = admin && panel.open && !!panel.querySelector('.manageHub') && title !== '管理中心'
     hideMenu()
     modalId++
     dialogRevision = revision
@@ -1406,11 +2127,18 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     dialogClose = after
     panel.className = wide ? 'wide' : ''
     panel.innerHTML = `<form>
-    <div class="dialogHead"><h2 id="panelTitle">${esc(title)}</h2>${square('close', '关闭', 'close')}</div>
+    <div class="dialogHead">${back ? square('toHub', '返回管理中心', 'left') : ''}<h2 id="panelTitle">${esc(title)}</h2>${square('close', '关闭', 'close')}</div>
     <div class="dialogBody">${content}</div><div id="error" role="alert"></div>
     <div class="dialogFoot">${left}${submit ? closeButton() + '<button type="submit" class="primary">' + esc(submit) + '</button>' : ''}</div>
   </form>`
+    if (back) panel.classList.add('childSheet')
+    $('#scope').setAttribute('aria-expanded', 'false')
+    initialFields =
+      submit && panel.querySelector('[name=title],[name=name],[name=desc],[name="brand.title"],#draft')
+        ? fieldSnapshot()
+        : ''
     if (!panel.open) panel.showModal()
+    else panel.querySelector('[data-do=close]')?.focus({ preventScroll: true })
     panel.querySelector('[autofocus]')?.focus()
     return modalId
   }
@@ -1442,41 +2170,51 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   }
   function assertFresh() {
     needAdmin()
+    if (pending && fresh) fail('云端有更新，请同步后再试')
     if (!fresh || partial.some((t) => t !== T)) fail('书签数据不完整，请先重新同步再修改')
     if (panel.open && dialogRevision !== revision) fail('数据已更新，请关闭后重新打开，避免覆盖新内容')
   }
   function confirmAction(title, desc, ok, handler) {
     dialog(title, '<p>' + esc(desc) + '</p>', ok, handler)
   }
-  function login(){
-    dialog('管理员登录',field('email','邮箱',ADMIN_EMAIL,'required','email')+field('password','密码','','required autofocus autocomplete="current-password"','password'),'登录',async data=>{
-      const c=await sdk();
-      const email=String(data.get('email')).trim();
-      if(email.toLowerCase()!==ADMIN_EMAIL.toLowerCase()) fail('请使用管理员账号');
-      const {error}=await c.auth.signInWithPassword({email,password:String(data.get('password'))});
-      if(error) throw error;
-      await checkSession();
-      if(!admin) fail('管理员身份验证失败');
-      panel.close();
-    });
+  function login() {
+    dialog(
+      '管理员登录',
+      field('email', '邮箱', ADMIN_EMAIL, 'required', 'email') +
+        field('password', '密码', '', 'required autofocus autocomplete="current-password"', 'password'),
+      '登录',
+      async (data) => {
+        const c = await sdk()
+        const email = String(data.get('email')).trim()
+        if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) fail('请使用管理员账号')
+        const { error } = await c.auth.signInWithPassword({ email, password: String(data.get('password')) })
+        if (error) throw error
+        await checkSession()
+        if (!admin) fail('管理员身份验证失败')
+        panel.close()
+      },
+    )
   }
   async function logout() {
     const { error } = await client.auth.signOut({ scope: 'local' })
     if (error) throw error
+    ++authCounter
     setAdmin(false)
     notify('已退出登录')
   }
   function help() {
     const keys = [
-      ['Ctrl / ⌘ K', '搜索书签'],
-      ['/', '聚焦搜索'],
+      ['Ctrl / ⌘ K', '全局搜索'],
+      ['/', '在当前分组搜索'],
       ['← / →', '切换唱片（也可直接拖动封面）'],
-      ['Enter', '打开当前唱片'],
+      ['↑ / ↓', '选择搜索结果'],
+      ['Enter', '定位搜索结果，或打开当前唱片'],
+      ['Ctrl / ⌘ Enter', '直接打开搜索结果'],
       ['空格', '快速预览'],
       ['字母 / 数字', '按名称或域名首字符定位（保留功能快捷键）'],
-      ['V', '切换唱片架和卡片'],
+      ['V', '切换唱片架和启动台'],
       ['T', '切换主题'],
-      ['Esc', '关闭弹窗或清空搜索'],
+      ['Esc', '关闭当前浮层或清空搜索'],
       ['?', '快捷键'],
     ]
     if (admin) keys.push(['N', '新增书签'], ['B', '批量管理'])
@@ -1517,10 +2255,17 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   const remove = (table, filter, n) => write(table, 'DELETE', undefined, filter, undefined, n)
   async function transaction(run, message, options = {}) {
     if (busy) return
+    // 正在读取或刚收到变动时，先核对数据版本，避免取消在途更新后提交旧表单。
+    if (activeRead || pending) {
+      const expected = revision,
+        dialog = modalId
+      await refresh()
+      if (busy || dialog !== modalId) return
+      if (expected !== revision) fail('数据已更新，请关闭后重新打开，避免覆盖新内容')
+    }
     assertFresh()
     busy = true
-    ++loadingId
-    clearTimeout(reloadTimer)
+    cancelRead()
     const undo = []
     let result, error
     try {
@@ -1634,12 +2379,11 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         groupFields(x?.ids || defaults),
       '保存',
       async (data) => {
-        const url = urlOf(data.get('url')),
-          title = data.get('title').trim() || (url ? new URL(url).hostname : ''),
-          ids = data.getAll('group')
-        if (!title) fail('请输入书签名称')
+        const url = urlOf(data.get('url'))
         if (!url) fail('请填写有效的 HTTP 或 HTTPS 链接')
-        if(books.some(b=>b.id!==x?.id&&b.href===url))fail('该网址已存在，请编辑原书签')
+        const title = data.get('title').trim() || new URL(url).hostname
+        const ids = data.getAll('group')
+        if (books.some((b) => b.id !== x?.id && b.href === url)) fail('该网址已存在，请编辑原书签')
         const body = {
           title,
           url,
@@ -1674,13 +2418,9 @@ const ADMIN_EMAIL = "2565667747@qq.com";
           },
           x ? '书签已更新' : '已新增书签',
         )
-        if(added && bookMap.has(added) && !batch) {
-          if(!visible.some(item=>item.id===added))go('all',true)
-          if(!deck.hidden)setTrack(added)
-          else{
-            const node=results.querySelector('[data-book="'+CSS.escape(added)+'"]')
-            if(node)node.scrollIntoView({block:'nearest'})
-          }
+        if (added && bookMap.has(added) && !batch) {
+          if (!visible.some((item) => item.id === added)) go('all', true)
+          locate(added)
         }
       },
     )
@@ -1690,7 +2430,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     const options = Object.entries(groupIcons)
       .map(
         ([k, v]) =>
-          `<label title="${v}"><input type="radio" name="glyph" aria-label="${v}" value="${k}" ${(g?.icon || 'paw-cat') === k ? 'checked' : ''}>${icon(k)}</label>`,
+          `<label title="${v}"><input type="radio" name="glyph" aria-label="${v}" value="${k}" ${(g?.icon || 'folder') === k ? 'checked' : ''}>${icon(k)}</label>`,
       )
       .join('')
     dialog(
@@ -1702,7 +2442,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       '保存',
       async (data) => {
         const name = data.get('name').trim(),
-          glyph = data.get('glyph') || 'paw-cat'
+          glyph = data.get('glyph') || 'folder'
         if (reserved(name)) fail('请使用其他分组名称')
         if (groups.some((item) => item.id !== g?.id && norm(item.name) === norm(name))) fail('此分组已存在')
         await transaction(async (record) => {
@@ -1760,27 +2500,103 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       { wide: true },
     )
   }
+
   function batchBar() {
     const el = $('#batch')
     el.hidden = !batch
     if (!batch) {
-      el.innerHTML = ''
+      el.replaceChildren()
       return
     }
-    el.innerHTML =
-      '<strong>已选 ' +
-      selected.size +
-      ' 项</strong>' +
-      button('chooseAll', '全选当前') +
-      button('chooseNone', '清空') +
-      button('batchDo', '批量操作', 'batch', 'primary', '', selected.size ? '' : 'disabled') +
-      button('batch', '完成')
+    const groupLabel = esc(scopeName())
+    const page = currentPage(),
+      all = page.length && page.every((x) => selected.has(x.id)),
+      off = selected.size ? '' : 'disabled'
+    const pages = Math.max(1, Math.ceil(visible.length / pageSize))
+    el.innerHTML = `<div class="barRange"><strong class="cut" title="${groupLabel}"><span class="barScope">${groupLabel} · </span>${query.value.trim() ? '匹配 ' : ''}${visible.length} 项</strong>
+    ${query.value.trim() ? button('allInGroup', scope === 'all' ? '全选全库' : '全选整组', '', '', '', `title="清空搜索并选择当前范围全部书签"`) : ''}
+    ${square('batchPrev', '上一页', 'left', '', '', batchPage ? '' : 'disabled')}<span>${batchPage + 1} / ${pages}</span>${square('batchNext', '下一页', 'right', '', '', batchPage + 1 < pages ? '' : 'disabled')}
+    ${button('batch', '完成', '', 'plain')}</div><div class="barSelect">
+    ${button('choosePage', all ? '取消本页' : '全选本页', '', '', '', page.length ? '' : 'disabled')}
+    ${button('chooseAll', query.value.trim() ? '全选匹配' : scope === 'all' ? '全部选中' : '全选分组', '', '', '', visible.length ? '' : 'disabled')}
+    ${button('review', '已选 ' + selected.size + ' 项', '', '', '', off)}
+    ${button('batchDo', '批量操作', '', 'primary', '', off)}</div>`
   }
+  function allInGroup() {
+    const rows = buckets.get(scope) || []
+    confirmAction(
+      '选择整个范围',
+      `清空搜索，并选择「${scopeName()}」中的全部 ${rows.length} 项。`,
+      '确认全选',
+      () => {
+        panel.close()
+        go(scope, true)
+        rows.forEach((x) => selected.add(x.id))
+        draw()
+      },
+    )
+  }
+  function pageStep(n) {
+    batchPage += n
+    scroller.scrollTop = 0
+    draw()
+  }
+  function togglePage() {
+    const items = currentPage(),
+      del = items.every((x) => selected.has(x.id))
+    for (const x of items)
+      if (del) selected.delete(x.id)
+      else selected.add(x.id)
+    draw()
+  }
+  function review() {
+    let page = 0
+    dialog('已选书签', '<div id="reviewList"></div>', '', null, {
+      wide: true,
+      left: button('chooseNone', '清空选择', '', 'danger') + closeButton('完成'),
+    })
+    function paint() {
+      const items = selection()
+      if (!items.length) return panel.close()
+      page = Math.min(page, Math.ceil(items.length / 20) - 1)
+      $('#panelTitle').textContent = '已选 ' + items.length + ' 项'
+      $('#reviewList').innerHTML =
+        items
+          .slice(page * 20, page * 20 + 20)
+          .map(
+            (x) =>
+              `<div class="row">${logo(x)}<div class="grow cut">${esc(x.title)}<div class="cut muted">${esc(x.href)}</div></div><button type="button" data-unselect="${esc(x.id)}" class="square" aria-label="取消选择">${icon('close')}</button></div>`,
+          )
+          .join('') + pager(page, items.length, 20)
+    }
+    $('#reviewList').onclick = (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      if (b.dataset.unselect) {
+        selected.delete(b.dataset.unselect)
+        draw()
+      } else {
+        page += +b.dataset.step
+        $('.dialogBody').scrollTop = 0
+      }
+      paint()
+    }
+    paint()
+  }
+  function pager(page, n, size) {
+    const pages = Math.ceil(n / size)
+    return pages <= 1
+      ? ''
+      : `<div class="pager"><button type="button" data-step="-1" ${page ? '' : 'disabled'}>上一页</button><span>${page + 1} / ${pages}</span><button type="button" data-step="1" ${page + 1 < pages ? '' : 'disabled'}>下一页</button></div>`
+  }
+
   function toggleBatch() {
     needAdmin()
+    cancelView()
+    batchPage = 0
     batch = !batch
     selected.clear()
-    scroller.scrollTop=0
+    scroller.scrollTop = 0
     draw()
   }
   function choose(id) {
@@ -1788,9 +2604,13 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     if (selected.has(id)) selected.delete(id)
     else selected.add(id)
     const cardEl = results.querySelector('[data-book="' + CSS.escape(id) + '"]')
+    if (!cardEl) {
+      batchBar()
+      return
+    }
     cardEl.classList.toggle('selected', selected.has(id))
     cardEl.querySelector('.cardLink').setAttribute('aria-checked', selected.has(id))
-    cardEl.querySelector('.more').innerHTML = icon(selected.has(id) ? 'check' : 'select')
+
     batchBar()
   }
   const selection = () => books.filter((x) => selected.has(x.id))
@@ -1820,36 +2640,124 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       },
     )
   }
+  async function updateMany(items, body, record) {
+    await chunks(items, 60, async (part) => {
+      await write(B, 'PATCH', body, idsFilter(part.map((x) => x.id)), undefined, part.length)
+      record(async () => {
+        for (const x of part) await patch(B, x.id, subset(x, Object.keys(body)))
+      })
+    })
+  }
   async function multiUpdate(items, body, message, clear = false) {
     if (!items.length) fail('没有选中书签')
-    await transaction(
-      async (record) =>
-        chunks(items, 60, async (part) => {
-          await write(B, 'PATCH', body, idsFilter(part.map((x) => x.id)), undefined, part.length)
-          record(async () => {
-            for (const x of part) await patch(B, x.id, subset(x, Object.keys(body)))
-          })
-        }),
-      message,
-      { clear },
-    )
+    await transaction((record) => updateMany(items, body, record), message, { clear })
+  }
+
+  let lastTrash = null,
+    undoTimer
+  function dropUndo() {
+    clearTimeout(undoTimer)
+    lastTrash = null
+    $('#undoBar').hidden = true
+  }
+  function offerUndo(items, stamp) {
+    if (!admin) return
+    dropUndo()
+    lastTrash = { ids: items.map((x) => x.id), stamp }
+    const el = $('#undoBar')
+    el.innerHTML = `<span role="status">${items.length} 项已移入回收站</span>${button('undoTrash', '撤销')}`
+    el.hidden = false
+    undoTimer = setTimeout(dropUndo, 12000)
+  }
+  async function undoTrash() {
+    if (!lastTrash) return
+    const { ids, stamp } = lastTrash
+    await transaction(async (record) => {
+      await chunks(ids, 60, async (part) => {
+        const filter = idsFilter(part) + '&is_deleted=eq.true&deleted_at=eq.' + encodeURIComponent(stamp)
+        const changed = await write(
+          B,
+          'PATCH',
+          { is_active: true, is_deleted: false, deleted_at: null },
+          filter,
+        )
+        if (changed.length)
+          record(() =>
+            write(
+              B,
+              'PATCH',
+              { is_active: false, is_deleted: true, deleted_at: stamp },
+              idsFilter(changed.map((x) => x.id)),
+              undefined,
+              changed.length,
+            ),
+          )
+        if (changed.length !== part.length) fail('回收站已变化，请重新核对')
+      })
+    }, '已撤销删除')
+    dropUndo()
   }
   function trashItems(items) {
+    if (!items.length) fail('请先选择书签')
     confirmAction(
       '移入回收站',
-      items.length === 1
-        ? '确定删除「' + items[0].title + '」？'
-        : '确定删除选中的 ' + items.length + ' 个书签？',
+      (items.length === 1 ? '「' + items[0].title + '」' : '选中的 ' + items.length + ' 个书签') +
+        '将移入回收站，可随时恢复。',
       '移入回收站',
-      () =>
-        multiUpdate(
-          items,
-          { is_active: false, is_deleted: true, deleted_at: new Date().toISOString() },
-          '已移入回收站',
-          batch,
-        ),
+      async () => {
+        const stamp = new Date().toISOString()
+        await multiUpdate(items, { is_active: false, is_deleted: true, deleted_at: stamp }, '', batch)
+        offerUndo(items, stamp)
+      },
     )
   }
+  function duplicates() {
+    assertFresh()
+    const index = new Map()
+    for (const x of books) if (x.href) collect(index, x.href, x)
+    const sets = [...index.values()].filter((a) => a.length > 1)
+    if (!sets.length)
+      return dialog('重复网址', '<p>已检查 ' + books.length + ' 条在用书签，没有发现重复网址。</p>')
+    dialog(
+      '合并重复网址 · ' + sets.length + ' 组',
+      '<p>选择要合并的组，并点选要保留的书签。保留其标题、简介和图标，合并分组与置顶状态，其余移入回收站。含不同参数或锚点的网址分别保留。</p>' +
+        sets
+          .map(
+            (row, i) =>
+              `<div class="dupeSet"><label class="inline"><input name="merge" type="checkbox" value="${i}"><strong>${esc(row[0].href)}</strong></label>${row.map((x, j) => `<label class="row"><input type="radio" name="keep${i}" value="${j}" ${j ? '' : 'checked'}><div class="grow">${esc(x.title)}<div class="muted">${esc([x.names.join(' · '), x.description].filter(Boolean).join(' / ') || '未分组')}</div></div></label>`).join('')}</div>`,
+          )
+          .join(''),
+      '确认合并',
+      async (data) => {
+        const choices = data.getAll('merge')
+        if (!choices.length) fail('请勾选要合并的组')
+        const changes = [],
+          pinned = [],
+          extras = []
+        for (const i of choices) {
+          const row = sets[i],
+            x = row[Number(data.get('keep' + i))]
+          changes.push({ x, next: uniq([...x.ids, ...row.flatMap((y) => y.ids)]) })
+          if (!x.is_pinned && row.some((y) => y.is_pinned)) pinned.push(x)
+          extras.push(...row.filter((y) => y !== x))
+        }
+        const stamp = new Date().toISOString()
+        await transaction(
+          async (record) => {
+            await changeLinks(changes, record)
+            for (const x of pinned) {
+              await patch(B, x.id, { is_pinned: true })
+              record(() => patch(B, x.id, { is_pinned: false }))
+            }
+            await updateMany(extras, { is_deleted: true, is_active: false, deleted_at: stamp }, record)
+          },
+          '已合并 ' + choices.length + ' 组，' + extras.length + ' 条可在回收站恢复',
+        )
+      },
+      { wide: true },
+    )
+  }
+
   let trashRows = []
   async function trash() {
     needAdmin()
@@ -1888,6 +2796,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         ),
       '',
     )
+    dropUndo()
     await trash()
   }
   function purge(id) {
@@ -1907,6 +2816,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
             ),
           '',
         )
+        dropUndo()
         await trash()
       },
     )
@@ -1916,17 +2826,72 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   let draft = [],
     sortingGroups = false,
     dragId = ''
+
+  let originalDraft = [],
+    sortHistory = [],
+    scrollFrame = 0
+  function sortReset(undo = false) {
+    if (undo) {
+      const change = sortHistory.pop()
+      if (!change) return
+      draft.splice(change.from, 0, draft.splice(change.to, 1)[0])
+    } else {
+      sortHistory = []
+      draft = [...originalDraft]
+    }
+    drawDraft()
+  }
+  function jumpRow(el, id) {
+    const row = el.closest('[data-drag]')
+    const before = $('#moveBox')
+    if (before) {
+      const same = before.previousElementSibling === row
+      before.remove()
+      if (same) return
+    }
+    row.insertAdjacentHTML(
+      'afterend',
+      `<div class="tools" id="moveBox"><button type="button" class="plain" data-to="1">首位</button><button type="button" class="plain" data-to="${draft.length}">末位</button><input type="number" aria-label="目标位置" inputmode="numeric" min="1" max="${draft.length}" value="${draft.findIndex((x) => x.id === id) + 1}"><button class="primary" type="button" data-to="">移到</button></div>`,
+    )
+    const box = $('#moveBox'),
+      input = box.querySelector('input')
+    function jump(n) {
+      if (!Number.isInteger(n) || n < 1 || n > draft.length) {
+        input.focus()
+        input.select()
+        return
+      }
+      box.remove()
+      move(id, draft[n - 1].id)
+    }
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-to]')
+      if (b) jump(Number(b.dataset.to || input.value))
+    }
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        jump(+input.value)
+      }
+    }
+    input.focus()
+    input.select()
+    box.scrollIntoView({ block: 'nearest' })
+  }
+
   function ordering(key) {
     assertFresh()
     sortingGroups = key === 'groups'
-    const original = sortingGroups ? groups : sections.get(key)?.rows
+    const original = sortingGroups ? groups : visible.filter((x) => x.is_pinned === (key === 'pins'))
     if (!original) return
+    originalDraft = [...original]
+    sortHistory = []
     draft = [...original]
     dragId = ''
     const base = sortingGroups ? groups : books.filter((x) => x.is_pinned === (key === 'pins'))
     dialog(
       sortingGroups ? '整理分组' : '整理书签',
-      '<div class="stack" id="draft"></div>',
+      `<div id="sortActions" class="tools"><small class="grow cut">${esc(sortingGroups ? '分组' : scopeName() + (key === 'pins' ? ' · 置顶' : ' · 普通'))} · ${draft.length} 项</small>${button('sortUndo', '撤销', '', 'plain') + button('sortReset', '重置', '', 'plain')}</div><div class="stack" id="draft"></div>`,
       '保存排序',
       async () => {
         if (original.every((x, i) => draft[i].id === x.id)) return panel.close()
@@ -1956,10 +2921,12 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     drawDraft()
   }
   function drawDraft() {
+    $('[data-do=sortUndo]').disabled = !sortHistory.length
+    $('[data-do=sortReset]').disabled = draft.every((x, i) => x.id === originalDraft[i].id)
     $('#draft').innerHTML = draft
       .map(
         (x, i) => `<div class="row" data-drag="${esc(x.id)}" draggable="true">
-    <span class="handle">${icon('drag')}</span>
+    <span class="handle">${icon('drag')}</span>${button('jumpRow', String(i + 1), '', 'position', x.id, 'aria-label="移动到指定位置，第 ' + (i + 1) + ' 项" title="移动到指定位置"')}
     <span class="grow cut" title="${esc(x.title || x.name)}">${esc(x.title || x.name)}</span>
     ${sortingGroups ? square('editGroup', '编辑分组', 'edit', x.id) : ''}
     ${square('up', '上移', 'up', x.id, '', i ? '' : 'disabled')}${square('down', '下移', 'down', x.id, '', i === draft.length - 1 ? 'disabled' : '')}</div>`,
@@ -1970,35 +2937,87 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     const from = draft.findIndex((x) => x.id === id)
     const to = typeof target === 'number' ? from + target : draft.findIndex((x) => x.id === target)
     if (from < 0 || to < 0 || to >= draft.length || to === from) return
+    sortHistory.push({ from, to })
     draft.splice(to, 0, draft.splice(from, 1)[0])
     drawDraft()
     const dest = $('#draft').children[to]
     dest.scrollIntoView({ block: 'nearest' })
-    dest
-      .querySelector('[data-do="' + (to < from ? 'up' : 'down') + '"]:enabled')
-      ?.focus({ preventScroll: true })
+    const direction = to < from ? 'up' : 'down'
+    const mover =
+      dest.querySelector('[data-do="' + direction + '"]:enabled') ||
+      dest.querySelector('[data-do=up]:enabled,[data-do=down]:enabled')
+    mover?.focus({ preventScroll: true })
+  }
+  // 拖动只修改草稿；光标不动时也跟随滚动后的真实落点。
+  let dragMark = null,
+    dragX = 0,
+    dragY = 0
+  function highlightDrop(row) {
+    if (row === dragMark) return
+    dragMark?.classList.remove('over', 'afterRow')
+    dragMark = row
+    if (!row) return
+    row.classList.add('over')
+    const source = $('#draft [data-drag="' + CSS.escape(dragId) + '"]')
+    row.classList.toggle('afterRow', source && row.offsetTop > source.offsetTop)
+  }
+  function dragStop() {
+    cancelAnimationFrame(scrollFrame)
+    scrollFrame = 0
+    highlightDrop(null)
+  }
+  function dragTick() {
+    scrollFrame = 0
+    if (!dragId || !panel.open || !$('#draft')) return
+    const area = $('.dialogBody'),
+      r = area.getBoundingClientRect(),
+      top = $('#sortActions').getBoundingClientRect().bottom
+    const speed = dragY < top + 40 ? -12 : dragY > r.bottom - 44 ? 12 : 0
+    if (speed) {
+      const old = area.scrollTop
+      area.scrollTop += speed
+      if (old !== area.scrollTop) scrollFrame = requestAnimationFrame(dragTick)
+    }
+    highlightDrop(document.elementFromPoint(dragX, dragY)?.closest('[data-drag]'))
+  }
+  function trackDrag(event) {
+    if (!dragId) return
+    if (!event.target.closest('.dialogBody')) {
+      dragStop()
+      return
+    }
+    if (event.target.closest('[data-drag]')) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+    }
+    dragX = event.clientX
+    dragY = event.clientY
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(dragTick)
   }
   panel.addEventListener('dragstart', (event) => {
     dragId = event.target.closest('[data-drag]')?.dataset.drag
-    if (dragId) event.dataTransfer.setData('text/plain', dragId)
+    if (!dragId) return
+    $('#moveBox')?.remove()
+    event.dataTransfer.setData('text/plain', dragId)
+    event.dataTransfer.effectAllowed = 'move'
   })
-  panel.addEventListener('dragover', (event) => {
-    const row = event.target.closest('[data-drag]')
-    if (!dragId || !row) return
-    event.preventDefault()
-    $('#draft .over')?.classList.remove('over')
-    row.classList.add('over')
+  panel.addEventListener('dragenter', trackDrag)
+  panel.addEventListener('dragover', trackDrag)
+  panel.addEventListener('dragleave', (e) => {
+    if (dragId && !panel.contains(e.relatedTarget)) dragStop()
   })
   panel.addEventListener('dragend', () => {
+    dragStop()
     dragId = ''
-    $('#draft .over')?.classList.remove('over')
   })
   panel.addEventListener('drop', (event) => {
-    const row = event.target.closest('[data-drag]')
-    if (!dragId || !row) return
+    if (!dragId) return
     event.preventDefault()
-    move(dragId, row.dataset.drag)
+    const from = dragId
+    dragStop()
     dragId = ''
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-drag]')
+    if (row) move(from, row.dataset.drag)
   })
 
   // 备份、导入预览与批量写入
@@ -2027,12 +3046,23 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     if (csv) {
       const cell = (value) => {
         const str = String(value ?? '')
-        return '"' + (/^[\s\u0000-\u001f]*[=+@-]/.test(str) ? "'" : '') + str.replaceAll('"', '""') + '"'
+        return '"' + (/^[\s\u0000-\u001f]*[=+@'-]/.test(str) ? "'" : '') + str.replaceAll('"', '""') + '"'
       }
       const head = ['title', 'url', 'description', 'categories', 'is_pinned', 'icon_url', 'sort_order']
       content =
         '\ufeff' +
-        [head, ...rows.map((x) => head.map((k) => (k === 'categories' ? x.categories.join(' | ') : x[k])))]
+        [
+          head,
+          ...rows.map((x) =>
+            head.map((k) =>
+              k === 'categories'
+                ? x.categories.some((t) => /[|\[]/.test(t))
+                  ? JSON.stringify(x.categories)
+                  : x.categories.join(' | ')
+                : x[k],
+            ),
+          ),
+        ]
           .map((r) => r.map(cell).join(','))
           .join('\r\n')
       mime = 'text/csv'
@@ -2055,19 +3085,251 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       )
       mime = 'application/json'
     }
-    const link = document.createElement('a')
-    link.download =
+    downloadFile(
       'bookmarks-' +
-      (chosen ? 'selected-' : '') +
-      new Date().toISOString().slice(0, 10) +
-      (csv ? '.csv' : '.json')
-    link.href = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }))
+        (chosen ? 'selected-' : '') +
+        new Date().toISOString().slice(0, 10) +
+        (csv ? '.csv' : '.json'),
+      content,
+      mime,
+    )
+  }
+
+  function downloadFile(name, content, mime) {
+    const blob = new Blob([content], { type: mime + ';charset=utf-8' })
+    const link = document.createElement('a')
+    link.download = name
+    link.href = URL.createObjectURL(blob)
     document.body.append(link)
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   }
+  async function imageBlob(url) {
+    if (!validIcon(url)) fail('图标地址不属于本项目')
+    const ctl = new AbortController(),
+      timer = setTimeout(() => ctl.abort(), 12000)
+    let src
+    try {
+      const response = await fetch(url, {
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        signal: ctl.signal,
+      })
+      if (!response.ok) fail('Storage HTTP ' + response.status)
+      if (+response.headers.get('content-length') > 1572864) fail('图标超过 1.5 MB')
+      const blob = await response.blob()
+      if (!blob.size || blob.size > 1572864) fail('图标为空或超过 1.5 MB')
+      const img = new Image()
+      src = URL.createObjectURL(blob)
+      img.src = src
+      try {
+        await img.decode()
+      } catch {
+        fail('图标文件无法解码')
+      }
+      return blob
+    } finally {
+      clearTimeout(timer)
+      if (src) URL.revokeObjectURL(src)
+    }
+  }
+  const encodeFile = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result.split(',')[1])
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+  const archiveLimit = 80 * 1024 * 1024
+  async function readArchive() {
+    const [bookmarks, categories, links, texts] = await Promise.all(
+      [
+        [B, 'id.asc'],
+        [C, 'id.asc'],
+        [L, 'bookmark_id.asc,category_id.asc'],
+        [T, 'key.asc'],
+      ].map(([t, order]) => read(t, '&order=' + order, columns[t], true)),
+    )
+    return {
+      app: 'bookmark-hub',
+      version: 4,
+      kind: 'archive',
+      exported_at: new Date().toISOString(),
+      bookmarks,
+      categories,
+      links,
+      texts,
+      files: [],
+      omitted: [],
+    }
+  }
+  function archive() {
+    assertFresh()
+    const ticket = dialog(
+      '完整备份',
+      `<div class="noteCard"><b>保存为 JSON 快照</b><p>包含管理账号可读的书签、回收站、分组与关联、排序、置顶、页面文案和图标引用。没有登录凭证。请妥善保管。</p></div>
+    ${check('embed', '附带可读取的 Storage 图标文件')}<p>仅打包本项目书签引用的图片，每张不超过 1.5 MB。备份上限 80 MB，未包含的图片会列出原因。</p><p>在「导入与导出」中选择此文件，可预览后合并恢复。</p><div id="archiveStatus" role="status"></div>`,
+      '生成备份',
+      async (data) => {
+        const output = $('#archiveStatus')
+        const alive = () => ticket === modalId && panel.open && admin
+        const rev = revision
+        output.textContent = '正在读取书签、分组、关联和文案…'
+        let pack
+        try {
+          pack = await readArchive()
+        } catch (e) {
+          output.textContent = ''
+          throw e
+        }
+        if (!alive()) return
+        const urls = uniq(pack.bookmarks.map((x) => x.icon_url).filter(Boolean))
+        let used = new Blob([JSON.stringify(pack)]).size
+        pack.includes_files = data.has('embed')
+        if (pack.includes_files) {
+          let count = 0
+          await chunks(urls, 3, async (items) => {
+            if (!alive()) return
+            await Promise.all(
+              items.map(async (url) => {
+                try {
+                  if (used >= archiveLimit - 1048576) fail('超过备份上限')
+                  const blob = await imageBlob(url)
+                  const type = blob.type.toLowerCase().split(';')[0]
+                  if (!iconTypes.has(type)) fail('不支持的图片类型')
+                  const base64 = await encodeFile(blob)
+                  if (used + base64.length > archiveLimit - 1048576) fail('超过备份上限')
+                  used += base64.length
+                  pack.files.push({ url, type, base64 })
+                } catch (e) {
+                  pack.omitted.push({ url, reason: describe(e) })
+                }
+                output.textContent = `正在打包图标 · ${++count} / ${urls.length}`
+              }),
+            )
+          })
+        }
+        if (!alive()) return
+        if (rev !== revision) {
+          output.textContent = ''
+          fail('数据已更新，请重新生成备份')
+        }
+        const raw = JSON.stringify(pack)
+        if (new Blob([raw]).size > archiveLimit) fail('快照超过 80 MB，请取消附带图片或分批导出')
+        downloadFile('bookmark-archive-' + pack.exported_at.slice(0, 10) + '.json', raw, 'application/json')
+        output.innerHTML =
+          `<b>已生成 · ${pack.bookmarks.length} 条记录 · ${pack.categories.length} 个分组</b><p>${pack.links.length} 条关联 · ${pack.texts.length} 条文案 · ${pack.files.length} 张图片${pack.includes_files ? ' · 未打包 ' + pack.omitted.length + ' 张' : '（仅图标引用）'}</p>` +
+          pack.omitted.map((x) => `<small class="row">${esc(x.reason)} · ${esc(x.url)}</small>`).join('')
+      },
+    )
+  }
+  const iconTypes = new Map([
+    ['image/png', 'png'],
+    ['image/jpeg', 'jpg'],
+    ['image/webp', 'webp'],
+    ['image/svg+xml', 'svg'],
+    ['image/x-icon', 'ico'],
+    ['image/vnd.microsoft.icon', 'ico'],
+  ])
+  function unpack(obj) {
+    for (const key of ['bookmarks', 'categories', 'links', 'texts', 'files'])
+      if (!Array.isArray(obj[key])) fail('备份缺少 ' + key)
+    const linked = new Map(),
+      cats = new Map(obj.categories.map((g) => [String(g.id), g.name]))
+    const ids = new Set(obj.bookmarks.map((x) => String(x.id)))
+    if (cats.size !== obj.categories.length || ids.size !== obj.bookmarks.length) fail('备份中有重复 ID')
+    for (const row of obj.links) {
+      const key = String(row.bookmark_id),
+        name = cats.get(String(row.category_id))
+      if (!name || !ids.has(key)) fail('分组关联不完整，请核对原始备份')
+      collect(linked, key, name)
+    }
+    for (const x of obj.bookmarks) x.categories = linked.get(String(x.id)) || [x.category]
+    obj.full = true
+    return obj
+  }
+  function csvRows(raw) {
+    const rows = []
+    let row = [],
+      value = '',
+      quoted = false,
+      afterQuote = false
+    for (let i = 0; i <= raw.length; i++) {
+      const char = raw[i] ?? '\n'
+      if (quoted) {
+        if (char !== '"') value += char
+        else if (raw[i + 1] === '"') {
+          value += '"'
+          i++
+        } else {
+          quoted = false
+          afterQuote = true
+        }
+      } else if (char === ',' || char === '\r' || char === '\n') {
+        row.push(value)
+        value = ''
+        afterQuote = false
+        if (char !== ',') {
+          if (row.some((v) => v.trim())) rows.push(row)
+          row = []
+          if (char === '\r' && raw[i + 1] === '\n') i++
+        }
+      } else if (afterQuote) {
+        if (!/\s/.test(char)) fail('CSV 引号后有多余内容')
+      } else if (char === '"' && !value) {
+        quoted = true
+      } else value += char
+    }
+    if (quoted) fail('CSV 引号没有闭合')
+    const alias = new Map(
+      Object.entries({
+        标题: 'title',
+        名称: 'title',
+        name: 'title',
+        网址: 'url',
+        链接: 'url',
+        href: 'url',
+        描述: 'description',
+        简介: 'description',
+        分组: 'categories',
+        category: 'categories',
+        置顶: 'is_pinned',
+        排序: 'sort_order',
+        图标: 'icon_url',
+      }),
+    )
+    const head = (rows.shift() || []).map((v) => norm(v.trim())).map((k) => alias.get(k) || k)
+    if (!head.includes('url')) fail('CSV 首行需要 url 或「网址」列')
+    if (new Set(head.filter(Boolean)).size !== head.filter(Boolean).length) fail('CSV 列名重复')
+    const native = head.join(',') === 'title,url,description,categories,is_pinned,icon_url,sort_order'
+    const bookmarks = rows.map((values) => {
+      if (values.length !== head.length) return { error: '列数不符', title: values[0], url: values[1] }
+      const row = Object.fromEntries(
+        head.map((key, i) => [
+          key,
+          native ? values[i].replace(/^'(?=[\s\u0000-\u001f]*[=+@'-])/, '') : values[i],
+        ]),
+      )
+      row.title = row.title?.trim() || parsedUrl(row.url)?.hostname || ''
+      const tags = row.categories || ''
+      if (tags.startsWith('[')) {
+        try {
+          row.categories = JSON.parse(tags)
+        } catch {
+          row.categories = [tags]
+        }
+      } else row.categories = tags.split(/\s*\|\s*/)
+      row.is_pinned = /^(1|true|是|yes)$/i.test(row.is_pinned?.trim())
+      row.sort_order = row.sort_order?.trim() ? Number(row.sort_order) : undefined
+      return row
+    })
+    return { bookmarks, categories: [] }
+  }
+
   function parseFile(raw, name) {
+    if (/\.csv$/i.test(name)) return csvRows(raw.replace(/^\ufeff/, ''))
     if (/\.html?$/i.test(name) || /^\s*<!doctype netscape/i.test(raw)) {
       const template = document.createElement('template')
       template.innerHTML = raw
@@ -2080,7 +3342,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         return {
           title: a.textContent.trim() || a.getAttribute('href'),
           url: a.getAttribute('href'),
-          categories: categories.slice(-2),
+          categories,
         }
       })
       return { bookmarks, categories: [] }
@@ -2091,180 +3353,373 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     } catch {
       fail('无法解析 JSON，请检查备份文件')
     }
+    if (obj?.kind === 'archive') {
+      if (obj.app !== 'bookmark-hub' || obj.version !== 4) fail('不支持此备份版本')
+      return unpack(obj)
+    }
     if (Array.isArray(obj)) return { bookmarks: obj, categories: [] }
     if (!Array.isArray(obj?.bookmarks)) fail('文件中缺少书签列表')
     return { bookmarks: obj.bookmarks, categories: Array.isArray(obj.categories) ? obj.categories : [] }
   }
-  function importPlan(parsed, skip) {
-    const known = new Set(books.map((x) => x.href))
-    const seen = new Set(),
+
+  function importPlan(parsed, form) {
+    const full = parsed.full,
+      create = form.has('create'),
+      skip = form.has('skip')
+    const existingGroups = full ? parsed.savedGroups : groups
+    const target = new Map(existingGroups.map((g) => [norm(g.name), g]))
+    const existingBooks = full ? parsed.savedBooks : books
+    const state = (x) => (x.is_deleted ? '回收站' : x.is_active === false ? '停用' : '在用')
+    const known = new Set(existingBooks.map((x) => (full ? state(x) : '') + urlOf(x.url)))
+    const names = new Map(),
       items = [],
-      names = new Map()
-    let invalid = 0,
-      dup = 0,
-      existing = 0
-    function addName(name, meta = {}) {
+      audit = [],
+      seen = new Set()
+    function register(name, meta = {}) {
       if (typeof name !== 'string' || reserved(name.trim())) return
       name = name.trim().slice(0, 40)
       const key = norm(name)
+      if (!key) return
       if (!names.has(key))
         names.set(key, {
           name,
-          icon: Object.hasOwn(groupIcons, meta.icon) ? meta.icon : 'paw-cat',
+          icon: Object.hasOwn(groupIcons, meta.icon) ? meta.icon : 'folder',
           sort_order: meta.sort_order,
+          is_active: !full || meta.is_active !== false,
         })
       return key
     }
-    for (const g of parsed.categories) if (g) addName(g.name || g, g)
-    for (const item of parsed.bookmarks) {
-      const url = urlOf(item?.url || item?.href),
-        title = String(item?.title || item?.name || '').trim()
-      if (!url || !title) {
-        invalid++
+    for (const g of parsed.categories) if (g) register(g.name || g, g)
+    for (const x of parsed.bookmarks) {
+      const url = urlOf(x?.url || x?.href),
+        title = String(x?.title || x?.name || '').trim()
+      const row = {
+        description: String(x?.description || x?.desc || ''),
+        title: title || '未命名',
+        url: String(x?.url || x?.href || ''),
+        status: '导入',
+        info: '',
+        index: audit.length + 1,
+      }
+      audit.push(row)
+      if (!url || !title || x?.error) {
+        row.status = '无效'
+        row.info = x?.error || (!url ? '网址格式错误' : '缺少标题')
         continue
       }
-      if (seen.has(url)) {
-        dup++
+      const key = (full ? state(x) : '') + url
+      if (full && state(x) !== '在用' && !form.has('inactive')) {
+        row.status = '未选'
+        row.info = state(x)
         continue
       }
-      seen.add(url)
-      if (known.has(url)) {
-        existing++
-        if (skip) continue
+      if (seen.has(key) && !full) {
+        row.status = '重复'
+        continue
       }
-      let tags = item.categories ?? item.category_names ?? [item.category]
+      seen.add(key)
+      if (known.has(key)) {
+        row.status = '已有'
+        if (skip || full) continue
+        row.status = '另存'
+      }
+      let tags = x.categories ?? x.category_names ?? [x.category]
       if (!Array.isArray(tags)) tags = [tags]
-      if (!tags.some(Boolean) && groupMap.has(scope)) tags = [groupMap.get(scope).name]
-      const keys = uniq(tags.map((tag) => addName(tag)).filter(Boolean))
+      if (!full && !tags.some(Boolean) && groupMap.has(scope)) tags = [groupMap.get(scope).name]
+      const all = uniq(tags.map((t) => register(t)).filter(Boolean))
+      const keys = all.filter((k) => create || target.has(k))
+      const tagNames = keys.map((k) => names.get(k).name)
+      row.info = [
+        full ? state(x) : '',
+        x.is_pinned === true || x.is_pinned === 'true' ? '置顶' : '',
+        tagNames.join('、') || '未分组',
+        keys.length < all.length ? '已忽略新分组' : '',
+        title.length > 80 ? '标题将截短' : '',
+        String(x.description || x.desc || '').length > 240 ? '简介将截短' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      const icon = validIcon(x.icon_url) || null
       items.push({
         title: title.slice(0, 80),
         url,
-        description: String(item.description || item.desc || '').slice(0, 240),
         keys,
-        is_pinned: item.is_pinned === true || item.is_pinned === 'true',
-        sort_order: item.sort_order,
-        icon_url: validIcon(item.icon_url) || null,
-        icon_storage_path: typeof item.icon_storage_path === 'string' ? item.icon_storage_path : null,
-        icon_checked_at: !isNaN(Date.parse(item.icon_checked_at))
-          ? new Date(item.icon_checked_at).toISOString()
-          : null,
+        description: String(x.description || x.desc || '').slice(0, 240),
+        is_pinned: x.is_pinned === true || x.is_pinned === 'true',
+        is_active: !(full && (x.is_active === false || x.is_deleted === true)),
+        is_deleted: !!full && x.is_deleted === true,
+        deleted_at:
+          full && x.is_deleted === true && Number.isFinite(Date.parse(x.deleted_at))
+            ? new Date(x.deleted_at).toISOString()
+            : null,
+        sort_order: x.sort_order,
+        icon_url: icon,
+        icon_status: icon
+          ? ['success', 'failed', 'pending'].includes(x.icon_status)
+            ? x.icon_status
+            : 'success'
+          : 'pending',
+        icon_storage_path:
+          icon &&
+          typeof x.icon_storage_path === 'string' &&
+          !x.icon_storage_path.includes('..') &&
+          icon.split('?')[0].endsWith('/' + x.icon_storage_path)
+            ? x.icon_storage_path
+            : null,
+        icon_checked_at:
+          icon && Number.isFinite(Date.parse(x.icon_checked_at))
+            ? new Date(x.icon_checked_at).toISOString()
+            : null,
+        ...(full && Number.isFinite(Date.parse(x.created_at))
+          ? { created_at: new Date(x.created_at).toISOString() }
+          : {}),
       })
     }
-    const missing = [...names.values()]
-      .filter((g) => !groups.some((x) => norm(x.name) === norm(g.name)))
-      .sort(byOrder)
-    return { items, missing, dup, existing, invalid }
+    const missing = create ? [...names.values()].filter((g) => !target.has(norm(g.name))).sort(byOrder) : []
+    const texts =
+      full && form.has('copyTexts')
+        ? parsed.texts
+            .filter((t) => t && Object.hasOwn(labels, t.key) && typeof t.value === 'string')
+            .map((t) => ({ key: t.key, value: t.value.trim().slice(0, 500), description: labels[t.key][0] }))
+        : []
+    const files = new Map()
+    if (full && form.has('copyFiles')) {
+      for (const file of parsed.files) {
+        if (
+          !file ||
+          !validIcon(file.url) ||
+          !iconTypes.has(file.type) ||
+          typeof file.base64 !== 'string' ||
+          file.base64.length > 2097152 ||
+          !/^[a-zA-Z\d+/]+={0,2}$/.test(file.base64)
+        )
+          fail('图标附件损坏或来自其他项目，请取消恢复图标')
+        files.set(validIcon(file.url), file)
+      }
+    }
+    if (full && existingBooks.length) items.sort(byOrder)
+    return { items, audit, missing, texts, files, target, existingBooks, full }
   }
+  async function restoreTexts(texts, record) {
+    const before = new Map((await read(T, '&order=key.asc', columns[T], true)).map((x) => [x.key, x]))
+    for (const row of texts) {
+      const old = before.get(row.key),
+        filter = 'key=eq.' + encodeURIComponent(row.key)
+      if (old) {
+        await write(T, 'PATCH', row, filter, undefined, 1)
+        record(() => write(T, 'PATCH', subset(old, ['value', 'description']), filter, undefined, 1))
+      } else {
+        await insert(T, [row])
+        record(() => remove(T, filter, 1))
+      }
+    }
+  }
+
   async function importRows(plan) {
-    const { items, missing } = plan
-    const byName = new Map(groups.map((g) => [norm(g.name), g]))
-    const startGroup = nextOrder(groups),
-      startBook = nextOrder(books)
-    await transaction(
-      async (record) => {
-        await chunks(missing, 50, async (part, offset) => {
-          const rows = await insert(
-            C,
-            part.map((g, i) => ({
-              ...g,
-              is_active: true,
-              sort_order:
-                groups.length === 0 && Number.isFinite(g.sort_order)
-                  ? g.sort_order
-                  : startGroup + (offset + i) * 10,
-            })),
-            'id,name',
-          )
-          record(() => remove(C, idsFilter(rows.map((x) => x.id)), rows.length))
-          for (const g of rows) byName.set(norm(g.name), g)
-        })
-        await chunks(items, 40, async (part, offset) => {
-          const lookup = new Map(part.map((x) => [x.url, x]))
-          const rows = part.map(({ keys, ...x }, i) => ({
-            ...x,
-            category: byName.get(keys[0])?.name || '',
-            is_active: true,
-            is_deleted: false,
-            icon_status: x.icon_url ? 'success' : 'pending',
-            icon_storage_path: x.icon_url ? x.icon_storage_path : null,
+    const { items, missing, texts, files, target, existingBooks } = plan
+    const byName = new Map(target)
+    const startGroup = nextOrder([...byName.values()]),
+      startBook = nextOrder(existingBooks),
+      uploads = []
+    await transaction(async (record) => {
+      if (texts.length) await restoreTexts(texts, record)
+      await chunks(missing, 50, async (part, offset) => {
+        const rows = await insert(
+          C,
+          part.map((g, i) => ({
+            ...g,
             sort_order:
-              books.length === 0 && Number.isFinite(x.sort_order)
-                ? x.sort_order
-                : startBook + (offset + i) * 10,
-          }))
-          const created = await insert(B, rows, 'id,url')
-          record(() => remove(B, idsFilter(created.map((x) => x.id)), created.length))
-          const pairs = created.flatMap((row) =>
-            lookup.get(row.url).keys.map((k) => linkRow(row.id, byName.get(k).id)),
-          )
-          await insertLinks(pairs, record)
-          $('#preview').textContent = '已写入 ' + (offset + rows.length) + ' / ' + items.length
+              target.size === 0 && Number.isFinite(g.sort_order)
+                ? g.sort_order
+                : startGroup + (offset + i) * 10,
+          })),
+          'id,name',
+        )
+        record(() => remove(C, idsFilter(rows.map((x) => x.id)), rows.length))
+        for (const g of rows) byName.set(norm(g.name), g)
+      })
+      await chunks(items, 40, async (part, offset) => {
+        const rows = part.map(({ keys, ...x }, i) => ({
+          ...x,
+          category: byName.get(keys[0])?.name || '',
+          sort_order:
+            !existingBooks.length && Number.isFinite(x.sort_order)
+              ? x.sort_order
+              : startBook + (offset + i) * 10,
+          ...(part.some((item) => item.created_at)
+            ? { created_at: x.created_at || new Date().toISOString() }
+            : {}),
+        }))
+        const lookup = new Map()
+        part.forEach((item) => collect(lookup, item.url, item))
+        const created = await insert(B, rows, 'id,url,title')
+        record(() => remove(B, idsFilter(created.map((x) => x.id)), created.length))
+        const pairs = created.flatMap((row) => {
+          const queue = lookup.get(row.url)
+          if (!queue?.length) fail('返回的书签与导入内容不匹配')
+          const pos = queue.findIndex((x) => x.title === row.title)
+          const item = queue.splice(Math.max(pos, 0), 1)[0]
+          const file = files.get(item.icon_url)
+          if (file) uploads.push({ id: String(row.id), href: item.url, title: item.title, file })
+          return item.keys.map((k) => linkRow(row.id, byName.get(k).id))
         })
-      },
-      '已导入 ' + items.length + ' 条书签，新增 ' + missing.length + ' 个分组',
-    )
+        await insertLinks(pairs, record)
+        $('#preview').textContent = '已写入 ' + (offset + rows.length) + ' / ' + items.length
+      })
+    }, '')
+    return uploads
   }
+
   function backup() {
     needAdmin()
     let parsed,
       plan,
-      serial = 0
+      serial = 0,
+      page = 0,
+      filter = ''
     const ticket = dialog(
       '导入与导出',
-      '<div class="tools">' +
-        button('json', '导出 JSON', 'storage', 'plain') +
-        button('csv', '导出 CSV', 'mini', 'plain') +
-        '</div>' +
-        '<label class="field">导入 JSON 备份或浏览器书签 HTML</label><input type="file" class="file" id="file" accept=".json,.html,.htm,application/json,text/html">' +
-        check('skip', '跳过已有网址', true) +
-        '<label class="field">或粘贴网址（每行一个）<textarea class="bulkUrls" id="bulkUrls" placeholder="https://example.com"></textarea></label><div class="preview" id="preview">选择文件或粘贴网址后显示预览。</div>',
+      `<div class="tools exportRow">${button('json', '导出 JSON', 'storage', 'plain') + button('csv', '导出 CSV', 'mini', 'plain') + button('archive', '完整备份', 'copy', 'plain')}</div><p>普通导出仅含在用书签和分组信息，图标仅保留引用。</p>
+    <label class="fileArea"><b>选择文件</b><span class="cut muted" id="chosenFile">JSON、CSV 或浏览器书签 HTML</span><input type="file" class="file" id="file" accept=".csv,.json,.html,.htm,text/csv,application/json,text/html"></label>
+    <label class="field">或粘贴网址<textarea class="bulkUrls" id="bulkUrls" placeholder="每行一个网址"></textarea></label>
+    <div class="tools importFlags">${check('skip', '跳过已有网址', true)}${check('create', '创建新分组', true)}</div>
+    <div id="restoreFlags" hidden></div><div id="preview" aria-live="polite">选择文件或粘贴网址后显示预览。</div>`,
       '确认导入',
-      () => {
+      async () => {
         if (!plan) fail('请先选择文件')
-        return importRows(plan)
+        const current = plan
+        if (current.files.size && job && !job.done) fail('请等待当前任务结束')
+        const controls = panel.querySelectorAll('input,textarea,#preview button,.exportRow button')
+        controls.forEach((c) => (c.disabled = true))
+        let uploads
+        try {
+          uploads = await importRows(current)
+        } catch (e) {
+          controls.forEach((c) => (c.disabled = false))
+          preview()
+          throw e
+        }
+        if (!admin) return
+        const { items, missing, texts, audit } = current
+        const inactive = items.filter((x) => !x.is_active).length
+        const summary = `已导入 ${items.length} 条书签${inactive ? '（含 ' + inactive + ' 条回收站或停用记录）' : ''}，跳过 ${audit.length - items.length} 条。新增 ${missing.length} 个分组，恢复 ${texts.length} 条文案。${!fresh || partial.length ? '请重新同步后核对数据。' : ''}`
+        if (uploads.length) startJob(uploads, 'restore', summary)
+        else dialog('导入完成', '<p>' + esc(summary) + '</p>', '', null, { left: closeButton('完成') })
       },
       { wide: true },
     )
     const submit = panel.querySelector('[type=submit]')
-    submit.disabled = true
-    function preview() {
-      if (!parsed) return
-      plan = importPlan(parsed, $('[name=skip]').checked)
-      const { items, missing, dup, existing, invalid } = plan
-      $('#preview').innerHTML =
-        `将导入 <b>${items.length}</b> 条，新增 ${missing.length} 个分组<br>文件内重复 ${dup} · 已有 ${existing} · 无效 ${invalid}` +
-        items
-          .slice(0, 6)
-          .map(
-            (x) =>
-              '<div class="row"><span class="cut grow">' +
-              esc(x.title) +
-              '</span><small class="cut">' +
-              esc(new URL(x.url).hostname) +
-              '</small></div>',
-          )
-          .join('')
-      submit.disabled = !items.length && !missing.length
-    }
-    $('[name=skip]').onchange = preview
-    $('#bulkUrls').oninput=()=>{++serial;parsed={categories:[],bookmarks:$('#bulkUrls').value.split(/\s+/).filter(Boolean).map(v=>({url:v,title:urlOf(v)?new URL(urlOf(v)).hostname:v}))};preview()}
-
-    $('#file').onchange = async (e) => {
-      const file = e.target.files[0],
-        n = ++serial
-      plan = parsed = null
+    const alive = (n) => ticket === modalId && panel.open && serial === n
+    function reset() {
+      $('#chosenFile').textContent = 'JSON、CSV 或浏览器书签 HTML'
+      serial++
+      parsed = plan = null
       submit.disabled = true
+      filter = ''
+      page = 0
+      $('#restoreFlags').hidden = true
+      $('#restoreFlags').replaceChildren()
+      $('[name=skip]').disabled = false
       $('#error').textContent = ''
+      $('#preview').textContent = ''
+      return serial
+    }
+    function paint() {
+      const { items, missing, audit, texts, files, full } = plan
+      const list = filter ? audit.filter((x) => x.status === filter) : audit
+      const counts = new Map()
+      for (const row of audit) counts.set(row.status, (counts.get(row.status) || 0) + 1)
+      const filters = ['', ...counts.keys()]
+        .map(
+          (k) =>
+            `<button type="button" data-filter="${k}" aria-pressed="${filter === k}">${k || '全部'} ${k ? counts.get(k) : audit.length}</button>`,
+        )
+        .join('')
+      const rows = list
+        .slice(page * 20, page * 20 + 20)
+        .map(
+          (x) =>
+            `<div class="row"><small>${x.index}</small><div class="grow">${x.description ? `<details><summary>${esc(x.title)}</summary><p>${esc(x.description)}</p></details>` : `<b>${esc(x.title)}</b>`}<div class="muted">${esc(x.url)}</div><small>${esc(x.info)}</small></div><span class="${['导入', '另存'].includes(x.status) ? 'good' : 'muted'}">${x.status}</span></div>`,
+        )
+        .join('')
+      $('#preview').innerHTML =
+        `<div class="noteCard"><b>将导入 ${items.length} 条，新增 ${missing.length} 个分组</b>${full ? `<p>将覆盖或新增 ${texts.length} 条文案，选中 ${files.size} 个图片附件</p>` : ''}
+      ${missing.length ? `<details><summary>查看新分组</summary>${esc(missing.map((x) => x.name).join('、'))}</details>` : ''}</div><div class="segments">${filters}</div>${rows}${pager(page, list.length, 20)}`
+      submit.disabled = !items.length && !missing.length && !texts.length
+    }
+    function preview() {
+      if (!parsed || !alive(serial)) return
+      filter = ''
+      page = 0
+      plan = null
+      submit.disabled = true
+      try {
+        plan = importPlan(parsed, new FormData(panel.querySelector('form')))
+        paint()
+      } catch (e) {
+        $('#preview').textContent = describe(e)
+      }
+    }
+    $('#preview').onclick = (e) => {
+      const b = e.target.closest('button')
+      if (!b || !plan || busy) return
+      if (b.hasAttribute('data-filter')) {
+        filter = b.dataset.filter
+        page = 0
+      } else page += Number(b.dataset.step)
+      paint()
+      $('#preview').scrollIntoView({ block: 'start' })
+    }
+    $('.importFlags').onchange = preview
+    $('#restoreFlags').onchange = preview
+    $('#bulkUrls').oninput = () => {
+      reset()
+      $('#file').value = ''
+      parsed = {
+        categories: [],
+        bookmarks: $('#bulkUrls')
+          .value.split(/\s+/)
+          .filter(Boolean)
+          .map((v) => ({ url: v, title: parsedUrl(v)?.hostname || v })),
+      }
+      preview()
+    }
+    reset()
+    $('#preview').textContent = '选择文件或粘贴网址后显示预览。'
+    $('#file').onchange = async (e) => {
+      $('#bulkUrls').value = ''
+      const file = e.target.files[0],
+        n = reset()
       $('#preview').textContent = '正在读取…'
       try {
         if (!file) fail('请选择文件')
-        if (file.size > 25 * 1024 * 1024) fail('文件超过 25 MB，请分批导入')
+        $('#chosenFile').textContent = file.name
+        if (file.size > archiveLimit) fail('文件超过 80 MB，请分批导入')
         const raw = await file.text()
-        if (n !== serial || ticket !== modalId || !panel.open) return
-        parsed = parseFile(raw, file.name)
+        if (!alive(n)) return
+        const source = parseFile(raw, file.name)
+        if (source.full) {
+          const [savedBooks, savedGroups] = await Promise.all([
+            read(B, '&order=id.asc', columns[B], true),
+            read(C, '&order=id.asc', columns[C], true),
+          ])
+          if (!alive(n)) return
+          source.savedBooks = savedBooks
+          source.savedGroups = savedGroups
+          $('[name=skip]').checked = true
+          $('[name=skip]').disabled = true
+          const inactive = source.bookmarks.filter((x) => x.is_deleted || x.is_active === false).length
+          const count = source.texts.filter(
+            (x) => x && Object.hasOwn(labels, x.key) && typeof x.value === 'string',
+          ).length
+          $('#restoreFlags').hidden = false
+          $('#restoreFlags').innerHTML =
+            `<p>合并恢复会分配新 ID，保留已有书签和同名分组。相同状态的已有网址跳过，备份内部的重复记录保留。新书签沿用图标引用。</p>${inactive ? check('inactive', '含回收站及停用记录 · ' + inactive) : ''}${count ? check('copyTexts', '覆盖站点文案 · ' + count) : ''}${source.files.length ? check('copyFiles', '上传新书签的图标附件 · ' + source.files.length) : ''}${source.omitted?.length ? '<p>原备份有 ' + num(source.omitted.length) + ' 张图片未打包。</p>' : ''}`
+        }
+        parsed = source
         preview()
       } catch (e) {
-        if (n === serial && ticket === modalId) $('#preview').textContent = describe(e)
+        if (alive(n)) $('#preview').textContent = describe(e)
       }
     }
   }
@@ -2292,7 +3747,9 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     const url = validIcon(data.icon_url)
     if (!url || data.ok === false)
       fail(data.message || data.error || data.attempts?.at(-1)?.error || '未返回有效的缓存图标')
+    await verifyIcon(x.id, url)
     badIcons.delete(url)
+    iconVersions.set(url, Date.now())
     return '已缓存'
   }
   function upload(x) {
@@ -2306,13 +3763,8 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         const file = data.get('icon')
         if (!file.size || file.size > 1572864 || !/\.(png|jpe?g|ico|webp|svg)$/i.test(file.name))
           fail('文件类型或大小不符合要求')
-        const file_base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result.split(',')[1])
-          reader.onerror = () => reject(reader.error)
-          reader.readAsDataURL(file)
-        })
-        cardNodes.delete(x)
+        const file_base64 = await encodeFile(file)
+        iconsDirty = true
         await transaction(
           () =>
             repair(x, {
@@ -2327,10 +3779,13 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       },
     )
   }
-  function iconTools() {
-    const missing = books.filter(
+  function missingIcons() {
+    return books.filter(
       (x) => !validIcon(x.icon_url) || badIcons.has(x.icon_url) || x.icon_status === 'failed',
     )
+  }
+  function iconTools() {
+    const missing = missingIcons()
     dialog(
       '修复图标',
       '<p>共 ' +
@@ -2343,99 +3798,281 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         '</div>',
     )
   }
+
+  // 返回成功后再核对持久化记录及实际图像，分别报告两类故障。
+  async function verifyIcon(id, url) {
+    const field = 'id,icon_url,icon_status,icon_storage_path'
+    let saved
+    try {
+      ;[saved] = await read(B, '&' + eq(id), field, true, 1)
+    } catch (e) {
+      fail('数据库未核实 · ' + describe(e))
+    }
+    if (
+      !saved ||
+      validIcon(saved.icon_url) !== url ||
+      !['success', 'ok', 'cached'].includes(saved.icon_status)
+    )
+      fail('数据库未核实 · 地址或状态尚未写入')
+    if (
+      !saved.icon_storage_path ||
+      !decodeURIComponent(new URL(url).pathname).endsWith(
+        '/bookmark-icons/' + saved.icon_storage_path.replace(/^\/?(bookmark-icons\/)?/, ''),
+      )
+    )
+      fail('数据库未核实 · Storage 路径不匹配')
+    try {
+      await imageBlob(url)
+    } catch (e) {
+      fail('图片未核实 · ' + describe(e))
+    }
+  }
   async function checkLink(x) {
     const r = await edge('check-bookmark-link', { bookmark_id: x.id, title: x.title, url: x.href })
-    const name =
-      {
-        ok: '正常',
-        redirect: '跳转',
-        blocked: '访问受限',
-        not_found: '失效',
-        timeout: '超时',
-        network_error: '网络错误',
-      }[r.status] || '未知'
-    const detail = [name, r.http_status || '', r.error || '', r.final_url !== x.href ? r.final_url : '']
-      .filter(Boolean)
-      .join(' · ')
-    if (!['ok', 'redirect'].includes(r.status)) fail(detail)
-    return detail
+    const code = Number(r.http_status || r.status_code) || 0
+    let status = r.status
+    if ([401, 403, 451].includes(code)) status = 'blocked'
+    else if (code === 429) status = 'limited'
+    else if ([404, 410].includes(code)) status = 'not_found'
+    else if ([408, 504].includes(code)) status = 'timeout'
+    else if (code >= 500) status = 'server'
+    else if (code >= 400) status = 'client'
+    else if (
+      code >= 300 ||
+      status === 'redirect' ||
+      (r.final_url && urlOf(r.final_url) !== x.href && code >= 200)
+    )
+      status = 'redirect'
+    else if (code >= 200 && r.ok !== false) status = 'ok'
+    const labels = {
+      ok: '正常',
+      redirect: '跳转',
+      blocked: '访问受限',
+      not_found: '页面不存在',
+      limited: '请求过频',
+      timeout: '超时',
+      network_error: '网络异常',
+      server: '服务端异常',
+      client: '请求异常',
+      ssl_error: '证书异常',
+      dns_error: '域名异常',
+    }
+    const category = Object.hasOwn(labels, status) ? labels[status] : '待确认'
+    const passed = ['ok', 'redirect'].includes(status) && !(r.ok === false && status === 'ok')
+    return {
+      category: !passed && category === '正常' ? '待确认' : category,
+      passed,
+      detail: [
+        code ? 'HTTP ' + code : '',
+        r.error || '',
+        r.final_url && r.final_url !== x.href ? r.final_url : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    }
+  }
+  let job = null
+  function clearJob() {
+    if (job) {
+      job.stop = true
+      job = null
+    }
+    $('#taskBadge').hidden = true
   }
   function runJobs(items, links = false) {
     assertFresh()
+    if (job && !job.done) {
+      showJob()
+      return
+    }
     if (!items.length) fail('没有需要处理的书签')
-    const title = links ? '检测链接' : '修复图标'
     confirmAction(
-      title,
-      '将处理 ' + items.length + ' 个书签。' + (links ? '' : '已有图标可能被替换。'),
+      links ? '检测链接' : '修复图标',
+      '将处理 ' +
+        items.length +
+        ' 个书签。' +
+        (links ? '检测结果仅供核对，不会自动删除。' : '已有图标可能被替换，将回读数据库并校验图片。'),
       '开始',
-      async () => {
-        let finished = 0,
-          ok = 0,
-          cursor = 0,
-          stopped = false
-        const ticket = dialog(
-          title,
-          '<progress max="' + items.length + '" value="0"></progress><p id="progress"></p><div id="log"></div>',
-          '',
-          null,
-          {
-            wide: true,
-            left: button('stop', '停止', 'close', 'plain'),
-            after: () => {
-              stopped = true
-            },
-          },
-        )
-        const output = $('#log'),
-          counter = $('#progress'),
-          meter = $('progress')
-        const stop = $('[data-do=stop]')
-        stop.onclick = () => {
-          stopped = true
-          stop.disabled = true
-          counter.textContent = '等待已发送的请求完成…'
-        }
-        async function work() {
-          while (!stopped && cursor < items.length && admin && panel.open && modalId === ticket) {
-            const x = items[cursor++]
-            let label,
-              passed = false
-            try {
-              if (!x.href) fail('链接格式无效')
-              label = await (links ? checkLink(x) : repair(x))
-              ok++
-              passed = true
-            } catch (e) {
-              label = describe(e)
-            }
-            meter.value = ++finished
-            counter.textContent =
-              '已处理 ' + finished + ' / ' + items.length + ' · 成功 ' + ok + ' · 待检查 ' + (finished - ok)
-            output.insertAdjacentHTML(
-              passed ? 'beforeend' : 'afterbegin',
-              '<div class="row"><span class="grow">' +
-                esc(x.title) +
-                '</span><span class="' +
-                (passed ? 'good' : 'bad') +
-                '">' +
-                esc(label) +
-                '</span></div>',
-            )
-          }
-        }
-        await Promise.all(Array.from({ length: links ? 3 : 2 }, work))
-        if (!links) {
-          // 同一 Storage 地址更新后也要清除本地失败标记与占位节点。
-          for (const x of items) cardNodes.delete(x)
-          if (await refresh()) draw()
-        }
-        if (panel.open && modalId === ticket) {
-          if (stopped) counter.textContent = '已停止，已处理 ' + finished + ' / ' + items.length
-          $('.dialogFoot').innerHTML = closeButton('完成')
-        }
-      },
+      () => startJob(items, links ? 'links' : 'icons'),
     )
   }
+  function retryJob() {
+    if (!job || !job.done) return
+    assertFresh()
+    const items = job.results
+      .filter((r) => !r.passed)
+      .map((r) => r.x)
+      .concat(job.items.slice(job.cursor))
+    if (!items.length) return
+    startJob(items, job.mode, job.summary)
+  }
+  function showJob() {
+    if (!job) return
+    const current = job
+    current.ticket = dialog(
+      job.title,
+      `${job.summary ? '<p>' + esc(job.summary) + '</p>' : ''}<progress max="${job.items.length}" value="0"></progress><p id="progress" role="status"></p><div class="segments" id="taskFilter"></div><div id="log"></div>`,
+      '',
+      null,
+      { wide: true, after: () => renderJob(current) },
+    )
+    const stop = button('stop', '停止', '', 'danger')
+    $('.dialogFoot').innerHTML =
+      stop +
+      button('taskMin', '最小化', '', 'plain') +
+      button('taskRetry', '重试未完成', '', 'plain') +
+      button('taskDismiss', '完成', '', 'primary')
+    $('[data-do=stop]').onclick = () => {
+      current.stop = true
+      renderJob(current)
+    }
+    $('#taskFilter').onclick = (e) => {
+      const btn = e.target.closest('[data-kind]')
+      if (!btn) return
+      current.filter = btn.dataset.kind
+      current.page = 0
+      renderJob(current)
+    }
+    $('#log').onclick = (e) => {
+      const b = e.target.closest('[data-step]')
+      if (b) {
+        current.page += Number(b.dataset.step)
+        renderJob(current)
+        $('.dialogBody').scrollTop = 0
+      }
+    }
+    renderJob(current)
+  }
+  function renderJob(j) {
+    if (!admin || job !== j) return
+    const open = panel.open && j.ticket === modalId && $('#progress')
+    const badge = $('#taskBadge'),
+      total = j.items.length,
+      n = j.results.length
+    const state = j.done ? (n < total ? '已停止' : '已完成') : j.stop ? '正在停止' : '处理中'
+    badge.hidden = !!open
+    badge.textContent = `${j.title} · ${j.done ? state : n + ' / ' + total}`
+    if (!open) return
+    const notRun = j.done ? total - n : 0
+    open.textContent = `${state} ${n} / ${total} · 成功 ${j.ok} · 待检查 ${n - j.ok}${notRun ? ' · 未执行 ' + notRun : ''}${j.stop && !j.done ? ' · 等待已发出的请求完成' : ''}`
+    $('progress').value = n
+    $('[data-do=stop]').hidden = j.done
+    $('[data-do=stop]').disabled = j.stop || j.cursor >= total
+    $('[data-do=taskRetry]').hidden = !j.done || total === j.ok
+    $('[data-do=taskDismiss]').hidden = !j.done
+    const sets = new Map(j.counts)
+    if (notRun) sets.set('未执行', notRun)
+    const tabs = [['', n + notRun], ...sets.entries()]
+    const filters = $('#taskFilter')
+    tabs.forEach(([name, count], i) => {
+      let btn = filters.children[i]
+      if (!btn) {
+        btn = document.createElement('button')
+        btn.type = 'button'
+        filters.append(btn)
+      }
+      btn.dataset.kind = name
+      btn.setAttribute('aria-pressed', j.filter === name)
+      const label = (name || '全部') + ' ' + count
+      if (btn.textContent !== label) btn.textContent = label
+    })
+    const list =
+      j.filter === '未执行'
+        ? j.items.slice(n).map((x) => ({ x, category: '未执行' }))
+        : j.filter
+          ? j.results.filter((x) => x.category === j.filter)
+          : j.results
+    $('#log').innerHTML =
+      list
+        .slice(j.page * 20, j.page * 20 + 20)
+        .map(
+          ({ x, passed, category, detail }) =>
+            `<div class="row"><div class="grow"><b>${esc(x.title)}</b><div class="muted">${esc(x.href)}</div><small>${esc(detail || '')}</small></div><span class="${passed ? 'good' : 'bad'}">${esc(category)}</span></div>`,
+        )
+        .join('') + pager(j.page, list.length, 20)
+  }
+  async function startJob(items, mode, summary = '') {
+    needAdmin()
+    if (job && !job.done) fail('已有任务在运行')
+    const links = mode === 'links'
+    const j = (job = {
+      title: links ? '检测链接' : mode === 'restore' ? '恢复图标' : '修复图标',
+      mode,
+      summary,
+      items,
+      cursor: 0,
+      ok: 0,
+      done: false,
+      stop: false,
+      results: [],
+      counts: new Map(),
+      page: 0,
+      filter: '',
+    })
+    showJob()
+    async function work() {
+      while (job === j && !j.stop && j.cursor < items.length && admin) {
+        const x = items[j.cursor++]
+        let result
+        try {
+          if (!x.href) fail('链接格式无效')
+          if (!links && (mode !== 'restore' || bookMap.has(x.id)) && bookMap.get(x.id)?.href !== x.href)
+            fail('书签已变更，请重新选择')
+          if (links) result = await checkLink(x)
+          else {
+            const file = x.file
+            await repair(
+              x,
+              file
+                ? {
+                    mode: 'upload',
+                    file_name: 'icon.' + iconTypes.get(file.type),
+                    content_type: file.type,
+                    file_base64: file.base64,
+                  }
+                : undefined,
+            )
+            result = { category: '已核实', passed: true, detail: '数据库与图片均可读取' }
+          }
+        } catch (e) {
+          const detail = describe(e)
+          result = {
+            category: detail.startsWith('数据库未核实')
+              ? '记录异常'
+              : detail.startsWith('图片未核实')
+                ? '图片异常'
+                : detail.includes('超时')
+                  ? '超时'
+                  : '请求失败',
+            passed: false,
+            detail,
+          }
+        }
+        if (job !== j) return
+        if (result.passed && x.file) delete x.file
+        j.results.push({ x, ...result })
+        j.counts.set(result.category, (j.counts.get(result.category) || 0) + 1)
+        if (result.passed) j.ok++
+        if (!j.frame)
+          j.frame = requestAnimationFrame(() => {
+            j.frame = 0
+            renderJob(j)
+          })
+      }
+    }
+    await Promise.all(Array.from({ length: links ? 3 : 2 }, work))
+    if (job !== j) return
+    if (!links) {
+      iconsDirty = true
+      const before = revision
+      if (busy) changed()
+      else if ((await refresh(true)) && revision === before) draw()
+    }
+    if (panel.open && j.ticket === modalId) dialogRevision = revision
+    j.done = true
+    renderJob(j)
+  }
+
   async function diagnostics() {
     needAdmin()
     const ticket = dialog('系统检查', '<p>正在检查表字段和连接…</p>', '', null, { wide: true })
@@ -2457,10 +4094,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       }),
     )
     if (ticket !== modalId || !panel.open) return
-    checks.push(
-      ['数据库','Supabase',fresh],
-      ['管理员', admin ? '已登录' : '未登录', admin],
-    )
+    checks.push(['数据库', 'Supabase', fresh], ['管理员', admin ? '已登录' : '未登录', admin])
     dialog(
       '系统检查',
       '<div>' +
@@ -2484,6 +4118,56 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   }
 
   // 同一个弹出菜单服务所有卡片。支持键盘、复制、浏览器原生新标签和触摸。
+
+  // 长按后用原生模态层接管焦点和外部点击，避免松手时误开底下的网址。
+  let actionSheet,
+    blockRelease = false
+  // iOS 和 Chromium 都可能把长按松手的 click 重新投递给新出现的弹窗。
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!blockRelease || !e.detail) return
+      blockRelease = false
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    },
+    true,
+  )
+  function closeActions() {
+    if (!actionSheet) return
+    document.body.insertBefore(pop, panel)
+    actionSheet.close()
+    actionSheet.remove()
+    actionSheet = null
+    pop.classList.remove('sheetActions')
+  }
+  function touchActions(anchor, x, actions) {
+    hideMenu()
+    menuAnchor = anchor
+    anchor.setAttribute('aria-expanded', 'true')
+    const d = document.createElement('dialog')
+    actionSheet = d
+    blockRelease = lastTouch
+    d.className = 'bookmarkActions'
+    d.setAttribute('aria-label', '书签操作')
+    d.innerHTML = `<div class="sheetBook">${logo(x)}<div class="grow cut"><b class="cut">${esc(x.title)}</b><small class="cut">${esc(x.host)}</small></div><button type="button" class="square" aria-label="收起操作">${icon('close')}</button></div>`
+    pop.removeAttribute('style')
+    pop.classList.add('sheetActions')
+    pop.innerHTML = actions.join('')
+    pop.hidden = false
+    d.append(pop)
+    d.querySelector('.square').onclick = () => hideMenu(true)
+    d.oncancel = (e) => {
+      e.preventDefault()
+      hideMenu(true)
+    }
+    d.onclick = (e) => {
+      if (e.target === d) hideMenu(true)
+    }
+    document.body.append(d)
+    d.showModal()
+  }
+
   function cardMenu(anchor, x) {
     const entries = [
       button('launch', '打开网站', 'open', '', x.id),
@@ -2498,80 +4182,631 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         button('upload', '上传图标', 'image', '', x.id),
         button('trashOne', '删除', 'delete', 'danger', x.id),
       )
+    if (touchScreen.matches || lastTouch) return touchActions(anchor, x, entries)
     menu(anchor, entries.join(''))
   }
-  function adminTools(anchor) {
-    needAdmin()
-    const groups = [
-      ['收藏管理', [['add','新增书签','add'],['groups','整理分组','folder'],['newGroup','新增分组','add'],['batch',batch?'退出批量':'批量管理','batch']]],
-      ['数据维护', [['backup','导入与导出','storage'],['trash','回收站','delete'],['icons','修复图标','image'],['links','检测当前链接','link']]],
-      ['系统与账户', [['text',text('admin.textButton'),'text'],['health','系统检查','health'],['theme','切换主题','moon'],['help','快捷键','keyboard'],['account',text('admin.logoutButton'),'user']]]
-    ]
-    dialog('管理中心','<div class="manageSummary"><span><strong>'+books.length+'</strong>书签</span><span><strong>'+groupMap.size+'</strong>分组</span></div><div class="manageHub">'+groups.map(([title,items])=>'<section><h3>'+esc(title)+'</h3>'+items.map(args=>button(...args)).join('')+'</section>').join('')+'</div>','',null,{wide:true,left:closeButton('关闭')})
-    panel.querySelector('.manageHub').addEventListener('click',e=>{if(e.target.closest('[data-do]'))panel.close()})
-  }
 
-  function batchMenu(anchor) {
-    const actions = [
+  function adminTools() {
+    needAdmin()
+    const sets = [
+      [
+        '书签与分组',
+        'azure',
+        [
+          ['add', '新增书签', 'add'],
+          ['newGroup', '新增分组', 'folder'],
+          ['groups', '整理分组', 'layers'],
+        ],
+      ],
+      [
+        '批量与排序',
+        'violet',
+        [
+          ['batch', batch ? '退出批量' : '批量管理', 'batch'],
+          ['sortBooks', '整理当前书签', 'drag'],
+          ['sortPins', '整理置顶书签', 'star'],
+        ],
+      ],
+      [
+        '数据管理',
+        'teal',
+        [
+          ['backup', '导入与导出', 'storage'],
+          ['archive', '完整备份', 'copy'],
+          ['trash', '回收站', 'delete'],
+        ],
+      ],
+      [
+        '检查与修复',
+        'orange',
+        [
+          ['dups', '合并重复网址', 'layers'],
+          ['icons', '修复图标', 'image'],
+          ['links', '检测当前链接', 'link'],
+        ],
+      ],
+      [
+        '系统与账户',
+        'slate',
+        [
+          ['text', text('admin.textButton'), 'text'],
+          ['health', '系统检查', 'health'],
+          ['theme', '切换主题', 'moon'],
+          ['help', '快捷键', 'keyboard'],
+          ['account', text('admin.logoutButton'), 'user'],
+        ],
+      ],
+    ]
+    dialog(
+      '管理中心',
+      `<div class="manageSummary"><span>${books.length} 书签</span><span>${groups.length} 分组</span><span class="cut">${esc(scopeName())} · ${visible.length} 项</span></div><div class="manageHub">${sets.map(([title, tint, list]) => `<section class="${tint}"><h3>${title}</h3><div>${list.map((args) => button(...args)).join('')}</div></section>`).join('')}</div>`,
+      '',
+      null,
+      { wide: true },
+    )
+    panel.classList.add('adminSheet')
+    $('.manageHub').onclick = (e) => {
+      const btn = e.target.closest('[data-do]')
+      if (!btn) return
+      if (['batch', 'account', 'theme', 'help'].includes(btn.dataset.do)) panel.close()
+    }
+  }
+  function batchMenu() {
+    if (!selected.size) return
+    const opts = [
       ['append', '添加分组', 'add'],
       ['replace', '替换分组', 'folder'],
       ['detach', '移除分组', 'close'],
       ['pinMany', '置顶', 'star'],
       ['unpinMany', '取消置顶', 'star'],
       ['fixMany', '修复图标', 'sync'],
+      ['checkMany', '检测链接', 'link'],
+      ['openMany', '分批打开', 'open'],
       ['chosen', '导出选中', 'storage'],
-      ['deleteMany', '删除', 'delete', 'danger'],
+      ['deleteMany', '移入回收站', 'delete', 'danger'],
     ]
-    menu(anchor, actions.map((args) => button(...args)).join(''))
+    dialog(
+      '已选 ' + selected.size + ' 项',
+      '<div class="matrix">' + opts.map((a) => button(...a)).join('') + '</div>',
+    )
   }
-  function openAll() {
-    const list = visible.filter((x) => x.href)
-    if (!list.length) return notify('当前没有有效链接')
-    const run = () => {
-      panel.close()
-      for (const x of list) window.open(x.href, '_blank', 'noopener,noreferrer')
-      notify('已请求打开 ' + list.length + ' 个网页。如有拦截，请允许弹出窗口。')
+  function openAll(fromSelection = false) {
+    const page = batch
+      ? currentPage()
+      : directory
+        ? visible.slice(launchPage * launchCapacity, (launchPage + 1) * launchCapacity)
+        : visible.filter((x) => x.id === currentId)
+    const sets = [
+      [batch || directory ? '本页' : '当前唱片', page],
+      ['全部结果', visible],
+      ['已选', selection()],
+    ].map(([label, arr]) => [label, uniq(arr.map((x) => x.href).filter(Boolean))])
+    let index = fromSelection ? 2 : batch || directory ? 0 : 1,
+      offset = 0
+    if (!sets[1][1].length) return notify('当前没有有效链接')
+    dialog(
+      '打开网址',
+      `<div class="segments" id="openRange">${sets.map(([label, list], i) => (list.length ? `<button type="button" data-range="${i}">${label} ${list.length}</button>` : '')).join('')}</div><p>每次最多打开 5 个网址。浏览器可能拦截多个标签页，可允许弹窗或复制网址。</p><div id="openPreview"></div><small id="openNote" role="status"></small>`,
+      '',
+      null,
+      {
+        left: '<button type="button" class="plain" id="openCopy">复制网址</button><button type="button" class="primary" id="openNext"></button>',
+      },
+    )
+    const render = () => {
+      const list = sets[index][1],
+        part = list.slice(offset, offset + 5)
+      panel
+        .querySelectorAll('[data-range]')
+        .forEach((b) => b.setAttribute('aria-pressed', +b.dataset.range === index))
+      $('#openPreview').innerHTML = part
+        .map((url) => `<div class="row"><span class="cut" title="${esc(url)}">${esc(url)}</span></div>`)
+        .join('')
+      $('#openNext').disabled = !part.length
+      $('#openNext').textContent = part.length
+        ? `打开 ${offset + 1}–${offset + part.length} / ${list.length}`
+        : '已请求全部打开'
     }
-    if (list.length > 12)
-      confirmAction('打开当前结果', '即将在新标签页打开 ' + list.length + ' 个网页。', '继续打开', run)
-    else run()
+    $('#openRange').onclick = (e) => {
+      const b = e.target.closest('[data-range]')
+      if (!b) return
+      index = +b.dataset.range
+      offset = 0
+      $('#openNote').textContent = ''
+      render()
+    }
+    $('#openNext').onclick = () => {
+      const part = sets[index][1].slice(offset, offset + 5)
+      for (const href of part) window.open(href, '_blank', 'noopener,noreferrer')
+      offset += part.length
+      $('#openNote').textContent = `已请求打开 ${offset} 个网址，请检查浏览器拦截提示`
+      render()
+    }
+    $('#openCopy').onclick = async () => {
+      const note = $('#openNote'),
+        urls = sets[index][1].join('\n')
+      try {
+        await navigator.clipboard.writeText(urls)
+        note.textContent = '已复制所选范围的所有网址'
+      } catch {
+        note.innerHTML = '<textarea readonly aria-label="复制网址">' + esc(urls) + '</textarea>'
+        note.firstChild.select()
+      }
+    }
+    render()
   }
-  function theme() {
-    const value = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
-    const root = document.documentElement
-    root.classList.add('themeChanging')
-    root.dataset.theme = value
-    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('themeChanging')))
-    save('vinyl-house-theme', value)
-    $('#theme').innerHTML = '☷'
-    mobile()
-  }
-  function spotlight(){
-    if(panel.open||busy||document.querySelector('dialog[open]'))return;
-    hideMenu();const d=document.createElement('dialog');d.className='spotlight';d.innerHTML='<div class="spotHead">'+icon('search')+'<input aria-label="搜索全部书签" placeholder="搜索书签、域名或简介…"></div><div class="spotResults"></div><footer>↑ ↓ 选择 · Enter 定位 · Ctrl + Enter 打开 · Esc 关闭</footer>';
-    document.body.append(d);const input=d.querySelector('input'),list=d.querySelector('.spotResults');let matches=[],selected=0;
-    function mark(v){v=String(v||'');const q=input.value.trim(),i=q?v.toLowerCase().indexOf(q.toLowerCase()):-1;return i<0?esc(v):esc(v.slice(0,i))+'<mark>'+esc(v.slice(i,i+q.length))+'</mark>'+esc(v.slice(i+q.length))}
-    function render(){const q=input.value.trim().toLowerCase();const ids=new Set(filterBooks(books,q).map(x=>x.id));matches=books.filter(x=>ids.has(x.id)||[x.host,x.description,...x.names].some(v=>String(v||'').toLowerCase().includes(q))).slice(0,30);selected=0;paint()}
-    function paint(){list.innerHTML=matches.map((x,i)=>`<div class="spotRow" aria-selected="${i===selected}"><button type="button" data-i="${i}">${logo(x)}<span><strong>${mark(x.title)}</strong><small>${mark(x.host)} · ${mark(x.names.join(' / '))}</small><small>${mark(x.description)}</small></span></button><button type="button" data-open="${i}" aria-label="打开网站">↗</button></div>`).join('')||'<p>没有匹配的书签</p>';list.children[selected]?.scrollIntoView({block:'nearest'})}
-    function choose(i,open=false){const x=matches[i];if(!x)return;if(open){if(x.href)window.open(x.href,'_blank','noopener,noreferrer');return}d.close();if(batch)return;directory=false;query.value='';go('all',true);setTrack(x.id);stage.focus({preventScroll:true})}
-    input.addEventListener('input',render);d.addEventListener('keydown',e=>{e.stopPropagation();if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();if(matches.length){selected=(selected+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length;paint()}}else if(e.key==='Enter'){e.preventDefault();choose(selected,e.ctrlKey||e.metaKey)}});list.addEventListener('click',e=>{const b=e.target.closest('[data-i],[data-open]');if(b)choose(Number(b.dataset.i??b.dataset.open),b.hasAttribute('data-open'))});d.addEventListener('click',e=>{if(e.target===d)d.close()});d.addEventListener('close',()=>d.remove());d.showModal();render();input.focus()
-  }
-  function focusSearch() { spotlight() }
-  query.addEventListener('click',spotlight)
 
+  function theme() {
+    preference = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+    applyAppearance()
+    save('vinyl-house-theme', preference)
+  }
+  function locate(id) {
+    if (batch) return
+    if (directory) {
+      pendingTrack = id
+      renderLaunchpad()
+      results.querySelector('[data-book="' + CSS.escape(id) + '"] .cardLink')?.focus({ preventScroll: true })
+    } else {
+      setTrack(id, true)
+      stage.focus({ preventScroll: true })
+    }
+  }
+  // 搜索弹窗与主视图共享书签 ID。跨范围定位、筛选均可恢复原来的查询和位置。
+  let updateFinder = null
+  function focusSelected() {
+    if (directory) results.querySelector('.cardLink[aria-current]')?.focus({ preventScroll: true })
+    else if (!deck.hidden) stage.focus({ preventScroll: true })
+    else query.focus({ preventScroll: true })
+  }
+  function makeReturnPoint() {
+    if (returnPoint) return
+    returnPoint = { scope, q: query.value, id: anchorId(), origin: searchOrigin }
+    const back = document.createElement('button')
+    back.id = 'returnGroup'
+    back.className = 'plain'
+    back.innerHTML = icon('left') + (returnPoint.q ? '返回原搜索' : '返回原分组')
+    back.onclick = () => {
+      const old = returnPoint
+      clearReturn()
+      if (!old || !buckets.has(old.scope)) return
+      remember()
+      cancelAnimationFrame(frame)
+      scope = old.scope
+      query.value = old.q
+      searchOrigin = old.origin
+      updateScope()
+      draw(true, old.id)
+      focusSelected()
+    }
+    strip.prepend(back)
+  }
+  function spotlight(local = false) {
+    if (busy || $('dialog[open]')) return
+    if (batch) return focusSearch()
+    hideMenu()
+    const d = document.createElement('dialog')
+    d.className = 'spotlight'
+    d.setAttribute('aria-label', '搜索书签')
+    d.innerHTML = `<div class="spotHead">${icon('search')}<input type="search" role="combobox" aria-haspopup="grid" aria-controls="foundBooks" aria-expanded="true" aria-autocomplete="list" placeholder="名称、拼音、网址或简介" aria-label="搜索书签" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button class="spotClear" aria-label="清空关键词" hidden>${icon('close')}</button><button class="spotCancel" aria-label="取消搜索">取消</button></div>
+      <div class="spotBar"><label class="areaPicker">${icon('layers')}<select aria-label="搜索范围"></select>${icon('down')}</label><small role="status"></small><button class="applyFilter">应用筛选</button></div>
+      <div id="foundBooks" class="spotResults" role="grid" aria-label="搜索结果"></div>
+      <div class="spotEmpty" hidden>${icon('search')}<b></b><button class="expandScope">搜索全部分组</button></div>
+      <footer><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 定位</span><span><kbd>${/Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘' : 'Ctrl'}</kbd> + <kbd>Enter</kbd> 打开</span></footer>`
+    document.body.append(d)
+    const input = d.querySelector('input'),
+      list = d.querySelector('.spotResults'),
+      picker = d.querySelector('select'),
+      clear = d.querySelector('.spotClear'),
+      emptyState = d.querySelector('.spotEmpty'),
+      apply = d.querySelector('.applyFilter')
+    if (local) input.value = query.value
+    const rowHeight = 64,
+      capacity = 48
+    let matches = [],
+      index = 0,
+      first = -1,
+      keyword = '',
+      normalized = '',
+      short = '',
+      composing = false
+    const rowAt = (i) => list.querySelector('[data-row="' + i + '"]')
+    function context(x) {
+      const kind = normalized ? rank(x, normalized, short) : -1
+      if (kind === 3 || kind === 4) {
+        const alias = x.search.keys.find((v) => v === short) || x.search.keys.find((v) => v.includes(short))
+        return highlight(alias, short) + ' · ' + esc(x.host)
+      }
+      if (kind === 7) {
+        const i = x.groupsIndex.findIndex((g) => matchesGroup(g, normalized, short))
+        return highlight(x.names[i], keyword) + ' · ' + esc(x.host)
+      }
+      if (kind === 6 || (kind === 5 && !norm(x.host).includes(normalized))) {
+        const raw = String(kind === 6 ? x.description : x.href)
+        const pos = norm(raw).indexOf(normalized)
+        return (pos > 10 ? '…' : '') + highlight(raw.slice(Math.max(0, pos - 10)), keyword)
+      }
+      return (
+        highlight(x.host, keyword) + (x.names.length ? ' · ' + highlight(x.names.join(' / '), keyword) : '')
+      )
+    }
+    function rowHTML(x, i) {
+      const active = i === index
+      return `<div class="spotRow" role="row" data-row="${i}" aria-rowindex="${i + 1}" aria-selected="${active}" data-active="${active}">
+        <div role="gridcell" id="hit-${i}"><button data-i="${i}" tabindex="-1" title="定位到${esc(x.title)}">${logo(x)}<span class="spotText"><strong class="cut">${highlight(x.title, keyword)}</strong><small class="cut">${context(x)}</small></span></button></div>
+        <div role="gridcell">${x.href ? `<button data-open="${i}" tabindex="${active ? 0 : -1}" aria-label="打开 ${esc(x.title)}" title="在新标签页打开">${icon('open')}</button>` : ''}</div></div>`
+    }
+    function markIndex(i, on) {
+      const row = rowAt(i)
+      if (!row) return
+      row.dataset.active = String(on)
+      row.setAttribute('aria-selected', String(on))
+      const action = row.querySelector('[data-open]')
+      if (action) action.tabIndex = on ? 0 : -1
+    }
+    function setIndex(i) {
+      if (index !== i) {
+        markIndex(index, false)
+        index = i
+        markIndex(index, true)
+      }
+      input.setAttribute('aria-activedescendant', 'hit-' + i)
+    }
+    // 只挂载可视范围附近的结果，从第一项反向跳到最后一项也不创建整份列表。
+    function paintRows(force = false) {
+      if (!matches.length) return
+      const top = Math.max(0, Math.floor(list.scrollTop / rowHeight))
+      const end = top + Math.ceil(list.clientHeight / rowHeight)
+      if (!force && first >= 0 && top >= first + 4 && end < first + capacity - 4) return
+      const start = Math.min(Math.max(0, matches.length - capacity), Math.max(0, top - 12))
+      if (first === start && !force) return
+      const hadFocus = list.contains(document.activeElement)
+      first = start
+      const chunk = matches.slice(start, start + capacity)
+      if (index < start || index >= start + chunk.length) index = Math.min(top, matches.length - 1)
+      list.style.setProperty('--before', start * rowHeight + 'px')
+      list.style.setProperty('--after', (matches.length - start - chunk.length) * rowHeight + 'px')
+      list.innerHTML = chunk.map((x, j) => rowHTML(x, start + j)).join('')
+      setIndex(index)
+      if (hadFocus) input.focus({ preventScroll: true })
+    }
+    function moveTo(i) {
+      i = (i + matches.length) % matches.length
+      const top = i * rowHeight
+      if (top < list.scrollTop) list.scrollTop = top
+      else if (top + rowHeight > list.scrollTop + list.clientHeight)
+        list.scrollTop = top + rowHeight - list.clientHeight
+      paintRows()
+      setIndex(i)
+    }
+    function render(keep = false) {
+      const previous = keep ? matches[index]?.id : null
+      const old = matches,
+        scroll = list.scrollTop
+      keyword = input.value.trim()
+      normalized = norm(keyword)
+      short = compact(normalized)
+      matches = filterBooks(buckets.get(picker.value) || [], keyword)
+      const total = matches.length
+      if (
+        keep &&
+        total > 0 &&
+        !iconsDirty &&
+        old.length === total &&
+        first >= 0 &&
+        matches.slice(first, first + capacity).every((x, i) => x === old[first + i])
+      )
+        return
+      clear.hidden = !input.value
+      apply.disabled = !total
+      list.hidden = !total
+      emptyState.hidden = !!total
+      d.querySelector('[role=status]').textContent = total + ' 项'
+      list.setAttribute('aria-rowcount', String(total))
+      const found = previous ? matches.findIndex((x) => x.id === previous) : -1
+      index = Math.max(0, found)
+      first = -1
+      list.scrollTop = found >= 0 ? scroll : 0
+      if (total) {
+        paintRows(true)
+        if (
+          found >= 0 &&
+          (found * rowHeight < scroll || (found + 1) * rowHeight > scroll + list.clientHeight)
+        )
+          moveTo(found)
+      } else {
+        list.replaceChildren()
+        input.removeAttribute('aria-activedescendant')
+        emptyState.querySelector('b').textContent = keyword ? '没有匹配的书签' : '当前分组暂无书签'
+        emptyState.querySelector('button').hidden = picker.value === 'all'
+      }
+    }
+    function syncOptions(id) {
+      picker.innerHTML = choices()
+        .map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`)
+        .join('')
+      picker.value = id
+      if (picker.selectedIndex < 0) picker.value = 'all'
+    }
+    function changeScope() {
+      render()
+      input.focus({ preventScroll: true })
+    }
+    function expand() {
+      picker.value = 'all'
+      changeScope()
+    }
+    function chooseMatch(i, open = false) {
+      const x = matches[i]
+      if (!x) return
+      if (open) {
+        if (x.href) openBook(x)
+        else d.querySelector('[role=status]').textContent = '无效链接'
+        return
+      }
+      const destination =
+        picker.value !== 'all' ? picker.value : buckets.get(scope)?.includes(x) ? scope : 'all'
+      d.close()
+      if (destination !== scope || query.value) makeReturnPoint()
+      go(destination, true, x.id, true)
+      if (returnPoint) strip.scrollLeft = 0
+      focusSelected()
+    }
+    apply.onclick = () => {
+      if (!matches.length || !buckets.has(picker.value)) return
+      const id = picker.value
+      d.close()
+      if (id !== scope) {
+        makeReturnPoint()
+        go(id, true, '', true)
+        strip.scrollLeft = 0
+      }
+      query.value = keyword
+      filterInput()
+      if (keyword && matches[index]) locate(matches[index].id)
+      else focusSelected()
+    }
+    clear.onclick = () => {
+      input.value = ''
+      changeScope()
+    }
+    d.querySelector('.spotCancel').onclick = () => d.close()
+    d.querySelector('.expandScope').onclick = expand
+    picker.onchange = changeScope
+    list.addEventListener(
+      'scroll',
+      () => {
+        paintRows()
+        // 惯性滚动之后，键盘只操作视野内的结果。
+        if (!matches.length) return
+        const top = list.scrollTop,
+          bottom = top + list.clientHeight
+        if ((index + 1) * rowHeight <= top || index * rowHeight >= bottom) {
+          setIndex(Math.min(matches.length - 1, Math.ceil(top / rowHeight)))
+        }
+      },
+      { passive: true },
+    )
+    list.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY)) return
+      const row = e.target.closest('[data-row]')
+      if (row) setIndex(Number(row.dataset.row))
+    })
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (b) chooseMatch(Number(b.dataset.i ?? b.dataset.open), b.hasAttribute('data-open'))
+    })
+    input.addEventListener('compositionstart', () => {
+      composing = true
+    })
+    input.addEventListener('compositionend', () => {
+      composing = false
+      render()
+    })
+    input.addEventListener('input', (e) => {
+      if (!composing && !e.isComposing) render()
+    })
+    d.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.isComposing || composing || e.keyCode === 229) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        expand()
+        return
+      }
+      if (e.key === 'Escape' && e.target !== picker) {
+        e.preventDefault()
+        d.close()
+        return
+      }
+      if (e.target !== input) return
+      const page = Math.max(1, Math.floor(list.clientHeight / rowHeight))
+      const moves = { ArrowUp: -1, ArrowDown: 1, PageUp: -page, PageDown: page }
+      if (Object.hasOwn(moves, e.key) && matches.length) {
+        e.preventDefault()
+        const next = index + moves[e.key]
+        moveTo(e.key.startsWith('Page') ? Math.min(matches.length - 1, Math.max(0, next)) : next)
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        chooseMatch(index, e.ctrlKey || e.metaKey)
+      }
+    })
+    d.addEventListener('click', (e) => {
+      if (e.target === d) d.close()
+    })
+    function sizeToKeyboard() {
+      const height = viewport?.height || innerHeight
+      d.style.setProperty('--viewHeight', height + 'px')
+      d.style.setProperty('--viewTop', (viewport?.offsetTop || 0) + 'px')
+      d.classList.toggle('shortFinder', height < 455)
+      d.classList.toggle('tinyFinder', height < 230)
+    }
+    const update = () => {
+      if (d.open) {
+        syncOptions(picker.value)
+        render(true)
+      }
+    }
+    updateFinder = update
+    d.addEventListener('close', () => {
+      if (updateFinder === update) updateFinder = null
+      viewport?.removeEventListener('resize', sizeToKeyboard)
+      viewport?.removeEventListener('scroll', sizeToKeyboard)
+      d.remove()
+    })
+    viewport?.addEventListener('resize', sizeToKeyboard)
+    viewport?.addEventListener('scroll', sizeToKeyboard)
+    sizeToKeyboard()
+    syncOptions(local ? scope : 'all')
+    d.showModal()
+    render()
+    input.focus()
+    input.select()
+  }
+
+  function focusSearch() {
+    query.focus()
+    query.select()
+  }
+  function filterInput() {
+    cancelAnimationFrame(frame)
+    if (query.value && !searchOrigin) searchOrigin = { id: anchorId() }
+    const restore = !query.value && searchOrigin
+    if (restore) searchOrigin = null
+    draw(true, restore?.id || anchorId())
+  }
   function clearSearch() {
     query.value = ''
-    draw(true)
-    focusSearch()
+    filterInput()
+    if (!touchScreen.matches) query.focus()
+    else query.blur()
+  }
+
+  const shortLandscape = matchMedia('(orientation:landscape) and (max-height:540px)')
+  const touchScreen = matchMedia('(pointer:coarse)')
+  function scopeButton() {
+    const b = $('#scope'),
+      name = scopeName()
+    b.title = name + ' · 选择分组'
+    b.setAttribute('aria-label', '选择分组，当前为' + name)
+    b.innerHTML = icon('layers') + '<span class="cut">' + esc(name) + '</span>' + icon('down')
+    updateSearchEntry()
+  }
+  function updateSearchEntry() {
+    const local = scope !== 'all' && !batch
+    const small = touchScreen.matches || innerWidth <= 800 || shortLandscape.matches
+    $('#scope').setAttribute('aria-haspopup', small ? 'dialog' : 'true')
+    const shortcut = $('#shortcut')
+    shortcut.title = small ? '搜索全部分组' : '全局搜索 · ' + text('search.idle')
+    shortcut.textContent = small ? '全局' : /Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
+    shortcut.setAttribute('aria-label', small ? '全局搜索' : shortcut.textContent + ' 全局搜索')
+    shortcut.hidden = batch || !!query.value || (small && !local)
+    query.placeholder = small
+      ? local
+        ? '搜本组'
+        : '搜索书签'
+      : innerWidth < 1050
+        ? '搜索书签'
+        : text('search.placeholder')
+    query.setAttribute('aria-label', batch ? '筛选当前列表' : local ? '在当前分组搜索' : '搜索全部书签')
+    if (batch) query.removeAttribute('aria-haspopup')
+    else query.setAttribute('aria-haspopup', 'dialog')
   }
   function chooseScope(anchor) {
-    if (matchMedia('(max-width:800px)').matches) {
-      dialog('选择分组', '<div class="stack">' + choices().map(navItem).join('') + '</div>', '', null, {
+    const list = choices()
+    const content = list.map((g) => navItem(g, true)).join('')
+    if (!touchScreen.matches && innerWidth > 800 && !shortLandscape.matches) return menu(anchor, content)
+    const filter =
+      list.length > 7
+        ? `<label class="groupFind">${icon('search')}<input type="search" autocomplete="off" placeholder="搜索分组或拼音" aria-label="搜索分组" enterkeyhint="search"></label>`
+        : ''
+    const back = $('#returnGroup')
+    dialog(
+      '选择分组',
+      `${filter}${back ? '<button type="button" class="returnScope">' + icon('left') + esc(back.textContent) + '</button>' : ''}<div class="stack" id="groupOptions">${content}</div><p id="groupEmpty" role="status" hidden>没有匹配的分组</p>`,
+      '',
+      null,
+      {
         left: admin
           ? button('groups', '整理', 'edit') + button('newGroup', '新增分组', 'add', 'primary')
-          : button('help', '使用提示', 'keyboard'),
-      })
-    } else menu(anchor, choices().map(navItem).join(''))
+          : '',
+        after: () => anchor.setAttribute('aria-expanded', 'false'),
+      },
+    )
+    anchor.setAttribute('aria-expanded', 'true')
+    panel.classList.add('groupSheet')
+    if (back)
+      $('.returnScope').onclick = () => {
+        panel.close()
+        back.click()
+      }
+    const options = $('#groupOptions')
+    const activeOption = options.querySelector('[aria-current]')
+    if (activeOption)
+      options.scrollTop = activeOption.offsetTop - (options.clientHeight - activeOption.offsetHeight) / 2
+    if (!filter) return
+    const input = $('.groupFind input')
+    const indexes = list.map((g) => searchIndex(g.name))
+    input.oninput = () => {
+      const q = norm(input.value),
+        short = compact(q)
+      let count = 0
+      for (const [i, el] of Array.from(options.children).entries()) {
+        el.hidden = !matchesGroup(indexes[i], q, short)
+        if (!el.hidden) count++
+      }
+      options.scrollTop = 0
+      $('#groupEmpty').hidden = count !== 0
+      $('.returnScope')?.toggleAttribute('hidden', !!q)
+    }
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault()
+        options.querySelector('button:not([hidden])')?.click()
+      }
+    }
+  }
+  function jumpToPage() {
+    if (!directory || batch) return
+    const pages = Math.ceil(visible.length / launchCapacity)
+    const page = launchPage + 1
+    const digits = Array.from(
+      { length: Math.min(7, pages) },
+      (_, i) => Math.max(1, Math.min(page - 3, pages - 6)) + i,
+    )
+    dialog(
+      '跳转到页',
+      field(
+        'page',
+        '页码 · 共 ' + pages + ' 页',
+        page,
+        'inputmode="numeric" min="1" max="' + pages + '" required',
+        'number',
+      ) +
+        `<div class="jumpChoices">${digits.map((n) => `<button type="button" data-jump="${n}" aria-current="${n === page}">${n}</button>`).join('')}</div>`,
+      '跳转',
+      (data) => jump(Number(data.get('page'))),
+    )
+    function jump(n) {
+      if (pages !== Math.ceil(visible.length / launchCapacity)) {
+        panel.close()
+        notify('页面布局已更新，请重新选择页码')
+        return
+      }
+      panel.close()
+      launchTurn(n - 1 - launchPage)
+    }
+    $('.jumpChoices').onclick = (e) => {
+      const b = e.target.closest('[data-jump]')
+      if (b) jump(+b.dataset.jump)
+    }
+    $('[name=page]').onclick = (e) => e.target.select()
+  }
+
+  function openBook(x) {
+    if (!x?.href) return notify('链接格式无效，请联系管理员编辑')
+    window.open(x.href, '_blank', 'noopener,noreferrer')
   }
   async function copy(x) {
     try {
@@ -2585,23 +4820,22 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   // 唱片封面由固定的站点标识生成，不请求外部图片，也不增加数据库字段。
   const deck = $('#deck'),
     stage = $('#stage'),
-    rail = $('#rail'),
-    play = $('#play')
+    rail = $('#rail')
   const vinylPalette = [
-    '#ff5428',
-    '#293326',
-    '#4233c6',
-    '#7965e4',
-    '#d33276',
-    '#c92239',
-    '#232126',
-    '#07835e',
-    '#306dc2',
-    '#ed652c',
-    '#702777',
-    '#046071',
+    '#e85a34',
+    '#39424b',
+    '#5149bb',
+    '#7662be',
+    '#ce447a',
+    '#c73449',
+    '#252630',
+    '#0d866e',
+    '#316db8',
+    '#c7682f',
+    '#8c437d',
+    '#126f82',
   ]
-  const coverCache = new WeakMap()
+  let iconsDirty = false
   let directory = get(CACHE + '-view') === 'list',
     currentId = '',
     trackIndex = 0,
@@ -2613,438 +4847,1672 @@ const ADMIN_EMAIL = "2565667747@qq.com";
   const slotMap = new Map()
   function vinylSeed(x) {
     let h = 13
-    for (const c of x.host + '|' + x.id) h = (Math.imul(31, h) + c.charCodeAt(0)) >>> 0
+    for (const c of (x.host || x.title).toLowerCase().replace(/^www\./, ''))
+      h = (Math.imul(31, h) + c.charCodeAt(0)) >>> 0
     return h
   }
+  const knownColors = {
+    'youtube.com': 5,
+    'douyin.com': 6,
+    'weixin.qq.com': 7,
+    'zh.wikipedia.org': 6,
+    'figma.com': 0,
+    'notion.so': 1,
+    'github.com': 2,
+    'chatgpt.com': 7,
+    'translate.google.com': 8,
+    'xiaohongshu.com': 5,
+    'bilibili.com': 4,
+    'feishu.cn': 3,
+
+    'zhihu.com': 8,
+  }
   function vinylColor(x) {
-    const known = {
-      'zh.wikipedia.org': 6,
-      'figma.com': 0,
-      'notion.so': 1,
-      'github.com': 2,
-      'chatgpt.com': 7,
-      'translate.google.com': 8,
-      'xiaohongshu.com': 5,
-      'bilibili.com': 4,
-      'feishu.cn': 3,
-      'youtube.com': 6,
-      'zhihu.com': 8,
-    }
-    return vinylPalette[Object.hasOwn(known, x.host) ? known[x.host] : vinylSeed(x) % vinylPalette.length]
+    return vinylPalette[
+      Object.hasOwn(knownColors, x.host) ? knownColors[x.host] : vinylSeed(x) % vinylPalette.length
+    ]
+  }
+  // 双层光场交替淡入，只在选片稳定后改变背景，避免滚动时持续重绘。
+  let lightTimer,
+    lit = '',
+    layer = 0
+  function lightTrack(tone) {
+    clearTimeout(lightTimer)
+    lightTimer = setTimeout(
+      () => {
+        if (wheelFrame || swipe?.moved || lit === tone) return
+        lit = tone
+        const layers = $('#ambient').children
+        layers[layer].classList.remove('on')
+        layer = 1 - layer
+        if (tone) {
+          layers[layer].style.setProperty('--tint', tone)
+          layers[layer].classList.add('on')
+        }
+      },
+      motion.matches ? 0 : 110,
+    )
   }
   function sleeve(x) {
-    if (coverCache.has(x)) return coverCache.get(x)
-    const h = vinylSeed(x),
-      kind = h % 6,
-      turn = 4 + ((h >> 8) & 7)
-    const curves = Array.from({ length: 29 }, (_, i) => {
-      const angle = turn * i + (h % 180)
-      let shape, rotation=angle, shift=13
-      if(kind===0){shape=`<ellipse rx="${64+i*.8}" ry="${30+i*.7}"/>`;shift=22}
-      else if(kind===1){shape=`<rect x="-76" y="-48" width="152" height="96" rx="${12+i*.7}"/>`;shift=0}
-      else if(kind===2){shape=`<path d="M -92 0 Q -48 ${-70+i*3} 0 0 T 92 0"/>`;rotation=i*6;shift=0}
-      else if(kind===3){shape=`<path d="M 0 -94 Q ${40+i} -35 0 0 Q ${-40-i} 35 0 94 Q ${40+i} 35 0 0 Q ${-40-i} -35 0 -94Z"/>`;rotation=i*6.2;shift=0}
-      else if(kind===4){shape=`<ellipse rx="${35+i*2}" ry="${27+i*1.8}"/>`;rotation=i*8;shift=12}
-      else {shape=`<path d="M -85 ${i*5-70} L 85 ${70-i*5} M ${i*5-70} -85 L ${70-i*5} 85"/>`;rotation=h%90;shift=0}
-      return `<g transform="rotate(${rotation}) translate(${shift} 0)">${shape}</g>`
-    }).join('')
-    const s =
-      '<strong dir="auto" class="' +
-      (Array.from(x.title).length > 12 ? 'long' : '') +
-      '">' +
-      highlight(x, '').title +
-      '</strong>' +
-      '<svg aria-hidden="true" viewBox="0 0 226 226" fill="none" stroke="currentColor" stroke-width="1.12"><g transform="translate(113 113)">' +
-      curves +
-      '</g></svg>' + logo(x) + '<span class="coverDesc">'+esc(x.description||'')+'</span>' +
-      '<div class="sleeveFoot">' +
-      (x.is_pinned ? icon('star') : '') +
-      '<span class="cut">' +
-      esc(x.host) +
-      '</span></div>'
-    coverCache.set(x, s)
-    return s
+    const seed = vinylSeed(x)
+    return `<strong class="cut" dir="auto">${esc(x.title)}</strong>${x.is_pinned ? icon('star') : ''}
+      <span class="press" aria-hidden="true" style="--angle:${(seed % 90) + 8}deg"></span>
+      ${logo(x)}<span class="coverDesc cut">${esc(x.description || x.names[0] || '')}</span>
+      <span class="sleeveFoot cut">${esc(x.host)}</span>`
   }
-  let viewMotion = null, viewMotionToggle=false;
-  async function switchView() {
-    if (batch || viewMotion) return;
-    hideMenu();
-    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(directory && !reduce && !results.hidden){
-      // Synchronize the covered deck before revealing it, without moving the overlay.
-      viewMotionToggle=true;try{renderDeck(false)}finally{viewMotionToggle=false;}
-      viewMotion=results.animate([{transform:'translateY(0)'},{transform:'translateY(100%)'}],{duration:380,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
-      try{await viewMotion.finished}catch{}
-      directory=false;
-      save(CACHE+'-view','deck');
-      viewMotionToggle=true;try{draw(false)}finally{viewMotionToggle=false;}
-      viewMotion.cancel();viewMotion=null;
-    }else{
-      directory=!directory;
-      save(CACHE+'-view',directory?'list':'deck');
-      viewMotionToggle=true;try{draw(false)}finally{viewMotionToggle=false;}
-      if(directory&&!reduce&&!results.hidden){
-        viewMotion=results.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
-        const motion=viewMotion;
-        motion.finished.catch(()=>{}).finally(()=>{motion.cancel();if(viewMotion===motion)viewMotion=null});
-      }
+  // 启动台保持独立的遮盖层。切换分组只更新前景，回落前再同步底层。
+  let viewMotion = null
+  function cancelView() {
+    gesture = null
+    clearSlides()
+    results.style.removeProperty('transform')
+    viewMotion?.cancel()
+    viewMotion = null
+  }
+  function commitLaunch() {
+    if (pendingTrack !== currentId) {
+      currentId = pendingTrack
+      iconsDirty = true
     }
-    scroller.scrollTop=0;
+    syncDeck(false)
   }
-  function revealInStrip(button) {
-    const box = button.parentElement,
-      a = button.getBoundingClientRect(),
+  function beginLaunch() {
+    if (wheelFrame) settleFlow()
+    dockUpdate(null)
+    pendingTrack = currentId
+    directory = true
+    draw(false)
+  }
+  function switchView() {
+    if (batch || busy || gesture?.axis) return
+    hideMenu()
+    if (viewMotion) {
+      const progress =
+        1 -
+        (results.getBoundingClientRect().top - scroller.getBoundingClientRect().top) /
+          Math.max(1, results.offsetHeight)
+      const open = viewMotion.playbackRate < 0
+      viewMotion.cancel()
+      viewMotion = null
+      if (!open) commitLaunch()
+      settleLaunch(open, Math.min(1, Math.max(0, progress)))
+      return
+    }
+    const opening = !directory
+    if (opening) beginLaunch()
+    else commitLaunch()
+    settleLaunch(opening, opening ? 0 : 1)
+  }
+  function settleLaunch(opening, progress) {
+    results.style.removeProperty('transform')
+    const finish = (open) => {
+      if (!open) commitLaunch()
+      directory = open
+      save(CACHE + '-view', open ? 'list' : 'deck')
+      if (!open) draw(false)
+      if (!lastTouch) $('#viewDock [aria-pressed=true]')?.focus({ preventScroll: true })
+    }
+    const span = Math.abs(Number(opening) - progress)
+    if (motion.matches || span < 0.002) return finish(opening)
+    const start = opening ? progress : 0,
+      end = opening ? 1 : progress
+    const anim = results.animate(
+      [
+        { transform: 'translateY(' + (1 - start) * 100 + '%)' },
+        { transform: 'translateY(' + (1 - end) * 100 + '%)' },
+      ],
+      {
+        duration: Math.max(135, 365 * Math.sqrt(span)),
+        easing: opening ? 'cubic-bezier(.23,.78,.24,1)' : 'cubic-bezier(.68,0,.78,.27)',
+        fill: 'both',
+      },
+    )
+    viewMotion = anim
+    if (!opening) {
+      anim.currentTime = anim.effect.getTiming().duration
+      anim.reverse()
+    }
+    anim.onfinish = () => {
+      if (viewMotion !== anim) return
+      const open = anim.playbackRate > 0
+      viewMotion = null
+      finish(open)
+      anim.cancel()
+    }
+  }
+  function revealInStrip(btn, box = btn.parentElement, instant = false) {
+    if (!box || box.scrollWidth <= box.clientWidth) return
+    const a = btn.getBoundingClientRect(),
       b = box.getBoundingClientRect()
-    const delta = a.left < b.left + 12 ? a.left-b.left-12 : a.right > b.right-12 ? a.right-b.right+12 : 0
-    if(delta) box.scrollBy({left:delta,behavior:'smooth'})
+    const padding = box === rail ? parseFloat(getComputedStyle(rail).paddingInlineStart) : 14
+    const delta =
+      a.left < b.left + padding - 0.5
+        ? a.left - b.left - padding
+        : a.right > b.right - padding + 0.5
+          ? a.right - b.right + padding
+          : 0
+    if (delta)
+      box.scrollBy({
+        left: delta,
+        behavior: instant || motion.matches || Math.abs(delta) > box.clientWidth * 0.7 ? 'instant' : 'smooth',
+      })
   }
   function renderDeck(reset) {
     const dock = $('#viewDock')
-    const mode = directory || batch ? 'list' : 'deck'
-    const idx = ['deck','list'].indexOf(mode)
-    dock.style.setProperty('--slide',idx*100+'px')
-    dock.style.setProperty('--index',idx)
-    for(const b of dock.children){b.setAttribute('aria-pressed',String(b.dataset.id===mode));b.disabled=batch}
-    const toggle = $('#switch')
-    toggle.innerHTML =
-      icon(directory ? 'book' : 'all') + '<span>' + (directory ? '唱片架' : '卡片') + '</span>'
-    toggle.title = toggle.ariaLabel = directory ? '显示唱片架（V）' : '显示卡片（V）'
-    toggle.disabled = batch
-    // Keep the underlying deck and its geometry frozen while the overlay is open.
-    const freezeDeck = directory && !batch && !viewMotionToggle && playlist.length > 0;
-    if (!freezeDeck) deck.hidden = batch || !ready || !visible.length
-    deck.inert = directory && !batch
-    const listing=directory||batch
-    document.body.classList.toggle('rack',!listing)
-    document.body.classList.toggle('launchpad',directory&&!batch)
-    document.body.classList.toggle('batchView',batch)
-    $('#banner').hidden=!listing
-    results.hidden=!deck.hidden && !directory
-    if(freezeDeck)return;
-    if(!reset && !deck.hidden && playlist.length && playlist.length===visible.length && visible.every(x=>trackMap.has(x.id)) && viewMotionToggle){return}
-    swipe = null
-    wheelTotal=0;cancelAnimationFrame(wheelFrame);wheelFrame=0;flowPos=flowTarget=0;flowLast=0
-    stage.classList.remove('dragging')
-    stage.style.removeProperty('--dx')
-    if (deck.hidden) {
-      if(reset) {currentId='';trackIndex=0}
-      playlist = []
-      trackMap.clear()
-      slotMap.clear()
-      rail.replaceChildren()
-      stage.replaceChildren()
+    dock.style.setProperty('--index', Number(directory))
+    for (const b of dock.children)
+      b.setAttribute('aria-pressed', String(b.dataset.id === (directory ? 'list' : 'deck')))
+    deck.inert = directory || batch
+    document.body.classList.toggle('launchpad', directory && !batch)
+    document.body.classList.toggle('batchView', batch)
+    results.hidden = !batch && !directory && visible.length > 0
+    if (batch) {
+      deck.hidden = true
       return
     }
-    playlist = Array.from(sections.values()).flatMap((s) => s.rows)
-    if (!playlist.length) playlist = visible
+    if (directory) {
+      // 刷新后直接进入启动台时，初始化一次底层唱片和环境光。此后保持到收起。
+      if (deck.hidden && ready && visible.length && !playlist.length) {
+        currentId = pendingTrack
+        syncDeck(true)
+      }
+      return
+    }
+    syncDeck(reset)
+  }
+  function syncDeck(reset) {
+    deck.hidden = !ready || !visible.length
+    if (!reset && !iconsDirty && playlist.length === visible.length) {
+      if (playlist === visible || visible.every((x, i) => playlist[i] === x)) return
+      // 变更在已挂载的窗口之外时，不重建唱片和 Dock，保留滚动与焦点。
+      if (
+        !deck.hidden &&
+        railStart >= 0 &&
+        visible.every(
+          (x, i) =>
+            playlist[i].id === x.id &&
+            (playlist[i] === x || ((i < railStart || i >= railEnd) && !slotMap.has(x.id))),
+        )
+      ) {
+        playlist = visible
+        return
+      }
+    }
+    iconsDirty = false
+    swipe = null
+    resetWheel()
+    stage.classList.remove('dragging')
+    playlist = visible
     trackMap = new Map(playlist.map((x, i) => [x.id, i]))
-    trackIndex = reset ? 0 : (trackMap.get(currentId) ?? Math.min(trackIndex, playlist.length - 1))
+    trackIndex = trackMap.get(currentId) ?? 0
     railStart = -1
     slotMap.clear()
+    rail.replaceChildren()
     stage.replaceChildren()
-    $('#playbar [data-do=prev]').innerHTML = icon('prev')
-    $('#playbar [data-do=forward]').innerHTML = icon('forward')
-    $('#deckMenu').innerHTML = icon('more')
-    $('#playbar [data-do=prev]').disabled = $('#playbar [data-do=forward]').disabled = playlist.length < 2
-    flowPos=flowTarget=trackIndex; paintTrack(); placeFlow()
-
+    flowPos = flowTarget = trackIndex
+    if (deck.hidden) {
+      currentId = ''
+      lightTrack('')
+      return
+    }
+    paintTrack()
+    revealInStrip(rail.querySelector('[aria-current]'), rail, true)
   }
-  // 仅维护中心和相邻各四张封面。快速翻动不会为整个收藏集创建 SVG。
+  const wrap = (i) => ((i % playlist.length) + playlist.length) % playlist.length
+  const circular = () => playlist.length >= 3
   function paintTrack() {
     const l = playlist.length,
       x = playlist[trackIndex]
     if (!x) return
     currentId = x.id
-    stage.style.setProperty('--ambient',vinylColor(x))
-    deck.style.setProperty('--track-accent',vinylColor(x))
     const active = new Set()
-    for (let d = -Math.min(5, Math.floor((l - 1) / 2)); d <= Math.min(5, Math.floor(l / 2)); d++) {
-      const item = playlist[(trackIndex + d + l) % l]
+    for (
+      let d = -Math.min(5, l === 2 ? 1 : Math.floor((l - 1) / 2));
+      d <= Math.min(5, Math.floor(l / 2));
+      d++
+    ) {
+      const j = trackIndex + d
+      if (!circular() && (j < 0 || j >= l)) continue
+      const item = playlist[wrap(j)]
       active.add(item.id)
       let tile = slotMap.get(item.id)
-      const entering = !tile
       if (!tile) {
         tile = document.createElement('button')
-        tile.className = 'sleeve'
         tile.type = 'button'
+        tile.className = 'sleeve'
         tile.tabIndex = -1
         tile.dataset.slot = item.id
-        tile.setAttribute('aria-label', item.title)
+
         tile.style.setProperty('--color', vinylColor(item))
         tile.innerHTML = sleeve(item)
         slotMap.set(item.id, tile)
         stage.append(tile)
       }
-      const a = Math.abs(d)
-      const oldPos = Number(tile.style.getPropertyValue('--n'))
-      const jump = !entering && Math.abs(oldPos-d)>4
-      tile.classList.toggle('teleport',jump || entering)
-      tile.classList.toggle('buffer', a >= 5)
       tile.classList.toggle('right', d > 0)
-      tile.classList.toggle('left', d < 0)
-      tile.style.setProperty('--n', d)
-      tile.style.setProperty('--a', a)
-      tile.style.setProperty('--r', Math.sign(d))
-      tile.style.zIndex = 10 - a
-      tile.setAttribute('aria-current', String(!d))
-      tile.title = d ? item.title : '打开 ' + item.title
+      if (tile.getAttribute('aria-current') !== String(!d)) {
+        tile.setAttribute('aria-current', String(!d))
+        tile.title = d ? item.title : '打开 ' + item.title
+      }
     }
-    for (const [id, el] of slotMap)
+    for (const [id, node] of slotMap)
       if (!active.has(id)) {
         slotMap.delete(id)
-        el.style.pointerEvents='none'
-        el.remove()
+        node.remove()
       }
-    play.innerHTML = '<span class="cut">' + esc(x.title) + '</span>' + icon('open')
-    play.title = x.title + ' · ' + x.host
-    if (x.href) {
-      play.href = x.href
-      play.dataset.visit = x.id
-      delete play.dataset.do
-    } else {
-      play.removeAttribute('href')
-      delete play.dataset.visit
-      play.dataset.do = 'invalid'
-    }
-    $('#deckMenu').dataset.id = x.id
-    $('#position').textContent = String(trackIndex + 1).padStart(2, '0') + ' / ' + String(l).padStart(2, '0')
-    $('#track').textContent = x.description || x.host
-    $('#track').title = x.description || x.host
-    if (
-      (trackIndex < railStart + 4 && railStart > 0) ||
-      (trackIndex >= railEnd - 4 && railEnd < l) ||
-      railStart < 0
-    ) {
-      railStart = Math.max(0, Math.min(trackIndex - 22, l - 45))
-      railEnd = Math.min(l, railStart + 45)
-      rail.innerHTML = playlist
-        .slice(railStart, railEnd)
-        .map(
-          (b) =>
-            '<button data-do="cue" data-id="' +
-            esc(b.id) +
-            '" aria-label="选择 ' +
-            esc(b.title) +
-            '" title="' +
-            esc(b.title) +
-            '">' +
-            logo(b) +
-            '</button>',
-        )
-        .join('')
-    }
+    const restoreFocus = rail.contains(document.activeElement)
+    if (trackIndex < railStart || trackIndex >= railEnd || railStart < 0) fillRail(trackIndex)
     rail.querySelector('[aria-current]')?.removeAttribute('aria-current')
     const target = rail.children[trackIndex - railStart]
     target.setAttribute('aria-current', 'true')
-    for(const b of rail.children){if(!b.dataset.label){b.dataset.label=b.title||bookMap.get(b.dataset.id)?.title||'';b.removeAttribute('title')}}
-    if(dockPointer!==null) dockUpdate(dockPointer)
-    if(!wheelFrame) revealInStrip(target)
+    setDockFocus(target, restoreFocus)
     placeFlow()
+    if (!wheelFrame && !swipe?.moved) announceTrack()
+  }
+  const railSize = 80
+  function setDockFocus(target, moveFocus) {
+    if (!target) return
+    const previous = rail.querySelector('[tabindex="0"]')
+    if (previous !== target) {
+      if (previous) previous.tabIndex = -1
+      target.tabIndex = 0
+    }
+    if (moveFocus && document.activeElement !== target) target.focus({ preventScroll: true })
+  }
+  function visibleDockFocus(restoreFocus) {
+    const first = rail.firstElementChild
+    if (!first) return
+    const pitch = first.nextElementSibling?.offsetLeft - first.offsetLeft || first.offsetWidth
+    const pad = Math.min(first.offsetLeft, parseFloat(getComputedStyle(rail).paddingInlineStart))
+    const left = rail.scrollLeft + pad - 0.5,
+      right = rail.scrollLeft + rail.clientWidth - pad + 0.5
+    const low = Math.max(0, Math.ceil((left - first.offsetLeft) / pitch))
+    const high = Math.min(
+      rail.children.length - 1,
+      Math.floor((right - first.offsetLeft - first.offsetWidth) / pitch),
+    )
+    const index = Math.max(low, Math.min(high, trackIndex - railStart))
+    setDockFocus(rail.children[index], restoreFocus)
+  }
+  function fillRail(index) {
+    const size = railSize
+    railStart = Math.max(0, Math.min(index - size / 2, playlist.length - size))
+    railEnd = Math.min(playlist.length, railStart + size)
+    rail.innerHTML = playlist
+      .slice(railStart, railEnd)
+      .map(
+        (x) =>
+          `<button tabindex="${x.id === currentId ? 0 : -1}" data-do="cue" data-id="${esc(x.id)}" data-label="${esc(x.title)}" aria-label="选择 ${esc(x.title)}" ${x.id === currentId ? 'aria-current="true"' : ''}>${logo(x)}</button>`,
+      )
+      .join('')
+    if (dockPointer !== null) dockUpdate(dockPointer)
+  }
+  function announceTrack() {
+    const x = playlist[trackIndex]
+    if (!x) return
+    lightTrack(vinylColor(x))
+    $('#track').textContent = x.title + '，第 ' + (trackIndex + 1) + ' 张，共 ' + playlist.length + ' 张'
+    const target = rail.querySelector('[aria-current]')
+    if (target) revealInStrip(target, rail)
   }
   function step(n) {
-    if(deck.hidden||busy||playlist.length<2)return;
-    flowTarget+=n; startFlow();
+    if (deck.hidden || directory || busy || playlist.length < 2) return
+    if (wheelFrame && (flowTarget - flowPos) * n < 0) flowTarget = Math.round(flowPos)
+    flowTarget = circular() ? flowTarget + n : wrap(Math.round(flowTarget) + n)
+    startFlow()
   }
-  function setTrack(id) {
-    if(deck.hidden||busy||!trackMap.has(id))return;
-    hideMenu();const l=playlist.length;let d=trackMap.get(id)-((Math.round(flowTarget)%l+l)%l);
-    if(d>l/2)d-=l;if(d< -l/2)d+=l;
-    flowTarget=Math.round(flowTarget)+d;startFlow();
+  function setTrack(id, instant = false) {
+    if (deck.hidden || directory || busy || !trackMap.has(id)) return
+    hideMenu()
+    let d = trackMap.get(id) - wrap(Math.round(flowPos)),
+      l = playlist.length
+    if (circular() && Math.abs(d) > l / 2) d -= Math.sign(d) * l
+    flowTarget = Math.round(flowPos) + d
+    if (instant || motion.matches) return settleFlow()
+    // 远距离定位只展示目标附近的滑行，避免几十张封面连续闪过。
+    velocity = 0
+    if (Math.abs(d) > 6) {
+      flowPos = flowTarget - Math.sign(d) * 2.25
+      trackIndex = wrap(Math.round(flowPos))
+      paintTrack()
+    }
+    startFlow()
   }
-  function placeFlow(){
-    const l=playlist.length;if(!l)return;
-    const base=Math.round(flowPos), fraction=flowPos-base;
-    for(const [id,tile] of slotMap){
-      let d=trackMap.get(id)-((base%l+l)%l);
-      if(d>Math.floor(l/2))d-=l;if(d< -Math.floor((l-1)/2))d+=l;
-      d-=fraction;const a=Math.abs(d);
-      tile.style.setProperty('--n',d);tile.style.setProperty('--a',a);
-      tile.style.setProperty('--r',Math.max(-1,Math.min(1,d)));
-      tile.style.setProperty('--flowOpacity',Math.max(0,Math.min(1,(4.7-a)/.8)));
-      tile.style.zIndex=String(1000-Math.round(a*100));
-      tile.classList.toggle('buffer',a>4.4);
+  function placeFlow() {
+    const l = playlist.length
+    if (!l) return
+    const base = Math.round(flowPos),
+      fraction = flowPos - base,
+      origin = wrap(base),
+      bias = l === 4 ? 0.5 : 0,
+      loop = circular()
+    for (const [id, tile] of slotMap) {
+      let d = trackMap.get(id) - origin - fraction
+      // 四张时，最远一张停在右侧。把换边点移到两张之间，在换边之前淡出。
+      if (loop && Math.abs(d - bias) > l / 2) d -= Math.sign(d - bias) * l
+      const a = Math.abs(d),
+        r = Math.min(1, Math.max(-1, d))
+      // 只在中心附近转动封套，外侧压低景深，快速翻页时避免闪烁。
+      tile.style.transform = `translate3d(${-50 + d * 69 + r * 9}%,-50%,${-a * 100}px) rotateY(${-r * 41}deg)`
+      const opacity = Math.min(
+        1,
+        Math.max(0, Math.min((4.75 - a) / 0.78, loop ? (l / 2 - Math.abs(d - bias)) * 2.5 : 1)),
+      )
+      const depth = Math.min(4, Math.round(a))
+      if (tile.dataset.depth !== String(depth)) tile.dataset.depth = depth
+      tile.style.opacity = opacity
+      tile.style.pointerEvents = opacity < 0.3 ? 'none' : ''
+      tile.style.zIndex = String(700 - Math.round(a * 100))
     }
   }
-  function startFlow(){if(!wheelFrame){flowLast=0;wheelFrame=requestAnimationFrame(drainWheel)}}
+  let velocity = 0,
+    wheelTotal = 0,
+    wheelFrame = 0,
+    flowPos = 0,
+    flowTarget = 0,
+    flowLast = 0,
+    lastWheel = 0
+  function resetWheel() {
+    cancelAnimationFrame(wheelFrame)
+    velocity = wheelTotal = wheelFrame = flowLast = 0
+  }
+  function settleFlow() {
+    resetWheel()
+    if (!playlist.length) return
+    trackIndex = flowPos = flowTarget = wrap(Math.round(flowTarget))
+    paintTrack()
+  }
+  function startFlow() {
+    if (motion.matches) {
+      settleFlow()
+      return
+    }
+    if (!wheelFrame) {
+      flowLast = 0
+      wheelFrame = requestAnimationFrame(drainWheel)
+    }
+  }
+  function drainWheel(now) {
+    if (deck.hidden || !playlist.length || busy || directory) {
+      resetWheel()
+      return
+    }
+    const dt = flowLast ? Math.min(40, now - flowLast) : 16.7
+    flowLast = now
+    const delta = flowTarget - flowPos
+    // 临界阻尼的解析解，按实际帧间隔积分，反向输入先消除旧动量。
+    if (velocity * delta < 0) velocity = 0
+    const rate = 0.023,
+      decay = Math.exp(-rate * dt)
+    const force = rate * delta - velocity
+    const travel = delta - (delta + force * dt) * decay
+    const limit = 0.018 + Math.min(0.042, Math.abs(delta) * 0.001)
+    velocity = Math.sign(delta) * Math.min(limit, Math.abs((velocity + rate * force * dt) * decay))
+    flowPos += Math.sign(delta) * Math.min(Math.abs(delta), Math.abs(travel), limit * dt)
+    if (Math.abs(flowTarget - flowPos) < 0.009) flowPos = flowTarget
+    const idx = wrap(Math.round(flowPos))
+    if (idx !== trackIndex) {
+      trackIndex = idx
+      paintTrack()
+    } else placeFlow()
+    if (flowPos !== flowTarget) wheelFrame = requestAnimationFrame(drainWheel)
+    else {
+      velocity = wheelFrame = flowLast = 0
+      flowPos = flowTarget = trackIndex
+      announceTrack()
+    }
+  }
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      if (
+        e.defaultPrevented ||
+        directory ||
+        deck.hidden ||
+        $('dialog[open]') ||
+        !pop.hidden ||
+        e.ctrlKey ||
+        e.metaKey ||
+        busy ||
+        playlist.length < 2 ||
+        islandOpen()
+      )
+        return
+      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      if (
+        e.target.closest('header,#sidebar,#widgetIsland,#batch') ||
+        ((horizontal || e.shiftKey) && e.target.closest('#rail'))
+      )
+        return
+      const delta =
+        (horizontal ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? innerHeight : 1)
+      if (!delta) return
+      e.preventDefault()
+      if (e.timeStamp - lastWheel > 220 || Math.sign(wheelTotal) !== Math.sign(delta)) wheelTotal = 0
+      lastWheel = e.timeStamp
+      // 细粒度触控板累积位移。常规滚轮每一格独立，不残留到下一格。
+      const notch =
+        e.deltaMode === 1 || (e.deltaMode === 0 && !horizontal && [100, 120].includes(Math.abs(delta)))
+      if (notch) {
+        wheelTotal = 0
+        step(Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / 100)))
+        return
+      }
+      if (wheelFrame && delta * (flowTarget - flowPos) < 0) {
+        velocity = 0
+        flowTarget = Math.round(flowPos)
+      }
+      wheelTotal += delta
+      const n = Math.trunc(wheelTotal / 82)
+      if (n) {
+        wheelTotal -= n * 82
+        step(n)
+      }
+    },
+    { passive: false },
+  )
   stage.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-slot]')
     if (!btn || busy || Date.now() < ignoreUntil) return
-    if (btn.dataset.slot === currentId) play.click()
+    if (btn.dataset.slot === currentId) openBook(playlist[trackIndex])
     else setTrack(btn.dataset.slot)
     stage.focus({ preventScroll: true })
   })
   let ignoreUntil = 0
   stage.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || busy) return
-    ignoreUntil = 0
-    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    if (!e.isPrimary || e.button !== 0 || busy || playlist.length < 2 || viewMotion || directory) return
+    const braking = wheelFrame && (Math.abs(velocity) > 0.004 || Math.abs(flowTarget - flowPos) > 0.45)
+    ignoreUntil = braking ? Date.now() + 400 : 0
+    if (braking) {
+      flowTarget = Math.round(flowPos)
+      velocity = 0
+    }
+    swipe = {
+      braking,
+      lastX: e.clientX,
+      lastT: e.timeStamp,
+      speed: 0,
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      start: flowPos,
+      pitch: Math.max(90, $('.sleeve').offsetWidth * 0.72),
+      moved: false,
+    }
   })
   stage.addEventListener('pointermove', (e) => {
-    if (!swipe || e.pointerId !== swipe.id) return
+    if (!swipe || swipe.id !== e.pointerId) return
     const dx = e.clientX - swipe.x,
       dy = e.clientY - swipe.y
     if (!swipe.moved) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+      if (gesture?.id === e.pointerId || Math.abs(dx) < 8) return
+      if (Math.abs(dy) > Math.abs(dx) * 1.12) {
         swipe = null
-        ignoreUntil = Date.now() + 350
         return
       }
-      if (Math.abs(dx) < 8) return
-      try {
-        stage.setPointerCapture(e.pointerId)
-      } catch {}
-      stage.classList.add('dragging')
+      skipTap = true
+      stage.setPointerCapture(e.pointerId)
       swipe.moved = true
+      resetWheel()
+      swipe.start = flowPos
+      stage.classList.add('dragging')
     }
-    stage.style.setProperty('--dx', Math.max(-130, Math.min(130, dx * 0.65)) + 'px')
+    const elapsed = Math.max(5, e.timeStamp - swipe.lastT)
+    const speed = (swipe.lastX - e.clientX) / swipe.pitch / elapsed
+    swipe.speed = swipe.speed * speed > 0 ? swipe.speed * 0.35 + speed * 0.65 : speed
+    swipe.lastX = e.clientX
+    swipe.lastT = e.timeStamp
+    flowPos = swipe.start - dx / swipe.pitch
+    if (!circular()) flowPos = Math.max(0, Math.min(playlist.length - 1, flowPos))
+    const idx = wrap(Math.round(flowPos))
+    if (idx !== trackIndex) {
+      trackIndex = idx
+      paintTrack()
+    } else placeFlow()
   })
   function endSwipe(e) {
-    if (!swipe || swipe.id !== e.pointerId) return
-    const dx = e.clientX - swipe.x,
-      moved = swipe.moved
+    // 触屏从图标向舞台转移捕获时，子元素也会冒泡一次丢失捕获事件。
+    if (e.type === 'lostpointercapture' && e.target !== stage) return
+    if (!swipe || e.pointerId !== swipe.id) return
+    const { moved, start, x, speed, lastT, braking } = swipe
     swipe = null
+    if (!moved) {
+      if (braking) ignoreUntil = Date.now() + 250
+      return
+    }
+    ignoreUntil = Date.now() + 350
     stage.classList.remove('dragging')
-    stage.style.removeProperty('--dx')
-    if (moved) ignoreUntil = Date.now() + 350
-    if (e.type === 'pointerup' && moved && Math.abs(dx) > 27) step(dx < 0 ? 1 : -1)
+    const dx = e.clientX - x
+    velocity =
+      e.type === 'pointerup' && !motion.matches
+        ? Math.max(-0.018, Math.min(0.018, speed)) * Math.exp(-Math.max(0, e.timeStamp - lastT) / 60)
+        : 0
+    flowTarget = e.type === 'pointerup' ? Math.round(flowPos + velocity * 125) : Math.round(start)
+    if (e.type === 'pointerup' && Math.abs(dx) > 26 && flowTarget === Math.round(start))
+      flowTarget -= Math.sign(dx)
+    if (!circular()) flowTarget = Math.max(0, Math.min(playlist.length - 1, flowTarget))
+    startFlow()
   }
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    stage.addEventListener(name, endSwipe)
-
-  // 鼠标每格翻一张，触控板合并连续的小幅位移，保留浏览器缩放和弹窗滚动。
-  let wheelTotal=0,wheelFrame=0,flowPos=0,flowTarget=0,flowLast=0;
-  function drainWheel(now){
-    if(deck.hidden||!playlist.length||busy){wheelFrame=0;return}
-    const dt=flowLast?Math.min(40,now-flowLast):16.7;flowLast=now;
-    const delta=flowTarget-flowPos;
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Continuous, non-overshooting interpolation. Every wheel delta contributes to the target.
-    flowPos+=reduced?delta:Math.sign(delta)*Math.min(Math.abs(delta),Math.max(.045,Math.abs(delta)*(1-Math.exp(-dt/115))),dt*.018);
-    if(Math.abs(flowTarget-flowPos)<.015)flowPos=flowTarget;
-    const l=playlist.length,idx=((Math.round(flowPos)%l)+l)%l;
-    if(idx!==trackIndex){trackIndex=idx;paintTrack()}else placeFlow();
-    if(flowPos!==flowTarget){wheelFrame=requestAnimationFrame(drainWheel)}else{wheelFrame=0;flowLast=0;const target=rail.querySelector('[aria-current]');if(target)revealInStrip(target)}
+  for (const key of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    stage.addEventListener(key, endSwipe)
+  // Dock 的命中框保持不动，图标随指针距离放大。
+  const weights = new Float64Array(railSize)
+  const dockTip = $('#dockTip'),
+    dockValues = new WeakMap()
+  let lastDockFrame = 0,
+    dockPointer = null,
+    dockFrame = 0
+  function dockTick(now) {
+    const dt = Math.min(40, Math.max(1, now - lastDockFrame))
+    lastDockFrame = now
+    const blend = 1 - Math.exp(-dt / (dockPointer === null ? 68 : 43))
+    dockFrame = 0
+    const nodes = rail.children
+    if (!nodes.length || deck.hidden || directory || motion.matches) {
+      dockTip.hidden = true
+      for (const b of nodes) {
+        b.removeAttribute('style')
+        dockValues.delete(b)
+      }
+      return
+    }
+    const rect = rail.getBoundingClientRect(),
+      size = nodes[0].offsetWidth,
+      pitch = size + parseFloat(getComputedStyle(rail).columnGap)
+    const origin = nodes[0].getBoundingClientRect().left + size / 2
+    const pos =
+      dockPointer === null ? -100 : Math.max(0, Math.min(nodes.length - 1, (dockPointer - origin) / pitch))
+    // 高斯函数在五格之外的贡献小于一个像素的百万分之一。
+    weights.fill(0)
+    let total = 0
+    if (dockPointer !== null) {
+      const end = Math.min(nodes.length - 1, Math.floor(pos + 5))
+      for (let i = Math.max(0, Math.ceil(pos - 5)); i <= end; i++) {
+        const weight = Math.exp(-Math.pow((i - pos) / 1.18, 2))
+        weights[i] = weight
+        total += weight
+      }
+      total *= size * 0.48
+    }
+    // 边缘缺少邻居时，让新增宽度朝容器内部释放。
+    const center = origin + pos * pitch
+    const shift =
+      Math.max(0, total / 2 + size / 2 + 4 - (center - rect.left)) -
+      Math.max(0, total / 2 + size / 2 + 4 - (rect.right - center))
+    let offset = -total / 2 + (dockPointer === null ? 0 : shift),
+      moving = false
+    const closest = Math.round(pos)
+    dockTip.hidden = closest < 0 || closest >= nodes.length
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i],
+        w = weights[i],
+        extra = size * 0.48 * w
+      const v = dockValues.get(node) || [0, 0]
+      const target = offset + extra / 2
+      offset += extra
+      if (w < 0.0001 && Math.abs(target) < 0.001 && !dockValues.has(node)) continue
+      v[0] += (w - v[0]) * blend
+      v[1] += (target - v[1]) * blend
+      if (dockPointer === null && v[0] < 0.004 && Math.abs(v[1]) < 0.04) {
+        node.removeAttribute('style')
+        dockValues.delete(node)
+        continue
+      }
+      if (Math.abs(w - v[0]) > 0.004 || Math.abs(target - v[1]) > 0.04) moving = true
+      dockValues.set(node, v)
+      node.style.setProperty('--zoom', 1 + 0.48 * v[0])
+      node.style.setProperty('--lift', -5 * v[0] + 'px')
+      node.style.setProperty('--spread', v[1] + 'px')
+      node.style.zIndex = String(Math.round(w * 20))
+      if (i === closest) {
+        if (dockTip.textContent !== node.dataset.label) dockTip.textContent = node.dataset.label
+        dockTip.style.left = Math.max(96, Math.min(innerWidth - 96, origin + i * pitch + v[1])) + 'px'
+        dockTip.style.top = rect.bottom - size - 19 - (size * 0.48 + 5) * v[0] + 'px'
+      }
+    }
+    if (moving) dockFrame = requestAnimationFrame(dockTick)
   }
-  document.addEventListener('wheel',e=>{
-    if(directory||deck.hidden||document.querySelector('dialog[open]')||!pop.hidden||e.ctrlKey||e.metaKey||busy||playlist.length<2)return;
-    const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
-    if((horizontal||e.shiftKey)&&e.target.closest('#rail,#groups,#quick'))return;
-    const delta=(horizontal?e.deltaX:e.deltaY)*(e.deltaMode===1?18:e.deltaMode===2?innerHeight:1);
-    if(!delta)return;e.preventDefault();wheelTotal+=delta;
-    const n=Math.trunc(wheelTotal/85);if(n){wheelTotal-=n*85;flowTarget+=n;startFlow()}
-  },{passive:false,capture:true});
-  // Continuous distance-based magnification with fixed hit targets and eased motion.
-  const dockTip=document.createElement('div');dockTip.id='dockTip';dockTip.hidden=true;document.body.append(dockTip)
-  let dockPointer=null,dockFrame=0,dockValues=new WeakMap()
-  function dockTick(){
-    dockFrame=0;const nodes=[...rail.children];if(!nodes.length||deck.hidden){dockTip.hidden=true;return}
-    const rect=rail.getBoundingClientRect(), size=nodes[0].offsetWidth, pitch=size+parseFloat(getComputedStyle(rail).columnGap), origin=rect.left+nodes[0].offsetLeft-rail.scrollLeft+size/2
-    const pos=dockPointer===null?-100:(dockPointer-origin)/pitch
-    let moving=false,closest=null,near=Infinity
-    const weights=nodes.map((_,i)=>Math.exp(-Math.pow((i-pos)/1.25,2)))
-    const extra=weights.map(w=>size*.65*w), total=extra.reduce((a,b)=>a+b,0);let offset=-total/2
-    nodes.forEach((node,i)=>{const w=weights[i], target=[1+.65*w,-5*w,offset+extra[i]/2];offset+=extra[i];const v=dockValues.get(node)||[1,0,0];for(let k=0;k<3;k++){v[k]+=(target[k]-v[k])*.24;if(Math.abs(target[k]-v[k])>.008)moving=true}dockValues.set(node,v);node.style.setProperty('--zoom',v[0]);node.style.setProperty('--lift',v[1]+'px');node.style.setProperty('--spread',v[2]+'px');node.style.zIndex=String(Math.round(w*20));if(Math.abs(i-pos)<near){near=Math.abs(i-pos);closest=node}})
-    if(dockPointer!==null&&closest&&near<.8){const r=closest.querySelector('.logo').getBoundingClientRect();dockTip.textContent=closest.dataset.label;dockTip.style.left=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2))+'px';dockTip.style.top=(r.top-9)+'px';dockTip.hidden=false}else dockTip.hidden=true
-    if(moving)dockFrame=requestAnimationFrame(dockTick)
+  function dockUpdate(x) {
+    dockPointer = x
+    if (!dockFrame) {
+      lastDockFrame = performance.now() - 8
+      dockFrame = requestAnimationFrame(dockTick)
+    }
   }
-  function dockUpdate(x){dockPointer=x;if(!dockFrame)dockFrame=requestAnimationFrame(dockTick)}
-  rail.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)dockUpdate(e.clientX)})
-  rail.addEventListener('pointerleave',()=>dockUpdate(null));rail.addEventListener('focusout',()=>dockUpdate(null));rail.addEventListener('scroll',()=>{if(dockPointer!==null)dockUpdate(dockPointer)})
-  rail.addEventListener('click',e=>{const logo=e.target.closest('button')?.querySelector('.logo');if(logo){logo.classList.remove('dockBounce');void logo.offsetWidth;logo.classList.add('dockBounce')}})
-  function quickLook(){const x=bookMap.get(document.activeElement.closest('[data-book]')?.dataset.book||currentId);if(!x||panel.open||document.querySelector('dialog[open]'))return;const d=document.createElement('dialog');d.className='quickLook';d.innerHTML=logo(x)+'<h2>'+esc(x.title)+'</h2><p>'+esc(x.description||'暂无简介')+'</p><small>'+esc(x.host)+' · '+esc(x.names.join(' / '))+'</small><p>'+esc(x.url)+'</p>'+(x.href?'<a target="_blank" rel="noopener noreferrer" href="'+esc(x.href)+'">打开网站 ↗</a>':'');document.body.append(d);d.addEventListener('close',()=>d.remove());d.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Space'){e.preventDefault();d.close()}});d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal()}
-  deck.addEventListener('contextmenu', (e) => {
-    if (busy || e.shiftKey) return
-    const item = e.target.closest('[data-slot],[data-do=cue]')
-    if (!item) return
-    e.preventDefault()
-    const x=bookMap.get(item.dataset.slot || item.dataset.id); if(x) cardMenu(item,x)
+  // 鼠标拖动使用相对位移，触摸屏保留原生惯性滚动。
+  let grab = null,
+    blockRailClick = false
+  rail.addEventListener('dragstart', (e) => e.preventDefault())
+  rail.addEventListener('pointerdown', (e) => {
+    blockRailClick = false
+    if (e.pointerType === 'mouse' && e.button === 0 && rail.scrollWidth > rail.clientWidth)
+      grab = { id: e.pointerId, x: e.clientX }
   })
+  rail.addEventListener('pointermove', (e) => {
+    if (grab && grab.id === e.pointerId) {
+      if (!e.buttons) {
+        grab = null
+        return
+      }
+      if (!blockRailClick && Math.abs(e.clientX - grab.x) < 6) return
+      rail.setPointerCapture(e.pointerId)
+      blockRailClick = true
+      rail.scrollLeft += grab.x - e.clientX
+      grab.x = e.clientX
+      dockUpdate(null)
+      return
+    }
+    if (e.pointerType !== 'touch' && !motion.matches) dockUpdate(e.clientX)
+  })
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    rail.addEventListener(event, (e) => {
+      if (grab?.id === e.pointerId) {
+        grab = null
+        if (blockRailClick) alignDock()
+      }
+    })
+  }
+  rail.addEventListener(
+    'click',
+    (e) => {
+      if (blockRailClick && e.detail) {
+        e.preventDefault()
+        e.stopPropagation()
+        blockRailClick = false
+      }
+    },
+    true,
+  )
+  rail.addEventListener('pointerleave', () => dockUpdate(null))
+  rail.addEventListener('focusout', () => dockUpdate(null))
+  rail.addEventListener(
+    'scroll',
+    () => {
+      if (dockPointer !== null) dockUpdate(dockPointer)
+      if (directory || deck.hidden || wheelFrame || !rail.children.length) return
+      const delta =
+        rail.scrollLeft < 4 && railStart > 0
+          ? -20
+          : rail.scrollWidth - rail.scrollLeft - rail.clientWidth < 4 && railEnd < playlist.length
+            ? 20
+            : 0
+      const focused = rail.contains(document.activeElement)
+      if (!delta) return visibleDockFocus(focused)
+      const pitch = rail.children[1].offsetLeft - rail.children[0].offsetLeft
+      const old = railStart,
+        left = rail.scrollLeft
+      fillRail(railStart + railSize / 2 + delta)
+      rail.scrollLeft = left + (old - railStart) * pitch
+      visibleDockFocus(focused)
+    },
+    { passive: true },
+  )
+  function alignDock() {
+    if (grab || wheelFrame || swipe || directory || deck.hidden || rail.children.length < 2) return
+    const pitch = rail.children[1].offsetLeft - rail.firstElementChild.offsetLeft
+    if (!pitch) return
+    const left = Math.round(rail.scrollLeft / pitch) * pitch
+    if (Math.abs(left - rail.scrollLeft) > 1 && left <= rail.scrollWidth - rail.clientWidth)
+      rail.scrollTo({ left, behavior: motion.matches ? 'instant' : 'smooth' })
+  }
+  rail.addEventListener('scrollend', alignDock)
+  function quickLook() {
+    const focused = document.activeElement.closest('[data-book],[data-do=cue]')
+    const id = focused?.dataset.book || focused?.dataset.id || anchorId()
+    const x = bookMap.get(id)
+    if (!x || $('dialog[open]')) return
+    dialog(
+      '快速预览',
+      `<div class="quickLook">${logo(x)}<h2>${esc(x.title)}</h2><p>${esc(x.description || text('bookmark.emptyDesc'))}</p><small>${esc(x.host)} · ${esc(x.names.join(' / '))}</small><p>${esc(x.url)}</p></div>`,
+      '',
+      null,
+      {
+        left:
+          button('copy', '复制链接', 'copy', 'plain', x.id) +
+          (x.href ? button('launch', '打开网站', 'open', 'primary', x.id) : ''),
+      },
+    )
+    panel.classList.add('previewDialog')
+  }
+  // 小组件只在展开时刷新。关闭时取消请求、计时器和编辑状态。
+  const island = $('#widgetIsland'),
+    content = $('#widgetContent')
+  const islandOpen = () => island.hasAttribute('data-open')
+  const tabs = [
+    ['clock', '时钟', 'clock'],
+    ['weather', '天气', 'weather'],
+    ['tools', '工具', 'all'],
+  ]
+  $('#widgetTabs').innerHTML = tabs
+    .map(
+      ([id, name, glyph]) =>
+        `<button aria-expanded="false" aria-controls="widgetContent" data-widget="${id}">${icon(glyph)}${name}</button>`,
+    )
+    .join('')
+  let active = '',
+    clockTimer,
+    month = new Date(),
+    weatherCache = null,
+    weatherRequest,
+    tool
+  let browsingMonth = false,
+    calendarDay = '',
+    weatherTimer,
+    cityNote = '',
+    choicesCity = [],
+    liveTimer
+  const cityKey = CACHE + '-weather-city'
+  let city = stored(cityKey, null),
+    cityInput = city?.name || ''
+  const dateKey = (date, zone) => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(date)
+  const zones = [
+    ['北京', 'Asia/Shanghai'],
+    ['纽约', 'America/New_York'],
+    ['伦敦', 'Europe/London'],
+    ['东京', 'Asia/Tokyo'],
+  ].map(([name, timeZone]) => [
+    name,
+    timeZone,
+    new Intl.DateTimeFormat('zh-CN', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+  ])
+  function clocks() {
+    clearTimeout(clockTimer)
+    if (active !== 'clock' || document.hidden) return
+    const now = new Date()
+    const day = dateKey(now)
+    if (day !== calendarDay) {
+      calendar()
+      return
+    }
+    content.querySelectorAll('[data-zone]').forEach((x, i) => {
+      const [, zone, fmt] = zones[i],
+        local = dateKey(now, zone),
+        time = fmt.format(now),
+        hour = parseInt(time)
+      x.textContent = time
+      x.nextElementSibling.innerHTML =
+        icon(hour >= 6 && hour < 18 ? 'sun' : 'moon') +
+        (local === day ? '今天' : local > day ? '明天' : '昨天')
+    })
+    clockTimer = setTimeout(clocks, 60030 - (Date.now() % 60000))
+  }
+  document.addEventListener('visibilitychange', clocks)
+  function calendar() {
+    calendarDay = dateKey(new Date())
+    if (!browsingMonth) month = new Date()
+    const y = month.getFullYear(),
+      m = month.getMonth(),
+      start = (new Date(y, m, 1).getDay() + 6) % 7,
+      n = new Date(y, m + 1, 0).getDate(),
+      now = new Date()
+    content.innerHTML = `<div class="wclock">${zones.map(([name]) => '<div>' + name + '<strong data-zone></strong><small></small></div>').join('')}</div>
+    <div class="wrow month"><button data-month="-1" aria-label="上个月">${icon('left')}</button><button data-month="0" title="回到今天">${y} 年 ${m + 1} 月${browsingMonth ? ' · 回今天' : ''}</button><button data-month="1" aria-label="下个月">${icon('right')}</button></div>
+    <div class="wcal">${[...'一二三四五六日'].map((x) => '<b>' + x + '</b>').join('') + '<span></span>'.repeat(start) + Array.from({ length: n }, (_, i) => '<span class="' + (y === now.getFullYear() && m === now.getMonth() && i + 1 === now.getDate() ? 'today' : '') + '">' + (i + 1) + '</span>').join('')}</div>`
+    clocks()
+  }
+  function drawWeather(note = cityNote) {
+    const out = $('#wforecast')
+    if (!out) return
+    if (choicesCity.length) {
+      out.innerHTML =
+        '<div class="cityList">' +
+        choicesCity
+          .map(
+            (a, i) =>
+              `<button class="cut" data-weather="pick${i}">${esc([a.name, a.admin1, a.country].filter(Boolean).join(' · '))}</button>`,
+          )
+          .join('') +
+        '</div>'
+      return
+    }
+    const w = weatherCache
+    if (!w) {
+      out.innerHTML =
+        '<div class="skyEmpty">' +
+        icon('weather') +
+        '<b>' +
+        esc(note || '查看未来三天的天气') +
+        '</b><small>输入城市，或使用当前位置</small></div>'
+      return
+    }
+    const today = dateKey(new Date(), w.zone)
+    const message = note || (w.days[0][0] !== today ? '上次结果' : 'Open-Meteo')
+    out.innerHTML = `<div class="skyNow"><strong>${esc(w.temp)}°</strong><div class="cut">${esc(w.name)}<small>${w.desc}</small></div>${icon(w.glyph)}</div><div class="wclock">${w.days.map(([d, high, low]) => `<div>${d === today ? '今天' : esc(d.slice(5))}<strong>${esc(high)}° <small>${esc(low)}°</small></strong></div>`).join('')}</div><small class="cut">${esc(message)} · ${new Date(w.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 更新</small>`
+  }
+  function scheduleWeather() {
+    clearTimeout(weatherTimer)
+    if (
+      active !== 'weather' ||
+      !city ||
+      document.hidden ||
+      cityInput !== city.name ||
+      choicesCity.length ||
+      weatherRequest
+    )
+      return
+    const delay = Math.max(0, 900000 - (Date.now() - (weatherCache?.at || 0)))
+    weatherTimer = setTimeout(() => forecast('saved'), delay)
+  }
+  document.addEventListener('visibilitychange', scheduleWeather)
+  function weather() {
+    content.innerHTML =
+      '<div class="wrow"><input id="wcity" maxlength="100" aria-label="城市" placeholder="输入城市"><button data-weather="city" class="primary">查询</button><button data-weather="geo">定位</button></div><div id="wforecast" role="status"></div>'
+    $('#wcity').value = cityInput
+    drawWeather()
+    scheduleWeather()
+  }
+  async function forecast(kind) {
+    clearTimeout(weatherTimer)
+    weatherRequest?.abort()
+    const ctrl = (weatherRequest = new AbortController())
+    const picked = kind.startsWith('pick') ? choicesCity[Number(kind.slice(4))] : null
+    choicesCity = []
+    cityNote = weatherCache ? '上次结果 · 查询已中断' : '查询已中断，请重试'
+    drawWeather('正在获取天气…')
+    const timer = setTimeout(() => ctrl.abort(), 15000)
+    async function load(url) {
+      const res = await fetch(url, { signal: ctrl.signal })
+      if (!res.ok) throw Error('天气服务不可用，请稍后重试')
+      return res.json()
+    }
+    try {
+      let lat, lon, name
+      if (kind === 'saved' || kind.startsWith('pick')) {
+        const item = kind === 'saved' ? city : picked
+        if (!item) return
+        ;({ latitude: lat, longitude: lon, name } = item)
+      } else if (kind === 'geo') {
+        if (!navigator.geolocation) throw Error('当前环境不支持定位，请输入城市')
+        const p = await new Promise((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, () => reject(Error('定位不可用，请输入城市')), {
+            timeout: 9000,
+          }),
+        )
+        lat = p.coords.latitude
+        lon = p.coords.longitude
+        name = '当前位置'
+      } else {
+        const q = $('#wcity').value.trim()
+        if (!q) throw Error('请输入城市名称')
+        const geo = await load(
+          'https://geocoding-api.open-meteo.com/v1/search?count=5&language=zh&name=' + encodeURIComponent(q),
+        )
+        if (!geo.results?.length) throw Error('未找到城市，可尝试拼音或英文')
+        if (ctrl !== weatherRequest) return
+        if (geo.results.length > 1) {
+          choicesCity = geo.results.slice(0, 5)
+          cityNote = ''
+          drawWeather()
+          return
+        }
+        ;({ latitude: lat, longitude: lon, name } = geo.results[0])
+      }
+      if (ctrl !== weatherRequest) return
+      const j = await load(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`,
+      )
+      if (ctrl !== weatherRequest) return
+      if (ctrl.signal.aborted) throw Error('请求超时')
+      const code = j.current.weather_code,
+        desc =
+          code === 0
+            ? '晴'
+            : code <= 3
+              ? '多云'
+              : code <= 48
+                ? '雾'
+                : code <= 67
+                  ? '雨'
+                  : code <= 77
+                    ? '雪'
+                    : code <= 82
+                      ? '阵雨'
+                      : code <= 86
+                        ? '阵雪'
+                        : '雷雨'
+      const days = j.daily.time.map((d, i) => [
+        d,
+        j.daily.temperature_2m_max[i],
+        j.daily.temperature_2m_min[i],
+      ])
+      if (
+        !Number.isFinite(j.current.temperature_2m) ||
+        !Number.isFinite(code) ||
+        !days.length ||
+        days.some(([d, hi, lo]) => typeof d !== 'string' || !Number.isFinite(hi) || !Number.isFinite(lo))
+      )
+        throw Error('天气数据不完整')
+      const zone = j.timezone || undefined
+      dateKey(new Date(), zone)
+      weatherCache = {
+        name,
+        zone,
+        desc,
+        temp: j.current.temperature_2m,
+        days,
+        at: Date.now(),
+        glyph: code === 0 ? 'sun' : desc.includes('雪') ? 'snow' : desc.includes('雨') ? 'rain' : 'weather',
+      }
+      // 定位仅用于当前页面的天气刷新，不把定位坐标写入本地缓存。
+      const located = kind === 'geo' || (kind === 'saved' && city?.located)
+      city = { name, latitude: lat, longitude: lon, located: !!located }
+      cityInput = name
+      $('#wcity').value = cityInput
+      if (!located) save(cityKey, JSON.stringify(city))
+      cityNote = ''
+      weatherRequest = null
+      drawWeather()
+      scheduleWeather()
+    } catch (e) {
+      if (ctrl === weatherRequest) {
+        cityNote =
+          (weatherCache ? '上次结果 · ' : '') +
+          (ctrl.signal.aborted ? '请求超时' : e instanceof TypeError ? '网络不可用' : describe(e))
+        drawWeather()
+        if (kind === 'saved') weatherTimer = setTimeout(() => forecast('saved'), 300000)
+      }
+    } finally {
+      clearTimeout(timer)
+      if (ctrl === weatherRequest) weatherRequest = null
+    }
+  }
+  const names = ['计算器', '二维码', '密码生成', '文本处理', '网址解析', '单位换算', '颜色转换', 'JSON']
+  const drafts = new Map()
+  let resumeTool = null
+  function tools() {
+    toolSize.disconnect()
+    clearTimeout(liveTimer)
+    island.dataset.page = 'tools'
+    delete island.dataset.tool
+    content.innerHTML =
+      '<div class="wgrid">' +
+      names
+        .map(
+          (n, i) =>
+            `<button data-tool="${i}">${icon(['calc', 'qr', 'key', 'text', 'link', 'units', 'color', 'code'][i])}${n}</button>`,
+        )
+        .join('') +
+      '</div>'
+  }
+  function editor(i) {
+    clearTimeout(liveTimer)
+    tool = i
+    island.dataset.page = 'edit'
+    island.dataset.tool = i
+    const prompt = [
+      '例如 (12 + 3) * 4',
+      '输入内容，在本机生成',
+      '密码长度 4–128，默认 16',
+      '按行去重并清除空行',
+      'https://example.com',
+      '输入数值',
+      '例如 #ff8800',
+      '输入 JSON',
+    ][i]
+    const modes = {
+      3: ['按行去重', '去空行', '去空格', '转大写', '转小写'],
+      4: ['完整解析', '域名', '路径', '参数'],
+      5: ['公里 → 英里', '英里 → 公里', '千克 → 磅', '磅 → 千克', '摄氏 → 华氏', '华氏 → 摄氏'],
+      7: ['格式化', '压缩'],
+    }
+    const mode = modes[i]
+      ? '<select id="wunit" aria-label="处理方式">' +
+        modes[i].map((m, j) => `<option value="${j}">${m}</option>`).join('') +
+        '</select>'
+      : ''
+    const action = ['计算', '生成', '换一个', '处理', '解析', '换算', '转换', '处理'][i]
+    const extra =
+      i === 5
+        ? '<button data-swap aria-label="交换单位">⇄</button>'
+        : i === 6
+          ? '<input type="color" id="swatch" aria-label="选择颜色" value="#2681fa">'
+          : i === 2
+            ? '<button data-mask>隐藏</button>'
+            : ''
+    content.innerHTML = `<div class="wrow toolHead"><button data-back aria-label="返回工具箱">${icon('left')}</button><b>${names[i]}</b><button data-preview>展开</button></div><textarea id="win" aria-label="${names[i]}输入" placeholder="${i === 6 ? '#ff8800 或 rgb(255,136,0)' : prompt}" ${i === 2 ? 'inputmode="numeric"' : ''}></textarea><div class="wrow toolActions">${mode}${extra}<button class="primary" data-run>${action}</button><button data-copy disabled>${i === 1 ? '保存' : '复制'}</button></div><output id="wout" aria-live="polite"></output>`
+    const draft = drafts.get(i)
+    if (draft) {
+      $('#win').value = draft.value
+      if ($('#wunit')) $('#wunit').value = draft.unit
+    }
+    if (draft?.value || i === 2) runTool()
+    toolSize.disconnect()
+    toolSize.observe($('#wout'))
+    if (!matchMedia('(pointer:coarse)').matches) $('#win').focus({ preventScroll: true })
+  }
+  function calc(s) {
+    if (s.length > 1024) throw Error('表达式过长')
+    let a = s.match(/\d+(?:\.\d+)?|[()+*/%-]/g) || []
+    if (a.join('') !== s.replace(/\s/g, '')) throw Error('仅支持四则运算')
+    let k = 0
+    function atom() {
+      let t = a[k++]
+      if (t === '-') return -atom()
+      if (t === '(') {
+        let v = expr()
+        if (a[k++] !== ')') throw Error('括号错误')
+        return v
+      }
+      if (!/^\d/.test(t || '')) throw Error('表达式错误')
+      return Number(t)
+    }
+    function term() {
+      let v = atom()
+      while (['*', '/', '%'].includes(a[k])) {
+        let op = a[k++],
+          b = atom()
+        v = op === '*' ? v * b : op === '/' ? v / b : v % b
+      }
+      return v
+    }
+    function expr() {
+      let v = term()
+      while (['+', '-'].includes(a[k])) {
+        let op = a[k++],
+          b = term()
+        v = op === '+' ? v + b : v - b
+      }
+      return v
+    }
+    let v = expr()
+    if (k !== a.length || !Number.isFinite(v)) throw Error('表达式错误')
+    return v
+  }
+  function runTool() {
+    clearTimeout(liveTimer)
+    const s = $('#win').value.trim(),
+      o = $('#wout'),
+      copyButton = $('[data-copy]')
+    copyButton.disabled = true
+    copyButton.textContent = tool === 1 ? '保存' : '复制'
+    try {
+      const mode = Number($('#wunit')?.value || 0)
+      let v
+      if (!s && tool !== 2) fail('请先输入内容')
+      switch (tool) {
+        case 0:
+          v = Number(calc(s).toPrecision(14))
+          break
+        case 1:
+          if (new TextEncoder().encode(s).length > 2000) fail('内容过长，请缩短至 2000 字节以内')
+          o.innerHTML = qrLocal.renderSVG(s, { border: 4 })
+          copyButton.disabled = false
+          return
+        case 2: {
+          const n = Number(s || 16)
+          if (!Number.isInteger(n) || n < 4 || n > 128) fail('长度范围为 4–128')
+          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*'
+          v = Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => chars[x % chars.length]).join('')
+          break
+        }
+        case 3:
+          if (mode) {
+            const raw = $('#win').value
+            v = [
+              null,
+              raw
+                .split(/\r?\n/)
+                .filter((x) => x.trim())
+                .join('\n'),
+              raw.replace(/[ \t]+/g, ''),
+              raw.toUpperCase(),
+              raw.toLowerCase(),
+            ][mode]
+            break
+          }
+          v = uniq(
+            s
+              .split(/\r?\n/)
+              .map((x) => x.trim())
+              .filter(Boolean),
+          ).join('\n')
+          break
+        case 4: {
+          const url = urlOf(s)
+          if (!url) fail('请填写有效的网址')
+          const u = new URL(url)
+          v = mode
+            ? [null, u.hostname, u.pathname, u.search.slice(1) || '无参数'][mode]
+            : `域名：${u.hostname}\n路径：${u.pathname}\n参数：${u.search}`
+          break
+        }
+        case 5:
+          v =
+            mode === 4
+              ? Number(s) * 1.8 + 32
+              : mode === 5
+                ? (Number(s) - 32) / 1.8
+                : Number(s) * [0.621371, 1 / 0.621371, 2.20462262, 1 / 2.20462262][mode]
+          if (!Number.isFinite(v)) fail('请输入数字')
+          v = Number(v.toPrecision(11))
+          break
+        case 6: {
+          const rgb = s.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i)
+          let h = s.replace(/^#/, '')
+          if (rgb && rgb.slice(1).every((n) => Number(n) <= 255))
+            h = rgb
+              .slice(1)
+              .map((n) => Number(n).toString(16).padStart(2, '0'))
+              .join('')
+          if (/^[a-f0-9]{3}$/i.test(h)) h = [...h].map((n) => n + n).join('')
+          if (!/^[a-f0-9]{6}$/i.test(h)) fail('请输入 HEX 或 rgb(r,g,b)')
+          $('#swatch').value = '#' + h
+          v = rgb
+            ? '#' + h.toUpperCase()
+            : 'rgb(' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')'
+          break
+        }
+        case 7:
+          v = JSON.stringify(JSON.parse(s), null, mode ? 0 : 2)
+          break
+      }
+      o.textContent = v
+      copyButton.disabled = false
+    } catch (e) {
+      o.textContent = e.message || '请检查输入内容'
+    } finally {
+      fitTool()
+    }
+  }
+  function fitTool() {
+    const input = $('#win'),
+      out = $('#wout')
+    if (!input || !out) return
+    const clipped = out.scrollHeight > out.clientHeight + 1
+    const long = input.scrollHeight > input.clientHeight + 1
+    out.classList.toggle('clipped', clipped)
+    $('[data-preview]').textContent = clipped || long ? '查看全文' : '展开'
+  }
+  const toolSize = new ResizeObserver(fitTool)
+  function setIsland(page) {
+    toolSize.disconnect()
+    clearTimeout(liveTimer)
+    clearTimeout(weatherTimer)
+    weatherRequest?.abort()
+    weatherRequest = null
+    clearTimeout(clockTimer)
+    if (active === 'tools') resumeTool = $('#win')?.value && tool !== 2 ? tool : null
+    active = page
+    island.style.setProperty(
+      '--tab',
+      Math.max(
+        0,
+        tabs.findIndex((x) => x[0] === page),
+      ),
+    )
+    island.toggleAttribute('data-open', !!page)
+    content.inert = !page
+    island
+      .querySelectorAll('[data-widget]')
+      .forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.widget === page)))
+    if (!page) {
+      setTimeout(
+        () => {
+          if (!active) content.replaceChildren()
+        },
+        motion.matches ? 0 : 250,
+      )
+      return
+    }
+    hideMenu()
+    island.dataset.page = page
+    if (page === 'clock') {
+      calendar()
+    } else if (page === 'weather') weather()
+    else if (resumeTool !== null) editor(resumeTool)
+    else tools()
+    content
+      .getAnimations()
+      .filter((a) => !('transitionProperty' in a))
+      .forEach((a) => a.cancel())
+    if (!motion.matches)
+      content.animate(
+        [
+          { opacity: 0, transform: 'translateY(5px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { delay: 85, duration: 185, fill: 'backwards' },
+      )
+  }
+  function editChanged() {
+    clearTimeout(liveTimer)
+    const value = $('#win').value
+    if (tool !== 2) drafts.set(tool, { value, unit: $('#wunit')?.value })
+    $('#wout').replaceChildren()
+    $('[data-copy]').disabled = true
+    fitTool()
+    if (value.trim() && value.length < 50000) liveTimer = setTimeout(runTool, tool === 1 ? 250 : 145)
+  }
+  function previewTool() {
+    // 展开时提交尚在等待的输入，但保留已生成的密码。
+    if (!$('#wout').hasChildNodes() && ($('#win').value.trim() || tool === 2)) runTool()
+    const d = document.createElement('dialog'),
+      out = $('#wout'),
+      input = $('#win')
+    d.className = 'toolPreview'
+    d.setAttribute('aria-label', names[tool])
+    d.innerHTML = `<div class="dialogHead"><h2>${names[tool]}</h2><button class="square" aria-label="关闭">${icon('close')}</button></div><div class="dialogBody"><textarea aria-label="完整输入"></textarea><pre></pre></div><div class="dialogFoot"><button class="plain" data-clip>复制结果</button><button class="primary" data-done>完成</button></div>`
+    const area = d.querySelector('textarea'),
+      pre = d.querySelector('pre'),
+      copy = d.querySelector('[data-clip]')
+    function update() {
+      if (tool === 1 && out.querySelector('svg')) pre.innerHTML = out.innerHTML
+      else pre.textContent = out.textContent
+      copy.textContent = tool === 1 ? '保存二维码' : '复制结果'
+      copy.disabled = $('[data-copy]').disabled
+      pre.classList.toggle('masked', out.classList.contains('masked'))
+    }
+    area.value = input.value
+    area.oninput = () => {
+      input.value = area.value
+      editChanged()
+      runTool()
+      update()
+    }
+    d.querySelector('.square').onclick = d.querySelector('[data-done]').onclick = () => d.close()
+    d.onkeydown = (e) => e.stopPropagation()
+    d.onclick = (e) => {
+      if (e.target === d) d.close()
+    }
+    d.onclose = () => d.remove()
+    copy.onclick = async () => {
+      if (tool === 1) {
+        $('[data-copy]').click()
+        return
+      }
+      try {
+        await navigator.clipboard.writeText(out.textContent)
+        copy.textContent = '已复制'
+      } catch {
+        copy.textContent = '请手动复制'
+      }
+    }
+    island.append(d)
+    update()
+    d.showModal()
+  }
+  island.addEventListener('input', (e) => {
+    if (e.target.id === 'wcity') {
+      cityInput = e.target.value
+      clearTimeout(weatherTimer)
+      weatherRequest?.abort()
+      weatherRequest = null
+      choicesCity = []
+      cityNote =
+        weatherCache && cityInput.trim() !== weatherCache.name ? '上次结果 · ' + weatherCache.name : ''
+      drawWeather()
+      if (cityInput === city?.name) scheduleWeather()
+    }
+    if (e.target.id === 'swatch') $('#win').value = e.target.value
+    if (e.target.matches('#win,#wunit,#swatch')) {
+      editChanged()
+      // 大段粘贴后让摘要从首行开始，键盘逐字输入时仍可看到光标。
+      if (
+        e.target.id === 'win' &&
+        (e.inputType === 'insertFromPaste' ||
+          e.data?.length > 32 ||
+          (e.inputType === 'insertText' && e.data == null && e.target.value.length > 32))
+      ) {
+        const input = e.target
+        input.setSelectionRange(0, 0)
+        input.scrollTop = 0
+      }
+    }
+  })
+  island.addEventListener('keydown', (e) => {
+    if (e.target.closest('dialog')) return
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches('#wcity')) {
+      e.preventDefault()
+      if (touchScreen.matches) e.target.blur()
+      forecast('city')
+    }
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches('#win') && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      runTool()
+    }
+  })
+  island.addEventListener('click', async (e) => {
+    const b = e.target.closest('button')
+    if (!b) {
+      if (e.target.closest('#wout') && tool !== 2) previewTool()
+      return
+    }
+    if (b.hasAttribute('data-preview')) {
+      previewTool()
+      return
+    }
+    if (b.hasAttribute('data-mask')) {
+      b.textContent = $('#wout').classList.toggle('masked') ? '显示' : '隐藏'
+      return
+    }
+    if (b.hasAttribute('data-swap')) {
+      const unit = $('#wunit')
+      if (!$('[data-copy]').disabled) $('#win').value = $('#wout').textContent
+      unit.selectedIndex ^= 1
+      editChanged()
+      return
+    }
+    if (b.dataset.widget) setIsland(active === b.dataset.widget ? '' : b.dataset.widget)
+    else if (b.dataset.month) {
+      const d = Number(b.dataset.month)
+      month = d ? new Date(month.getFullYear(), month.getMonth() + d, 1) : new Date()
+      browsingMonth = !!d
+      calendar()
+      content.querySelector('[data-month="' + d + '"]').focus({ preventScroll: true })
+    } else if (b.dataset.weather) forecast(b.dataset.weather)
+    else if (b.dataset.tool !== undefined) editor(Number(b.dataset.tool))
+    else if (b.hasAttribute('data-back')) {
+      tools()
+      content.querySelector('button[data-tool="' + tool + '"]').focus({ preventScroll: true })
+    } else if (b.hasAttribute('data-run')) runTool()
+    else if (b.hasAttribute('data-copy')) {
+      const out = $('#wout')
+      if (tool === 1) {
+        const link = document.createElement('a')
+        link.download = 'qrcode.svg'
+        link.href = URL.createObjectURL(new Blob([out.innerHTML], { type: 'image/svg+xml' }))
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+        return
+      }
+      try {
+        await navigator.clipboard.writeText(out.textContent)
+        b.textContent = '已复制'
+      } catch {
+        const range = document.createRange()
+        range.selectNodeContents(out)
+        const sel = window.getSelection()
+        sel.removeAllRanges()
+        sel.addRange(range)
+        b.textContent = '请手动复制'
+      }
+    }
+  })
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (active && !island.contains(e.target) && !$('.toolPreview[open]')) setIsland('')
+    },
+    true,
+  )
+  document.addEventListener('focusin', (e) => {
+    if (active && !island.contains(e.target) && !$('.toolPreview[open]')) setIsland('')
+  })
+  // 右键、触屏长按和键盘菜单共用同一组选项。
+  function itemMenu(target) {
+    if (batch || busy || panel.open) return false
+    const btn = target.closest('[data-slot],[data-do=cue],[data-book]')
+    if (!btn) return false
+    const x = bookMap.get(btn.dataset.slot || btn.dataset.id || btn.dataset.book)
+    if (!x) return false
+    cardMenu(btn, x)
+    return true
+  }
+  scroller.addEventListener('contextmenu', (e) => {
+    clearTimeout(pressTimer)
+    if (e.shiftKey) return
+    if (skipTap || held || itemMenu(e.target)) {
+      e.preventDefault()
+      if (e.pointerType === 'touch' || lastTouch) {
+        held = e.target.closest('[data-slot],[data-do=cue],[data-book]')
+        swipe = gesture = null
+      }
+    }
+  })
+  let pressTimer,
+    pressPoint,
+    held,
+    lastTouch = false
+  function interruptTouch() {
+    clearTimeout(pressTimer)
+    pressPoint = null
+    if (gesture?.axis) {
+      const wasOpen = gesture.open
+      cancelView()
+      if (!wasOpen) {
+        directory = false
+        draw()
+      } else if (visible.length) renderLaunchpad()
+    }
+    if (swipe?.moved) {
+      flowTarget = Math.round(swipe.start)
+      stage.classList.remove('dragging')
+      settleFlow()
+    }
+    gesture = swipe = null
+    skipTap = true
+  }
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      lastTouch = e.pointerType === 'touch'
+      if (e.isPrimary) blockRelease = false
+      if (!e.isPrimary && lastTouch) interruptTouch()
+    },
+    true,
+  )
+  window.addEventListener('blur', () => {
+    if (swipe || gesture || pressPoint) interruptTouch()
+  })
+
+  scroller.addEventListener('pointerdown', (e) => {
+    clearTimeout(pressTimer)
+    held = null
+    if (e.pointerType !== 'touch' || !e.isPrimary || batch || viewMotion || swipe?.braking) return
+    pressPoint = [e.clientX, e.clientY]
+    pressTimer = setTimeout(() => {
+      if (e.target.isConnected && itemMenu(e.target)) {
+        held = e.target.closest('[data-slot],[data-do=cue],[data-book]')
+        swipe = gesture = null
+      }
+    }, 530)
+  })
+  scroller.addEventListener('pointermove', (e) => {
+    if (pressPoint && Math.hypot(e.clientX - pressPoint[0], e.clientY - pressPoint[1]) > 8)
+      clearTimeout(pressTimer)
+  })
+  for (const event of ['pointerup', 'pointercancel'])
+    scroller.addEventListener(event, () => {
+      pressPoint = null
+      clearTimeout(pressTimer)
+    })
+  scroller.addEventListener(
+    'click',
+    (e) => {
+      if (held?.contains(e.target)) {
+        e.preventDefault()
+        e.stopPropagation()
+        held = null
+      }
+    },
+    true,
+  )
   rail.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.stopPropagation()
       e.preventDefault()
-      step(e.key === 'ArrowRight' ? 1 : -1)
-      rail.querySelector('[aria-current]')?.focus({ preventScroll: true })
+      const dir = e.key === 'ArrowRight' ? 1 : -1
+      const i = trackMap.get(e.target.closest('button')?.dataset.id)
+      if (!wheelFrame && i !== undefined && i !== trackIndex) setTrack(playlist[wrap(i + dir)].id, true)
+      else step(dir)
     }
   })
-  for (const strip of [rail, $('#groups'), $('#quick')]) {
-    strip.addEventListener(
-      'wheel',
-      (e) => {
-        if (e.defaultPrevented || e.shiftKey || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
-        const before = strip.scrollLeft
-        strip.scrollLeft += e.deltaY
-        if (before !== strip.scrollLeft) e.preventDefault()
-      },
-      { passive: false },
+  strip.addEventListener('keydown', (e) => {
+    if (
+      e.altKey ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.isComposing ||
+      !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)
     )
-  }
-  window.addEventListener('resize', () => {
-    const target = rail.querySelector('[aria-current]')
-    if (!deck.hidden && target) revealInStrip(target)
+      return
+    const items = [...strip.querySelectorAll('.navItem')]
+    const i = items.indexOf(e.target)
+    if (i < 0) return
+    e.preventDefault()
+    const index =
+      e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : i + (e.key === 'ArrowLeft' ? -1 : 1)
+    const next = items[Math.max(0, Math.min(items.length - 1, index))]
+    next.focus({ preventScroll: true })
+    revealInStrip(next, strip)
   })
-
-  const actions = {
-    switchView: switchView,
-    viewTo: (el,id) => {
-      if(batch)return
-      if(directory===(id==='list'))return;
-      return switchView()
+  strip.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      strip.scrollLeft += e.deltaY
+      e.preventDefault()
     },
-    prev: () => step(-1),
-    forward: () => step(1),
-    cue: (el,id) => setTrack(id),
-
-    close: () => panel.close(),
+    { passive: false },
+  )
+  function reflectControlState() {
+    if (!panel.open || !panel.classList.contains('controlGlass')) return
+    const sync = panel.querySelector('[data-do=controlSync] small'),
+      open = panel.querySelector('.openSet')
+    if (sync) {
+      sync.textContent = loading ? '正在同步…' : $('#sync span').textContent
+      sync.closest('button').title = $('#sync').title
+    }
+    if (open) {
+      const count = visible.filter((x) => x.href).length
+      open.disabled = !count
+      open.querySelector('small').textContent = count + ' 个网页'
+    }
+  }
+  function setChoice(el) {
+    const set = el.parentElement
+    set.style.setProperty('--position', [...set.children].indexOf(el))
+    for (const b of set.children) b.setAttribute('aria-pressed', String(el === b))
+  }
+  function control() {
+    const group = (action, title, values, current) =>
+      `<div class="setting"><b>${title}</b><div class="segments" style="--position:${Math.max(0, Object.keys(values).indexOf(current))}" role="group" aria-label="${title}">${Object.entries(
+        values,
+      )
+        .map(([id, label]) => button(action, label, '', '', id, 'aria-pressed="' + (current === id) + '"'))
+        .join('')}</div></div>`
+    const tile = (act, glyph, title, sub) =>
+      `<button type="button" data-do="${act}"><span class="tileIcon">${icon(glyph)}</span><span class="tileLabel">${esc(title)}<small class="cut">${esc(sub)}</small></span></button>`
+    dialog(
+      '控制中心',
+      '<div class="controlTiles">' +
+        tile('controlSearch', 'search', '搜索书签', batch ? '当前分组' : '全部分组') +
+        tile('controlSync', 'sync', '重新同步', $('#sync span').textContent) +
+        (document.fullscreenEnabled || document.fullscreenElement
+          ? tile('controlFull', 'full', '全屏模式', document.fullscreenElement ? '退出全屏' : '进入全屏')
+          : '') +
+        tile('controlHelp', 'keyboard', '快捷键', '操作指南') +
+        '</div>' +
+        group(
+          'controlTheme',
+          '外观',
+          { auto: '跟随系统', light: '浅色', dark: '深色' },
+          preference || 'auto',
+        ) +
+        group('orderTo', query.value ? '同等匹配度下的排序' : '排序', orderNames, order) +
+        group('density', '启动台图标密度', densityNames, density) +
+        `<button type="button" class="openSet" data-do="controlOpen" ${visible.some((x) => x.href) ? '' : 'disabled'}>${icon('open')}打开当前结果 <small>${visible.filter((x) => x.href).length} 个网页</small></button>`,
+    )
+    panel.classList.add('controlGlass')
+    reflectControlState()
+    panel.querySelectorAll('.segments').forEach((set) => {
+      set.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+        e.preventDefault()
+        const buttons = [...set.children],
+          at = buttons.indexOf(e.target)
+        const next = buttons[(at + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]
+        next.focus({ preventScroll: true })
+        next.click()
+      })
+    })
+  }
+  function sortBooks(key) {
+    if (query.value || order !== 'default') return notify('请清空搜索并恢复默认排序后再整理')
+    if (visible.filter((x) => x.is_pinned === (key === 'pins')).length < 2)
+      return notify('当前分组中可排序的书签不足两项')
+    ordering(key)
+  }
+  const actions = {
+    switchView,
+    viewTo: (el, id) => {
+      if (viewMotion) {
+        if (viewMotion.playbackRate > 0 !== (id === 'list')) switchView()
+      } else if (directory !== (id === 'list')) switchView()
+    },
+    jumpPage: jumpToPage,
+    pagePrev: () => launchTurn(-1),
+    pageNext: () => launchTurn(1),
+    cue: (el, id) => (id === currentId && !wheelFrame ? openBook(playlist[trackIndex]) : setTrack(id)),
+    close: () => {
+      if (canDismiss()) panel.close()
+    },
     home: () => go('all', true),
     scope: chooseScope,
     scopeTo: (el, id) => {
       panel.close()
+      if (!buckets.has(id)) return notify('分组已变更，请重新选择')
       go(id)
     },
     theme,
-    control: () => {
-      const dark=document.documentElement.dataset.theme==='dark';
-      const tile=(action,glyph,title,sub,selected=false)=>'<button type="button" data-do="'+action+'" class="'+(selected?'selected':'')+'">'+icon(glyph)+'<span>'+title+'<small>'+sub+'</small></span></button>';
-      dialog('控制中心','<div class="controlTiles">'+tile('controlTheme','moon',dark?'深色外观':'浅色外观','切换外观',dark)+tile('controlSync','sync','连接状态',$('#sync').lastElementChild.textContent)+tile('controlFull','all','全屏模式','切换全屏')+tile('controlHelp','keyboard','快捷键','查看操作指南')+'</div>');
-      panel.classList.add('controlGlass');
+    control,
+    controlSync: () => {
+      panel.close()
+      return actions.sync()
     },
-    controlSync:()=>{panel.close();actions.sync()},
-    controlFull:async()=>{panel.close();if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notify('当前浏览器不支持全屏')},
-    controlTheme:()=>{panel.close();theme()},
-    controlView:()=>{panel.close();switchView()},
-    controlSearch:()=>{panel.close();spotlight()},
-    controlHelp:()=>{panel.close();help()},
-    launch: (el,id,x) => {if(x?.href)window.open(x.href,'_blank','noopener,noreferrer')},
-    search: focusSearch,
+    controlFull: async () => {
+      panel.close()
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen()
+      else notify('当前浏览器不支持全屏')
+    },
+    controlTheme: (el, id) => {
+      preference = id === 'auto' ? '' : id
+      save('vinyl-house-theme', preference)
+      applyAppearance()
+      setChoice(el)
+    },
+    controlSearch: () => {
+      panel.close()
+      spotlight()
+    },
+    controlOpen: () => {
+      panel.close()
+      openAll()
+    },
+    controlHelp: () => {
+      panel.close()
+      help()
+    },
+    launch: (el, id, x) => openBook(x),
+    search: () => spotlight(),
     clear: clearSearch,
     help,
-    open: openAll,
     invalid: () => notify('链接格式无效，请联系管理员编辑'),
     density: (el, id) => {
       density = id
       save(DENSITY, id)
-      layout()
+      draw()
+      setChoice(el)
     },
+    orderTo: (el, id) => {
+      order = id
+      save(CACHE + '-order', id)
+      draw(true, anchorId())
+      setChoice(el)
+    },
+    sortBooks: () => sortBooks('books'),
+    sortPins: () => sortBooks('pins'),
     sync: async () => {
       sdk().catch(() => {})
-      if (await refresh()) notify(partial.length ? '部分数据未能读取' : '已刷新')
+      if (activeRead) {
+        await activeRead.task
+        return
+      }
+      if (await refresh()) notify(partial.length ? '部分数据未能读取' : cacheWarning || '已刷新')
       else if (lastError) notify(lastError)
     },
     account: () => (admin ? logout() : login()),
-    next: nextPage,
-    order: (el) =>
-      menu(
-        el,
-        Object.entries(orderNames)
-          .map(([id, name]) => button('orderTo', name, id === order ? 'check' : 'sort', '', id))
-          .join(''),
-      ),
-    orderTo: (el, id) => {
-      order = id
-      draw(true)
-    },
-    more: (el, id, x) => cardMenu(el, x),
+
     copy: (el, id, x) => copy(x),
     detail: (el, id, x) =>
       dialog(
@@ -3063,13 +6531,36 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         { left: closeButton('关闭') },
       ),
     tools: adminTools,
+    toHub: () => canDismiss() && adminTools(),
+    review,
+    allInGroup,
+    choosePage: togglePage,
+    batchPrev: () => pageStep(-1),
+    batchNext: () => pageStep(1),
+    openMany: () => openAll(true),
+    checkMany: () => runJobs(selection(), true),
+    dups: duplicates,
+    undoTrash,
+    sortUndo: () => sortReset(true),
+    sortReset: () => sortReset(),
+    jumpRow,
+    archive,
+    taskView: () => showJob(),
+    taskDismiss: () => {
+      clearJob()
+      panel.close()
+    },
+    taskRetry: retryJob,
+    taskMin: () => {
+      panel.close()
+      if (job) renderJob(job)
+    },
     add: () => bookmarkForm(),
     edit: (el, id, x) => bookmarkForm(x),
-    newGroup: () => groupForm(),
-    editGroup: (el, id) => groupForm(groupMap.get(id)),
-    deleteGroup: (el, id) => deleteGroup(groupMap.get(id)),
+    newGroup: () => canDismiss() && groupForm(),
+    editGroup: (el, id) => canDismiss() && groupForm(groupMap.get(id)),
+    deleteGroup: (el, id) => canDismiss() && deleteGroup(groupMap.get(id)),
     groups: () => ordering('groups'),
-    reorder: (el, id) => ordering(id),
     up: (el, id) => move(id, -1),
     down: (el, id) => move(id, 1),
     pin: (el, id, x) => multiUpdate([x], { is_pinned: !x.is_pinned }, x.is_pinned ? '已取消置顶' : '已置顶'),
@@ -3081,6 +6572,7 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       draw()
     },
     chooseNone: () => {
+      if (panel.open) panel.close()
       selected.clear()
       draw()
     },
@@ -3106,14 +6598,11 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     fix: (el, id, x) => runJobs([x]),
     fixMany: () => runJobs(selection()),
     fixAll: () => runJobs(books),
-    fixMissing: () =>
-      runJobs(
-        books.filter((x) => !validIcon(x.icon_url) || badIcons.has(x.icon_url) || x.icon_status === 'failed'),
-      ),
+    fixMissing: () => runJobs(missingIcons()),
     upload: (el, id, x) => upload(x),
   }
   const publicActions = new Set(
-    'control controlSync controlFull controlTheme controlView controlSearch controlHelp viewTo launch prev forward like cue switchView close home scope scopeTo theme search clear help open invalid density sync account next order orderTo clearHistory more copy detail'.split(
+    'control controlSync controlFull controlTheme controlOpen controlSearch controlHelp viewTo launch cue switchView jumpPage pagePrev pageNext close home scope scopeTo theme search clear help invalid density sync account orderTo copy detail'.split(
       ' ',
     ),
   )
@@ -3129,15 +6618,6 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     } catch (err) {
       notify(describe(err))
     }
-  })
-  results.addEventListener('contextmenu', (event) => {
-    if (busy || batch || panel.open || event.shiftKey) return
-    const card = event.target.closest('.card')
-    if (!card) return
-    const x = bookMap.get(card.dataset.book), anchor = card
-    if (!x || !anchor) return
-    event.preventDefault()
-    cardMenu(anchor, x)
   })
   panel.addEventListener('submit', async (event) => {
     event.preventDefault()
@@ -3160,19 +6640,23 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     }
   })
   panel.addEventListener('cancel', (e) => {
-    if (busy) e.preventDefault()
+    if (!canDismiss()) e.preventDefault()
   })
   panel.addEventListener('close', () => {
     if (panel.open) return
     dialogClose?.()
+    initialFields = ''
     onSubmit = dialogClose = null
+    dragId = ''
+    dragStop()
     panel.replaceChildren()
     modalId++
   })
   panel.addEventListener('click', (e) => {
-    if (e.target === panel && !busy) panel.close()
+    if (e.target === panel && canDismiss()) panel.close()
   })
   document.addEventListener('keydown', (e) => {
+    lastTouch = false
     const key = e.key.toLowerCase()
     if (e.isComposing || e.defaultPrevented) return
     if (!pop.hidden) {
@@ -3188,31 +6672,81 @@ const ADMIN_EMAIL = "2565667747@qq.com";
         e.preventDefault()
         return
       }
-      if (key === 'tab') hideMenu()
+      if (key === 'tab' && !actionSheet) hideMenu()
     }
-    if (panel.open || busy) return
-    if(directory&&!batch&&!e.target.closest('input,textarea,select,[contenteditable]')&&['arrowleft','arrowright','arrowup','arrowdown'].includes(key)){const links=[...results.querySelectorAll('.cardLink')];if(links.length){e.preventDefault();const i=links.indexOf(document.activeElement),n=key==='arrowleft'?-1:key==='arrowright'?1:key==='arrowup'?-launchCols:launchCols;if(i<0)links[0].focus();else if(i+n>=0&&i+n<links.length)links[i+n].focus();else if(Math.abs(n)===1){launchTurn(n);const next=[...results.querySelectorAll('.cardLink')];next[n>0?0:next.length-1]?.focus()}return}}
+    if (busy || !pop.hidden || $('.toolPreview[open]')) return
+    if (panel.open) {
+      if (panel.classList.contains('previewDialog') && e.code === 'Space') {
+        e.preventDefault()
+        panel.close()
+      }
+      return
+    }
     if (key === 'escape') {
-      if (batch) toggleBatch()
+      e.preventDefault()
+      if (islandOpen()) {
+        const btn = island.querySelector('[aria-expanded=true]')
+        setIsland('')
+        btn?.focus()
+      } else if (batch) toggleBatch()
       else if (query.value) clearSearch()
+      else if (directory) switchView()
       else query.blur()
       return
     }
-    if ((e.ctrlKey || e.metaKey) && key === 'k') {
+    if ((e.metaKey || e.ctrlKey) && key === 'k') {
       e.preventDefault()
+      setIsland('')
       spotlight()
       return
     }
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]'))
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.target.closest('input,textarea,select,[contenteditable],#widgetIsland')
+    )
       return
-    if(!pop.hidden) return
-    if(e.code==='Space'&&!batch&&(!e.target.closest('button,a')||e.target.closest('#stage,#rail,.cardLink'))&&!document.querySelector('dialog[open]')){e.preventDefault();quickLook();return}
-    if(key==='v' && !batch) { switchView(); return }
-    if (!deck.hidden && (key==='arrowleft'||key==='arrowright'||key==='enter')) {
-      if (key==='enter' && e.target.closest('a,button')) return
+    if (key === 'contextmenu' || (key === 'f10' && e.shiftKey)) {
+      const target = e.target === stage ? stage.querySelector('[aria-current=true]') : e.target
+      if (target && itemMenu(target)) e.preventDefault()
+      return
+    }
+    if (directory && !batch && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+      const links = [...results.querySelectorAll('.launchGrid:not([inert]) .cardLink')]
       e.preventDefault()
-      if (key==='enter') play.click()
-      else { step(key==='arrowleft'?-1:1);stage.focus({preventScroll:true}) }
+      if (!links.length) return
+      const i = links.indexOf(document.activeElement),
+        n = { arrowleft: -1, arrowright: 1, arrowup: -launchCols, arrowdown: launchCols }[key]
+      if (i < 0) (results.querySelector('.cardLink[aria-current]') || links[0]).focus()
+      else if (links[i + n]) links[i + n].focus()
+      else if (Math.abs(n) === 1 && launchTurn(n)) {
+        const next = [...results.querySelectorAll('.launchGrid:not([inert]) .cardLink')]
+        next[n > 0 ? 0 : next.length - 1]?.focus()
+      }
+      return
+    }
+    if (
+      e.code === 'Space' &&
+      !batch &&
+      (!e.target.closest('button,a') || e.target.closest('#stage,#rail,.cardLink'))
+    ) {
+      e.preventDefault()
+      quickLook()
+      return
+    }
+    if (key === 'v' && !batch) {
+      if (!e.repeat) switchView()
+      return
+    }
+    if (!directory && !deck.hidden && ['arrowleft', 'arrowright', 'enter'].includes(key)) {
+      if (key === 'enter' && e.target.closest('a,button')) return
+      e.preventDefault()
+      if (key === 'enter') openBook(playlist[trackIndex])
+      else {
+        step(key === 'arrowleft' ? -1 : 1)
+        stage.focus({ preventScroll: true })
+      }
       return
     }
     if (e.target.matches('a[role=checkbox],a[data-do=invalid]') && [' ', 'enter'].includes(key)) {
@@ -3221,13 +6755,29 @@ const ADMIN_EMAIL = "2565667747@qq.com";
       return
     }
     const fn = {
-      '/': focusSearch,
+      '/': () => (batch ? focusSearch() : spotlight(true)),
       t: theme,
       '?': help,
       n: admin ? () => bookmarkForm() : null,
       b: admin ? toggleBatch : null,
     }[key]
-    if(!fn&&!deck.hidden&&/^[a-z0-9]$/.test(key)&&!e.target.closest('button,a')&&!document.querySelector('dialog[open]')){for(let j=1;j<=playlist.length;j++){const item=playlist[(trackIndex+j)%playlist.length];if(item.title.toLowerCase().startsWith(key)||item.host.toLowerCase().startsWith(key)){e.preventDefault();setTrack(item.id);break}}}
+    if (
+      !fn &&
+      !directory &&
+      !deck.hidden &&
+      /^[a-z0-9]$/.test(key) &&
+      !e.target.closest('button,a') &&
+      !document.querySelector('dialog[open]')
+    ) {
+      for (let j = 1; j <= playlist.length; j++) {
+        const item = playlist[(trackIndex + j) % playlist.length]
+        if (item.title.toLowerCase().startsWith(key) || item.host.toLowerCase().startsWith(key)) {
+          e.preventDefault()
+          setTrack(item.id)
+          break
+        }
+      }
+    }
     if (fn) {
       e.preventDefault()
       try {
@@ -3238,53 +6788,138 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     }
   })
   let frame
-  query.addEventListener('input', () => {
-    cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => draw(true))
+  $('.searchBox').addEventListener('click', (e) => {
+    if (e.target.closest('button')) return
+    if (!batch) spotlight(true)
+    else query.focus()
   })
+  query.addEventListener('input', (e) => {
+    if (e.isComposing) return
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(filterInput)
+  })
+  query.addEventListener('compositionend', filterInput)
   query.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && !e.isComposing && !batch) {
+      e.preventDefault()
+      spotlight(true)
+      return
+    }
+    if (e.key === 'Enter' && !e.isComposing && batch) {
+      e.preventDefault()
+      filterInput()
+      query.blur()
+      return
+    }
     if (e.key === 'Enter' && !e.isComposing && !batch) {
       e.preventDefault()
-      cancelAnimationFrame(frame)
-      draw(true)
-      if (visible.length === 1) (deck.hidden ? results.querySelector('[data-visit]') : play)?.click()
-      else if(!deck.hidden) stage.focus({preventScroll:true})
-      else results.querySelector('.cardLink')?.focus()
+      filterInput()
+      if (visible.length === 1) openBook(visible[0])
+      else if (directory) results.querySelector('.cardLink')?.focus()
+      else if (!deck.hidden) stage.focus({ preventScroll: true })
     }
   })
   scroller.addEventListener('scroll', () => hideMenu(), { passive: true })
-  window.addEventListener('resize', () => {
-    hideMenu()
-    query.placeholder = innerWidth < 590 ? '搜索书签' : text('search.placeholder')
+
+  // 在布局视口不变而软键盘覆盖页面时，仅定位当前的输入层。
+  const viewport = window.visualViewport
+  const root = document.documentElement
+  let viewFrame, focusTimer
+  function keepFieldInView() {
+    const field = document.activeElement
+    if (!field?.matches('input,textarea,select')) return
+    const area = field.closest('.dialogBody,.toolPreview')
+    if (!area) return
+    const box = field.getBoundingClientRect(),
+      bounds = area.getBoundingClientRect()
+    const room = Math.min(10, bounds.height / 8)
+    const dy =
+      box.top - bounds.top < room || box.height > bounds.height - 2 * room
+        ? box.top - bounds.top - room
+        : Math.max(0, box.bottom - bounds.bottom + room)
+    if (Math.abs(dy) > 1) area.scrollTop += dy
+  }
+  function updateViewport() {
+    viewFrame = 0
+    if (viewport && Math.abs(viewport.scale - 1) > 0.03) return
+    const top = Math.max(0, viewport?.offsetTop || 0)
+    const h = Math.min(innerHeight, viewport?.height || innerHeight)
+    const bottom = Math.max(0, innerHeight - h - top)
+    const typing = document.activeElement?.matches('input,textarea,select')
+    const keyboard = innerHeight - h > 90 || (typing && h < 295 && touchScreen.matches)
+    root.style.setProperty('--visual-h', h + 'px')
+    root.style.setProperty('--visual-y', top + 'px')
+    root.style.setProperty('--covered', bottom + 'px')
+    root.toggleAttribute('data-keyboard', keyboard)
+    root.toggleAttribute('data-short-input', keyboard && h < 310)
+    root.toggleAttribute('data-tiny-input', keyboard && h < 213)
+    if (typing) keepFieldInView()
+  }
+  function scheduleViewport() {
+    if (!viewFrame) viewFrame = requestAnimationFrame(updateViewport)
+  }
+  viewport?.addEventListener('resize', scheduleViewport)
+  viewport?.addEventListener('scroll', scheduleViewport)
+  window.addEventListener('resize', scheduleViewport)
+  document.addEventListener('focusin', () => {
+    scheduleViewport()
+    clearTimeout(focusTimer)
+    focusTimer = setTimeout(keepFieldInView, 220)
   })
-  // 将滚动条宽度计入留白，延迟到下一帧更新，避免触发尺寸观察循环。
-  let barWidth = -1
+  document.addEventListener('focusout', scheduleViewport)
+  updateViewport()
+
+  let resizeFrame
   new ResizeObserver(() => {
-    const bar = Math.max(0, scroller.offsetWidth - scroller.clientWidth)
-    if (bar === barWidth) return
-    barWidth = bar
-    requestAnimationFrame(() => scroller.style.setProperty('--bar', barWidth + 'px'))
+    cancelAnimationFrame(resizeFrame)
+    resizeFrame = requestAnimationFrame(() => {
+      hideMenu()
+      updateSearchEntry()
+      const chosen = strip.querySelector('[aria-current]')
+      if (chosen && strip.clientWidth) revealInStrip(chosen, strip, true)
+      if (swipe || gesture) interruptTouch()
+      if (directory && !batch && ready && visible.length) renderLaunchpad()
+      else if (!deck.hidden) {
+        const current = rail.querySelector('[aria-current]')
+        if (current) revealInStrip(current, rail, true)
+        visibleDockFocus(rail.contains(document.activeElement))
+      }
+    })
   }).observe(scroller)
-  window.addEventListener('online', () => {
+  function offlineMode() {
+    offline = true
+    cancelRead()
+    live = fresh = false
+    lastError = '网络已断开，联网后自动重试'
+    if (!ready) draw()
+    status()
+  }
+  function resume() {
+    offline = false
+    retryDelay = 3000
     refresh()
     sdk().catch(() => {})
-  })
-  window.addEventListener('offline', () => {
-    fresh = false
-    live = false
-    loading = false
-    status()
+  }
+  window.addEventListener('online', resume)
+  window.addEventListener('offline', offlineMode)
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && navigator.onLine !== false) resume()
   })
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !live) {
-      schedule(250)
-      sdk().catch(() => {})
+    if (document.hidden) {
+      clearTimeout(reloadTimer)
+      return
     }
+    if (offline && navigator.onLine === false) return
+    offline = false
+    if (!activeRead) schedule(pending || !live || !fresh || Date.now() - lastSuccess > 60000 ? 200 : 60000)
+    if (!client) sdk().catch(() => {})
   })
+
   function migrateCache() {
     const old = stored('bookmark-hub-fast-cache-v4')
     if (!old?.savedAt || !Array.isArray(old.bookmarks) || !Array.isArray(old.categories)) return null
-    const rows = old.bookmarks
+    const rows = old.bookmarks.filter((x) => x && x.id != null)
     const links = rows.flatMap((x) =>
       Array.isArray(x.category_ids) ? x.category_ids.map((id) => linkRow(x.id, id)) : [],
     )
@@ -3294,22 +6929,562 @@ const ADMIN_EMAIL = "2565667747@qq.com";
     }
   }
   function start() {
-    layout()
-    const saved = stored(CACHE + '-snapshot', null)
-    if (saved?.data && Date.now() - saved.at < 864000000) {
-      try {
-        install(saved.data)
-        dataKey = JSON.stringify(saved.data)
-      } catch {
-        ready = false
-      }
+    const saved = stored(snapshotKey, null)
+    restoreSnapshot(saved)
+    if (!ready) {
+      layout()
+      draw()
+      // 云端和大容量缓存并行读取，后返回的旧缓存不能替换新数据。
+      largeSnapshot()
+        .catch(() => null)
+        .then((copy) => {
+          if (!ready) restoreSnapshot(copy)
+          if (!ready) restoreSnapshot(migrateCache())
+        })
     }
-    if (!ready) draw()
+    if (navigator.onLine === false) {
+      offlineMode()
+      return
+    }
     refresh()
     sdk().catch(() => {
-      setTimeout(() => sdk().catch(() => {}), 30000)
+      setTimeout(() => {
+        if (!offline) sdk().catch(() => {})
+      }, 30000)
     })
   }
+
   start()
 })()
 
+/* uqr 0.1.3 · 本地二维码编码器
+MIT License
+
+Copyright (c) Project Nayuki
+Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+var qrLocal = (() => {
+  var P = Object.defineProperty
+  var H = Object.getOwnPropertyDescriptor
+  var K = Object.getOwnPropertyNames
+  var W = Object.prototype.hasOwnProperty
+  var V = (s, t) => {
+      for (var e in t) P(s, e, { get: t[e], enumerable: !0 })
+    },
+    Y = (s, t, e, n) => {
+      if ((t && typeof t == 'object') || typeof t == 'function')
+        for (let o of K(t))
+          !W.call(s, o) && o !== e && P(s, o, { get: () => t[o], enumerable: !(n = H(t, o)) || n.enumerable })
+      return s
+    }
+  var j = (s) => Y(P({}, '__esModule', { value: !0 }), s)
+  var ut = {}
+  V(ut, { renderSVG: () => U })
+  var w = ((s) => (
+      (s[(s.Border = -1)] = 'Border'),
+      (s[(s.Data = 0)] = 'Data'),
+      (s[(s.Function = 1)] = 'Function'),
+      (s[(s.Position = 2)] = 'Position'),
+      (s[(s.Timing = 3)] = 'Timing'),
+      (s[(s.Alignment = 4)] = 'Alignment'),
+      s
+    ))(w || {}),
+    x = [0, 1],
+    F = [1, 0],
+    N = [2, 3],
+    L = [3, 2],
+    G = { L: x, M: F, Q: N, H: L },
+    X = /^\d*$/,
+    q = /^[A-Z0-9 $%*+./:-]*$/,
+    b = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:',
+    y = 1,
+    I = 40,
+    R = 3,
+    Z = 3,
+    M = 40,
+    J = 10,
+    k = [
+      [
+        -1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26,
+        28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+      ],
+      [
+        -1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28,
+        28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+      ],
+      [
+        -1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30,
+        30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+      ],
+      [
+        -1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30,
+        30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+      ],
+    ],
+    v = [
+      [
+        -1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15,
+        16, 17, 18, 19, 19, 20, 21, 22, 24, 25,
+      ],
+      [
+        -1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26,
+        28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
+      ],
+      [
+        -1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34,
+        35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68,
+      ],
+      [
+        -1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40,
+        42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81,
+      ],
+    ],
+    z = class {
+      constructor(t, e, n, o) {
+        if (((this.version = t), (this.ecc = e), t < y || t > I))
+          throw new RangeError('Version value out of range')
+        if (o < -1 || o > 7) throw new RangeError('Mask value out of range')
+        this.size = t * 4 + 17
+        let i = Array.from({ length: this.size }).fill(!1)
+        for (let l = 0; l < this.size; l++) (this.modules.push(i.slice()), this.types.push(i.map(() => 0)))
+        this.drawFunctionPatterns()
+        let r = this.addEccAndInterleave(n)
+        if ((this.drawCodewords(r), o === -1)) {
+          let l = 1e9
+          for (let a = 0; a < 8; a++) {
+            ;(this.applyMask(a), this.drawFormatBits(a))
+            let c = this.getPenaltyScore()
+            ;(c < l && ((o = a), (l = c)), this.applyMask(a))
+          }
+        }
+        ;((this.mask = o), this.applyMask(o), this.drawFormatBits(o))
+      }
+      size
+      mask
+      modules = []
+      types = []
+      getModule(t, e) {
+        return t >= 0 && t < this.size && e >= 0 && e < this.size && this.modules[e][t]
+      }
+      drawFunctionPatterns() {
+        for (let n = 0; n < this.size; n++)
+          (this.setFunctionModule(6, n, n % 2 === 0, w.Timing),
+            this.setFunctionModule(n, 6, n % 2 === 0, w.Timing))
+        ;(this.drawFinderPattern(3, 3),
+          this.drawFinderPattern(this.size - 4, 3),
+          this.drawFinderPattern(3, this.size - 4))
+        let t = this.getAlignmentPatternPositions(),
+          e = t.length
+        for (let n = 0; n < e; n++)
+          for (let o = 0; o < e; o++)
+            (n === 0 && o === 0) ||
+              (n === 0 && o === e - 1) ||
+              (n === e - 1 && o === 0) ||
+              this.drawAlignmentPattern(t[n], t[o])
+        ;(this.drawFormatBits(0), this.drawVersion())
+      }
+      drawFormatBits(t) {
+        let e = (this.ecc[1] << 3) | t,
+          n = e
+        for (let i = 0; i < 10; i++) n = (n << 1) ^ ((n >>> 9) * 1335)
+        let o = ((e << 10) | n) ^ 21522
+        for (let i = 0; i <= 5; i++) this.setFunctionModule(8, i, d(o, i))
+        ;(this.setFunctionModule(8, 7, d(o, 6)),
+          this.setFunctionModule(8, 8, d(o, 7)),
+          this.setFunctionModule(7, 8, d(o, 8)))
+        for (let i = 9; i < 15; i++) this.setFunctionModule(14 - i, 8, d(o, i))
+        for (let i = 0; i < 8; i++) this.setFunctionModule(this.size - 1 - i, 8, d(o, i))
+        for (let i = 8; i < 15; i++) this.setFunctionModule(8, this.size - 15 + i, d(o, i))
+        this.setFunctionModule(8, this.size - 8, !0)
+      }
+      drawVersion() {
+        if (this.version < 7) return
+        let t = this.version
+        for (let n = 0; n < 12; n++) t = (t << 1) ^ ((t >>> 11) * 7973)
+        let e = (this.version << 12) | t
+        for (let n = 0; n < 18; n++) {
+          let o = d(e, n),
+            i = this.size - 11 + (n % 3),
+            r = Math.floor(n / 3)
+          ;(this.setFunctionModule(i, r, o), this.setFunctionModule(r, i, o))
+        }
+      }
+      drawFinderPattern(t, e) {
+        for (let n = -4; n <= 4; n++)
+          for (let o = -4; o <= 4; o++) {
+            let i = Math.max(Math.abs(o), Math.abs(n)),
+              r = t + o,
+              l = e + n
+            r >= 0 &&
+              r < this.size &&
+              l >= 0 &&
+              l < this.size &&
+              this.setFunctionModule(r, l, i !== 2 && i !== 4, w.Position)
+          }
+      }
+      drawAlignmentPattern(t, e) {
+        for (let n = -2; n <= 2; n++)
+          for (let o = -2; o <= 2; o++)
+            this.setFunctionModule(t + o, e + n, Math.max(Math.abs(o), Math.abs(n)) !== 1, w.Alignment)
+      }
+      setFunctionModule(t, e, n, o = w.Function) {
+        ;((this.modules[e][t] = n), (this.types[e][t] = o))
+      }
+      addEccAndInterleave(t) {
+        let e = this.version,
+          n = this.ecc
+        if (t.length !== p(e, n)) throw new RangeError('Invalid argument')
+        let o = v[n[0]][e],
+          i = k[n[0]][e],
+          r = Math.floor(C(e) / 8),
+          l = o - (r % o),
+          a = Math.floor(r / o),
+          c = [],
+          u = lt(i)
+        for (let f = 0, m = 0; f < o; f++) {
+          let A = t.slice(m, m + a - i + (f < l ? 0 : 1))
+          m += A.length
+          let D = at(A, u)
+          ;(f < l && A.push(0), c.push(A.concat(D)))
+        }
+        let h = []
+        for (let f = 0; f < c[0].length; f++)
+          c.forEach((m, A) => {
+            ;(f !== a - i || A >= l) && h.push(m[f])
+          })
+        return h
+      }
+      drawCodewords(t) {
+        if (t.length !== Math.floor(C(this.version) / 8)) throw new RangeError('Invalid argument')
+        let e = 0
+        for (let n = this.size - 1; n >= 1; n -= 2) {
+          n === 6 && (n = 5)
+          for (let o = 0; o < this.size; o++)
+            for (let i = 0; i < 2; i++) {
+              let r = n - i,
+                a = ((n + 1) & 2) === 0 ? this.size - 1 - o : o
+              !this.types[a][r] &&
+                e < t.length * 8 &&
+                ((this.modules[a][r] = d(t[e >>> 3], 7 - (e & 7))), e++)
+            }
+        }
+      }
+      applyMask(t) {
+        if (t < 0 || t > 7) throw new RangeError('Mask value out of range')
+        for (let e = 0; e < this.size; e++)
+          for (let n = 0; n < this.size; n++) {
+            let o
+            switch (t) {
+              case 0:
+                o = (n + e) % 2 === 0
+                break
+              case 1:
+                o = e % 2 === 0
+                break
+              case 2:
+                o = n % 3 === 0
+                break
+              case 3:
+                o = (n + e) % 3 === 0
+                break
+              case 4:
+                o = (Math.floor(n / 3) + Math.floor(e / 2)) % 2 === 0
+                break
+              case 5:
+                o = ((n * e) % 2) + ((n * e) % 3) === 0
+                break
+              case 6:
+                o = (((n * e) % 2) + ((n * e) % 3)) % 2 === 0
+                break
+              case 7:
+                o = (((n + e) % 2) + ((n * e) % 3)) % 2 === 0
+                break
+              default:
+                throw new Error('Unreachable')
+            }
+            !this.types[e][n] && o && (this.modules[e][n] = !this.modules[e][n])
+          }
+      }
+      getPenaltyScore() {
+        let t = 0
+        for (let i = 0; i < this.size; i++) {
+          let r = !1,
+            l = 0,
+            a = [0, 0, 0, 0, 0, 0, 0]
+          for (let c = 0; c < this.size; c++)
+            this.modules[i][c] === r
+              ? (l++, l === 5 ? (t += R) : l > 5 && t++)
+              : (this.finderPenaltyAddHistory(l, a),
+                r || (t += this.finderPenaltyCountPatterns(a) * M),
+                (r = this.modules[i][c]),
+                (l = 1))
+          t += this.finderPenaltyTerminateAndCount(r, l, a) * M
+        }
+        for (let i = 0; i < this.size; i++) {
+          let r = !1,
+            l = 0,
+            a = [0, 0, 0, 0, 0, 0, 0]
+          for (let c = 0; c < this.size; c++)
+            this.modules[c][i] === r
+              ? (l++, l === 5 ? (t += R) : l > 5 && t++)
+              : (this.finderPenaltyAddHistory(l, a),
+                r || (t += this.finderPenaltyCountPatterns(a) * M),
+                (r = this.modules[c][i]),
+                (l = 1))
+          t += this.finderPenaltyTerminateAndCount(r, l, a) * M
+        }
+        for (let i = 0; i < this.size - 1; i++)
+          for (let r = 0; r < this.size - 1; r++) {
+            let l = this.modules[i][r]
+            l === this.modules[i][r + 1] &&
+              l === this.modules[i + 1][r] &&
+              l === this.modules[i + 1][r + 1] &&
+              (t += Z)
+          }
+        let e = 0
+        for (let i of this.modules) e = i.reduce((r, l) => r + (l ? 1 : 0), e)
+        let n = this.size * this.size,
+          o = Math.ceil(Math.abs(e * 20 - n * 10) / n) - 1
+        return ((t += o * J), t)
+      }
+      getAlignmentPatternPositions() {
+        if (this.version === 1) return []
+        {
+          let t = Math.floor(this.version / 7) + 2,
+            e = this.version === 32 ? 26 : Math.ceil((this.version * 4 + 4) / (t * 2 - 2)) * 2,
+            n = [6]
+          for (let o = this.size - 7; n.length < t; o -= e) n.splice(1, 0, o)
+          return n
+        }
+      }
+      finderPenaltyCountPatterns(t) {
+        let e = t[1],
+          n = e > 0 && t[2] === e && t[3] === e * 3 && t[4] === e && t[5] === e
+        return (n && t[0] >= e * 4 && t[6] >= e ? 1 : 0) + (n && t[6] >= e * 4 && t[0] >= e ? 1 : 0)
+      }
+      finderPenaltyTerminateAndCount(t, e, n) {
+        return (
+          t && (this.finderPenaltyAddHistory(e, n), (e = 0)),
+          (e += this.size),
+          this.finderPenaltyAddHistory(e, n),
+          this.finderPenaltyCountPatterns(n)
+        )
+      }
+      finderPenaltyAddHistory(t, e) {
+        ;(e[0] === 0 && (t += this.size), e.pop(), e.unshift(t))
+      }
+    }
+  function g(s, t, e) {
+    if (t < 0 || t > 31 || s >>> t) throw new RangeError('Value out of range')
+    for (let n = t - 1; n >= 0; n--) e.push((s >>> n) & 1)
+  }
+  function d(s, t) {
+    return ((s >>> t) & 1) !== 0
+  }
+  var E = class {
+      constructor(t, e, n) {
+        if (((this.mode = t), (this.numChars = e), (this.bitData = n), e < 0))
+          throw new RangeError('Invalid argument')
+        this.bitData = n.slice()
+      }
+      getData() {
+        return this.bitData.slice()
+      }
+    },
+    Q = [1, 10, 12, 14],
+    tt = [2, 9, 11, 13],
+    et = [4, 8, 16, 16]
+  function S(s, t) {
+    return s[Math.floor((t + 7) / 17) + 1]
+  }
+  function O(s) {
+    let t = []
+    for (let e of s) g(e, 8, t)
+    return new E(et, s.length, t)
+  }
+  function nt(s) {
+    if (!$(s)) throw new RangeError('String contains non-numeric characters')
+    let t = []
+    for (let e = 0; e < s.length;) {
+      let n = Math.min(s.length - e, 3)
+      ;(g(Number.parseInt(s.substring(e, e + n), 10), n * 3 + 1, t), (e += n))
+    }
+    return new E(Q, s.length, t)
+  }
+  function st(s) {
+    if (!T(s)) throw new RangeError('String contains unencodable characters in alphanumeric mode')
+    let t = [],
+      e
+    for (e = 0; e + 2 <= s.length; e += 2) {
+      let n = b.indexOf(s.charAt(e)) * 45
+      ;((n += b.indexOf(s.charAt(e + 1))), g(n, 11, t))
+    }
+    return (e < s.length && g(b.indexOf(s.charAt(e)), 6, t), new E(tt, s.length, t))
+  }
+  function ot(s) {
+    return s === '' ? [] : $(s) ? [nt(s)] : T(s) ? [st(s)] : [O(rt(s))]
+  }
+  function $(s) {
+    return X.test(s)
+  }
+  function T(s) {
+    return q.test(s)
+  }
+  function it(s, t) {
+    let e = 0
+    for (let n of s) {
+      let o = S(n.mode, t)
+      if (n.numChars >= 1 << o) return Number.POSITIVE_INFINITY
+      e += 4 + o + n.bitData.length
+    }
+    return e
+  }
+  function rt(s) {
+    s = encodeURI(s)
+    let t = []
+    for (let e = 0; e < s.length; e++)
+      s.charAt(e) !== '%'
+        ? t.push(s.charCodeAt(e))
+        : (t.push(Number.parseInt(s.substring(e + 1, e + 3), 16)), (e += 2))
+    return t
+  }
+  function C(s) {
+    if (s < y || s > I) throw new RangeError('Version number out of range')
+    let t = (16 * s + 128) * s + 64
+    if (s >= 2) {
+      let e = Math.floor(s / 7) + 2
+      ;((t -= (25 * e - 10) * e - 55), s >= 7 && (t -= 36))
+    }
+    return t
+  }
+  function p(s, t) {
+    return Math.floor(C(s) / 8) - k[t[0]][s] * v[t[0]][s]
+  }
+  function lt(s) {
+    if (s < 1 || s > 255) throw new RangeError('Degree out of range')
+    let t = []
+    for (let n = 0; n < s - 1; n++) t.push(0)
+    t.push(1)
+    let e = 1
+    for (let n = 0; n < s; n++) {
+      for (let o = 0; o < t.length; o++) ((t[o] = B(t[o], e)), o + 1 < t.length && (t[o] ^= t[o + 1]))
+      e = B(e, 2)
+    }
+    return t
+  }
+  function at(s, t) {
+    let e = t.map((n) => 0)
+    for (let n of s) {
+      let o = n ^ e.shift()
+      ;(e.push(0), t.forEach((i, r) => (e[r] ^= B(i, o))))
+    }
+    return e
+  }
+  function B(s, t) {
+    if (s >>> 8 || t >>> 8) throw new RangeError('Byte out of range')
+    let e = 0
+    for (let n = 7; n >= 0; n--) ((e = (e << 1) ^ ((e >>> 7) * 285)), (e ^= ((t >>> n) & 1) * s))
+    return e
+  }
+  function ct(s, t, e = 1, n = 40, o = -1, i = !0) {
+    if (!(y <= e && e <= n && n <= I) || o < -1 || o > 7) throw new RangeError('Invalid value')
+    let r, l
+    for (r = e; ; r++) {
+      let h = p(r, t) * 8,
+        f = it(s, r)
+      if (f <= h) {
+        l = f
+        break
+      }
+      if (r >= n) throw new RangeError('Data too long')
+    }
+    for (let h of [F, N, L]) i && l <= p(r, h) * 8 && (t = h)
+    let a = []
+    for (let h of s) {
+      ;(g(h.mode[0], 4, a), g(h.numChars, S(h.mode, r), a))
+      for (let f of h.getData()) a.push(f)
+    }
+    let c = p(r, t) * 8
+    ;(g(0, Math.min(4, c - a.length), a), g(0, (8 - (a.length % 8)) % 8, a))
+    for (let h = 236; a.length < c; h ^= 253) g(h, 8, a)
+    let u = Array.from({ length: Math.ceil(a.length / 8) }, () => 0)
+    return (a.forEach((h, f) => (u[f >>> 3] |= h << (7 - (f & 7)))), new z(r, t, u, o))
+  }
+  function ht(s, t) {
+    let {
+        ecc: e = 'L',
+        boostEcc: n = !1,
+        minVersion: o = 1,
+        maxVersion: i = 40,
+        maskPattern: r = -1,
+        border: l = 1,
+      } = t || {},
+      a = typeof s == 'string' ? ot(s) : Array.isArray(s) ? [O(s)] : void 0
+    if (!a) throw new Error(`uqr only supports encoding string and binary data, but got: ${typeof s}`)
+    let c = ct(a, G[e], o, i, r, n),
+      u = ft({ version: c.version, maskPattern: c.mask, size: c.size, data: c.modules, types: c.types }, l)
+    return (t?.invert && (u.data = u.data.map((h) => h.map((f) => !f))), t?.onEncoded?.(u), u)
+  }
+  function ft(s, t = 1) {
+    if (!t) return s
+    let { size: e } = s,
+      n = e + t * 2
+    ;((s.size = n),
+      s.data.forEach((i) => {
+        for (let r = 0; r < t; r++) (i.unshift(!1), i.push(!1))
+      }))
+    for (let i = 0; i < t; i++)
+      (s.data.unshift(Array.from({ length: n }, (r) => !1)),
+        s.data.push(Array.from({ length: n }, (r) => !1)))
+    let o = w.Border
+    s.types.forEach((i) => {
+      for (let r = 0; r < t; r++) (i.unshift(o), i.push(o))
+    })
+    for (let i = 0; i < t; i++)
+      (s.types.unshift(Array.from({ length: n }, (r) => o)),
+        s.types.push(Array.from({ length: n }, (r) => o)))
+    return s
+  }
+  function _(s) {
+    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  }
+  function U(s, t = {}) {
+    let e = ht(s, t),
+      { pixelSize: n = 10, whiteColor: o = 'white', blackColor: i = 'black' } = t,
+      r = e.size * n,
+      l = e.size * n,
+      a = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l} ${r}">`,
+      c = []
+    for (let u = 0; u < e.size; u++)
+      for (let h = 0; h < e.size; h++) {
+        let f = h * n,
+          m = u * n
+        e.data[u][h] && c.push(`M${f},${m}h${n}v${n}h-${n}z`)
+      }
+    return (
+      (a += `<rect fill="${_(o)}" width="${l}" height="${r}"/>`),
+      (a += `<path fill="${_(i)}" d="${c.join('')}"/>`),
+      (a += '</svg>'),
+      a
+    )
+  }
+  return j(ut)
+})()
