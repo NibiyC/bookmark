@@ -1,4 +1,4 @@
-// 书签小屋 · 第十阶段 · 同步稳定性与性能优化
+// 书签小屋 · 第十五阶段 · 玻璃启动台与快捷工具
 ;(() => {
   'use strict'
   const SUPABASE_URL = 'https://bmbkahvhqdhbrzbyonuu.supabase.co'
@@ -601,18 +601,14 @@ License: MIT
     mark: 'M5 5q0-2 2-2h10q2 0 2 2v16l-7-4-7 4Z',
     mini: 'M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11',
     star: 'm12 2 3.1 6.35L22 9.4l-5 4.9 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-4.9 6.9-1.05Z',
-    heart: 'M12 21 3.7 12.4C-1.5 6.8 6 0 12 6.5 18 0 25.5 6.8 20.3 12.4Z',
     tool: 'M14 3a6 6 0 0 0-6 8L2.7 16.3a3.5 3.5 0 0 0 5 5l5.3-5.4a6 6 0 0 0 8-7L17 13l-5-5 4-4Z',
     link: 'M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2m-3-4a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2',
     ai: 'M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6M19 17v4m-2-2h4',
     code: 'M7 6 1 12l6 6m10-12 6 6-6 6M14 4l-4 16',
     image: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 5-6 4 5M8 8h1',
-    game: 'M7 6h10q4 0 5 11-1 6-7-1H9q-6 7-7 1Q3 6 7 6Zm-1 5h4m-2-2v4m8-1h.2m2-2h.2',
-    'paw-cat': 'M4 9 4 3l5 3q3-1 6 0l5-3v6c6 16-22 16-16 0Zm4 3h.1m7.8 0h.1m-5 3h2',
-    'paw-dog':
-      'M6 15q6-10 12 0c5 10-5 4-6 4s-11 6-6-4ZM4 8a1.5 2 0 1 0 .01 0M9 3a1.5 2 0 1 0 .01 0M15 3a1.5 2 0 1 0 .01 0M20 8a1.5 2 0 1 0 .01 0',
     moon: 'M21 14A9.4 9.4 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z',
     sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+    logout: 'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-13 5 5-5 5M8 12h12',
     user: 'M16 8a4 4 0 1 0-8 0 4 4 0 1 0 8 0ZM4 21a8 6 0 0 1 16 0',
     folder: 'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z',
     open: 'M10 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-5m-6-11h7v7m0-7L11 13',
@@ -633,21 +629,7 @@ License: MIT
     health: 'M2 12h5l3-8 4 16 3-8h5',
     storage: 'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0Zm0 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
   }
-  const groupIcons = {
-    folder: '文件夹',
-    'paw-cat': '猫咪',
-    'paw-dog': '爪印',
-    star: '星星',
-    ai: 'AI',
-    code: '代码',
-    tool: '工具',
-    game: '游戏',
-    book: '阅读',
-    image: '图片',
-    link: '链接',
-    heart: '喜欢',
-  }
-  const densityNames = { comfortable: '舒适', compact: '紧凑', mini: '极简' }
+  // 现有站点文字仍用于显示和旧备份恢复，已移除在线编辑入口。
   const labels = {
     'brand.title': ['网站名称', '书签小屋'],
     'brand.subtitle': ['品牌提示', '欢迎来到我的书签小屋'],
@@ -658,10 +640,9 @@ License: MIT
     'top.allSubtitle': ['全部数量', '共 {count} 个收藏'],
     'top.categorySubtitle': ['分组数量', '{count} 个收藏'],
     'top.searchSubtitle': ['结果数量', '匹配 {count} 个结果'],
-    'admin.badge': ['管理菜单', '管理工具'],
+    'admin.badge': ['管理菜单', '管理中心'],
     'admin.loginButton': ['登录入口', '管理员登录'],
     'admin.logoutButton': ['退出入口', '退出'],
-    'admin.textButton': ['文案入口', '页面文案'],
     'search.placeholder': ['搜索提示', '搜索书签名称、拼音或首字母'],
     'search.idle': ['搜索快捷键', 'Ctrl K'],
     'search.found': ['搜索反馈', '找到 {count} 个'],
@@ -701,7 +682,10 @@ License: MIT
   const reserved = (name) => !name || ['全部', '其他'].includes(name)
   const byOrder = (a, b) => num(a.sort_order) - num(b.sort_order)
   const CACHE = 'vinyl-house-v1-' + new URL(SUPABASE_URL).hostname
-  const DENSITY = 'vinyl-house-density'
+  // 只清除旧版启动台的密度偏好，保留外观、排序和离线数据。
+  try {
+    localStorage.removeItem('vinyl-house-density')
+  } catch {}
   function get(key, fallback = '') {
     try {
       return localStorage.getItem(key) ?? fallback
@@ -785,7 +769,6 @@ License: MIT
     order = ['name', 'newest'].includes(get(CACHE + '-order')) ? get(CACHE + '-order') : 'default',
     batch = false,
     selected = new Set()
-  let density = Object.hasOwn(densityNames, get(DENSITY)) ? get(DENSITY) : 'comfortable'
   let admin = false,
     busy = false,
     ready = false,
@@ -817,7 +800,7 @@ License: MIT
     T = 'site_texts'
   const columns = {
     [B]: 'id,title,url,description,category,is_pinned,is_deleted,deleted_at,is_active,sort_order,created_at,icon_url,icon_status,icon_checked_at,icon_storage_path',
-    [C]: 'id,name,icon,sort_order,is_active,created_at',
+    [C]: 'id,name,sort_order,is_active,created_at',
     [L]: 'bookmark_id,category_id',
     [T]: 'key,value,description',
   }
@@ -944,9 +927,7 @@ License: MIT
         [visibleFilter + '&order=id.asc', minimal + ',is_deleted'],
         [legacy, minimal],
       ]),
-      table(C, active + '&order=sort_order.asc,created_at.asc,id.asc', [
-        [legacy, 'id,name,sort_order,is_active,created_at'],
-      ]),
+      table(C, active + '&order=sort_order.asc,created_at.asc,id.asc'),
       table(L, '&order=bookmark_id.asc,category_id.asc'),
       table(T, '&order=key.asc', [['&order=key.asc', 'key,value']]),
     ])
@@ -1299,11 +1280,7 @@ License: MIT
       groups = categories
         .filter((g) => g.is_active !== false && !reserved(g.name))
         .sort(byOrder)
-        .map((g) => ({
-          ...g,
-          id: String(g.id),
-          icon: Object.hasOwn(groupIcons, g.icon) ? g.icon : 'folder',
-        }))
+        .map(({ id, name, sort_order }) => ({ id: String(id), name, sort_order }))
       groupMap = new Map(groups.map((g) => [g.id, g]))
     }
     const byName = new Map(groups.map((g) => [norm(g.name), g]))
@@ -1377,11 +1354,12 @@ License: MIT
       if (!x.ids.length) buckets.get('loose').push(x)
       for (const id of x.ids) buckets.get(id).push(x)
     }
-    if (!buckets.has(scope) || (scope === 'loose' && !buckets.get('loose').length)) {
+    if (!validScope(scope)) {
       scope = 'all'
       searchOrigin = null
     }
-    if (returnPoint && !buckets.has(returnPoint.scope)) clearReturn()
+    if (returnPoint && !validScope(returnPoint.scope)) clearReturn()
+    for (const id of positions.keys()) if (!validScope(id)) positions.delete(id)
     for (const id of selected) if (!bookMap.has(id)) selected.delete(id)
     linkIndex = linked
     lastData = data
@@ -1436,26 +1414,52 @@ License: MIT
     for (const level of levels) for (const item of sorted(level)) result.push(item)
     return result
   }
+  function validScope(id) {
+    return buckets.has(id) && (id !== 'loose' || buckets.get(id).length > 0)
+  }
   function choices() {
     return [
       { id: 'all', name: text('top.allTitle'), icon: 'layers' },
       { id: 'pins', name: '置顶收藏', icon: 'star' },
       ...groups,
-      ...(buckets.get('loose')?.length ? [{ id: 'loose', name: '未分组', icon: 'folder' }] : []),
+      ...(validScope('loose') ? [{ id: 'loose', name: '未分组' }] : []),
     ]
   }
   const scopeName = () => choices().find((g) => g.id === scope)?.name || text('top.allTitle')
-  function navItem(g, withCount = false) {
-    return `<button type="button" class="navItem" data-do="scopeTo" data-id="${esc(g.id)}" ${scope === g.id ? 'aria-current="page"' : ''} title="${esc(g.name)}">${withCount || ['all', 'pins'].includes(g.id) ? icon(g.icon) : ''}<span class="cut">${esc(g.name)}</span>${withCount ? '<small>' + (buckets.get(g.id)?.length || 0) + '</small>' : ''}</button>`
+  function navItem({ id, name, icon: glyph }) {
+    const title = esc(name)
+    return button('scopeTo', name, glyph, 'navItem', id, `title="${title}" aria-label="${title}"`)
   }
   const strip = $('#strip')
+  const groupMark = document.createElement('i')
+  groupMark.id = 'groupMark'
+  groupMark.setAttribute('aria-hidden', 'true')
+  function showStripEdges() {
+    const left = strip.scrollLeft,
+      limit = strip.scrollWidth - strip.clientWidth
+    strip.toggleAttribute('data-before', left > 1)
+    strip.toggleAttribute('data-after', limit - left > 1)
+  }
+  // 仅移动选中背景，文字、图标和各分组宽度保持稳定。
   function updateScope() {
-    const active = strip.querySelector('[aria-current]')
-    active?.removeAttribute('aria-current')
     const next = strip.querySelector('[data-id="' + CSS.escape(scope) + '"]')
-    next?.setAttribute('aria-current', 'page')
-    if (next && strip.clientWidth) revealInStrip(next, strip)
-    scopeButton()
+    if (!next) return
+    const previous = groupMark.isConnected && groupMark.getBoundingClientRect()
+    strip.querySelector('[aria-current]')?.removeAttribute('aria-current')
+    next.setAttribute('aria-current', 'page')
+    groupMark.getAnimations().forEach((a) => a.cancel())
+    next.append(groupMark)
+    if (previous && !motion.matches) {
+      const rect = groupMark.getBoundingClientRect()
+      const dx = previous.left - rect.left
+      if (rect.width && Math.abs(dx) > 1 && Math.abs(dx) < Math.min(420, strip.clientWidth))
+        groupMark.animate(
+          [{ transform: `translateX(${dx}px) scaleX(${previous.width / rect.width})` }, { transform: 'none' }],
+          { duration: 255, easing: 'cubic-bezier(.22,.8,.22,1)' },
+        )
+    }
+    revealInStrip(next, strip, !previous)
+    showStripEdges()
   }
   function layout() {
     document.body.classList.toggle('adminView', admin)
@@ -1468,22 +1472,23 @@ License: MIT
     $('.searchBox [data-svg]').innerHTML = icon('search')
     $('#clearQuery').innerHTML = icon('close')
     const nav = choices()
-    $('#quick').innerHTML = nav
-      .slice(0, 2)
-      .map((g) => navItem(g))
-      .join('')
-    $('#groups').innerHTML = nav
-      .slice(2)
-      .map((g) => navItem(g))
-      .join('')
+    const focusId = strip.contains(document.activeElement) ? document.activeElement.dataset.id : null
+    $('#quick').innerHTML = nav.slice(0, 2).map(navItem).join('')
+    $('#groups').innerHTML = nav.slice(2).map(navItem).join('')
     updateScope()
+    if (focusId) {
+      const target = strip.querySelector('[data-id="' + CSS.escape(focusId) + '"]') || groupMark.parentElement
+      target?.focus({ preventScroll: true })
+      if (target) revealInStrip(target, strip, true)
+    }
     $('#theme').innerHTML = icon('controls')
     const account = $('#account')
     account.title = text(admin ? 'admin.logoutButton' : 'admin.loginButton')
     account.setAttribute('aria-label', account.title)
     account.innerHTML = icon('user')
     $('#adminShortcuts').innerHTML = admin
-      ? square('tools', text('admin.badge'), 'tool') + square('add', text('bookmark.addButton'), 'add')
+      ? square('tools', text('admin.badge'), 'tool', '', '', 'aria-haspopup="dialog"') +
+        square('add', text('bookmark.addButton'), 'add', '', '', 'aria-haspopup="dialog"')
       : ''
     for (const b of $('#viewDock').children)
       b.innerHTML = icon(b.dataset.id === 'list' ? 'all' : 'disc') + b.textContent
@@ -1493,10 +1498,10 @@ License: MIT
     el.getAnimations().forEach((a) => a.cancel())
     el.animate(
       [
-        { opacity: 0.25, transform: 'translateX(' + offset + 'px)' },
+        { opacity: 0.72, transform: 'translateX(' + offset + 'px)' },
         { opacity: 1, transform: 'none' },
       ],
-      { duration: 205, easing: 'cubic-bezier(.2,.7,.25,1)' },
+      { duration: 225, easing: 'cubic-bezier(.2,.7,.25,1)' },
     )
   }
   // 使用书签 ID 记忆位置。只在当前标签页有效，搜索不会覆盖原分组的位置。
@@ -1535,7 +1540,7 @@ License: MIT
           ? results.querySelector('.launchGrid,.empty') || results.firstElementChild
           : stage
       const ids = choices().map((g) => g.id)
-      animateIn(target, ids.indexOf(id) > ids.indexOf(before) ? 12 : -12)
+      animateIn(target, ids.indexOf(id) > ids.indexOf(before) ? 9 : -9)
     }
   }
   const marks = {
@@ -1637,37 +1642,36 @@ License: MIT
       0,
       visible.findIndex((x) => x.id === pendingTrack),
     )
+    // 使用玻璃面板内的实际宽度排版。分页距离仍取整个面板，翻页时四角干净。
     const w = results.clientWidth,
-      h = results.clientHeight
-    const scale = { comfortable: 1, compact: 0.85, mini: 0.72 }[density]
-
-    const mobile = touchScreen.matches || shortLandscape.matches
-    const small = mobile && h < 330
-    const baseWidth = mobile ? (w < 600 ? 83 : small ? 97 : w <= 900 ? 114 : 126) : w < 600 ? 83 : 135
-    launchCols = Math.min(10, Math.max(3, Math.floor(Math.min(1240, w - 24) / (baseWidth * scale))))
-    const desired = Math.max(66, Math.max(92, Math.min(w / launchCols, 112)) * scale)
-    const head = mobile ? Math.min(34, Math.max(20, Math.floor(h * 0.115))) : 24
-    const foot = mobile ? 44 : 36
-    let room = Math.max(55, h - head - foot - 2)
-    const minRow = small ? Math.max(54, Math.min(h < 218 ? 58 : 66, desired * 0.68)) : desired
-    let rows = Math.max(1, Math.min(7, Math.floor(room / minRow)))
-    const onePage =
-      visible.length <= launchCols * Math.max(1, Math.min(7, Math.floor((room + foot - 6) / minRow)))
-    if (mobile && onePage) {
-      room += foot - 6
-      rows = Math.max(1, Math.min(7, Math.floor(room / minRow)))
-    }
+      h = results.clientHeight,
+      style = getComputedStyle(results)
+    const inner = w - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    const mobile = touchScreen.matches || shortLandscape.matches || w < 740
+    const small = h < 330
+    const baseWidth = inner < 560 ? 78 : small ? 96 : mobile && w <= 900 ? 112 : 126
+    launchCols = Math.max(3, Math.min(9, Math.floor(inner / baseWidth)))
+    const cellWidth = inner / launchCols
+    const desired = Math.max(92, Math.min(cellWidth, 112))
+    const head = Math.min(36, Math.max(20, Math.floor(h * 0.115)))
+    const foot = mobile ? 44 : 40
+    const minRow = small ? Math.min(h < 218 ? 58 : 66, desired * 0.68) : desired
+    const fit = (space) => Math.max(1, Math.min(7, Math.floor(space / minRow)))
+    const free = h - head - 2
+    const single = visible.length <= launchCols * fit(free - 6)
+    const bottom = single
+      ? Math.min(head, Math.max(6, free - Math.ceil(visible.length / launchCols) * minRow))
+      : foot
+    const room = Math.max(48, free - bottom)
+    const rows = fit(room)
     launchCapacity = launchCols * rows
     const pages = Math.max(1, Math.ceil(visible.length / launchCapacity))
     launchPage = Math.min(pages - 1, Math.floor(first / launchCapacity))
     results.style.setProperty('--grip', head + 'px')
-    results.style.setProperty('--pager', mobile && onePage ? '6px' : foot + 'px')
+    results.style.setProperty('--pager', bottom + 'px')
     const rowSize = Math.min(desired, room / rows)
-    const maxSize = Math.max(
-      24,
-      Math.min(72 * scale, rowSize - (small ? 24 : 31), ((w - 24) / launchCols) * 0.69),
-    )
-    const useDots = pages <= 7 && (!mobile || pages * 42 + 90 <= w - 14)
+    const maxSize = Math.round(Math.max(24, Math.min(72, rowSize - (small ? 28 : 33), cellWidth * 0.69)))
+    const useDots = pages <= 7 && (!mobile || pages * 42 + 90 <= inner)
     const jump = mobile
       ? button(
           'jumpPage',
@@ -1822,6 +1826,7 @@ License: MIT
         !directory ||
         gesture?.axis ||
         viewMotion ||
+        !results.contains(e.target) ||
         e.target.closest('.jump') ||
         batch ||
         islandOpen() ||
@@ -1864,7 +1869,7 @@ License: MIT
         viewMotion ||
         !ready ||
         e.target.closest('#rail,.launchDots,input') ||
-        (!directory && !e.target.closest('#stage'))
+        (directory ? !results.contains(e.target) : !e.target.closest('#stage'))
       )
         return
       gesture = {
@@ -1919,6 +1924,7 @@ License: MIT
           if (g.open) commitLaunch()
           else beginLaunch()
           g.height = results.offsetHeight
+          if (!motion.matches) scroller.classList.add('lifting')
         }
       }
       const value = g.axis === 'y' ? y : x
@@ -1927,7 +1933,10 @@ License: MIT
       g.time = e.timeStamp
       if (g.axis === 'y') {
         g.progress = Math.max(0, Math.min(1, Number(g.open) - y / g.height))
-        if (!motion.matches) results.style.transform = 'translateY(' + (1 - g.progress) * 100 + '%)'
+        if (!motion.matches) {
+          results.style.transform = sheetPosition(g.progress)
+          deck.style.maskPosition = revealPosition(g.progress)
+        }
       } else if (!motion.matches) g.offset = shiftPage(x)
     },
     true,
@@ -1971,6 +1980,10 @@ License: MIT
     },
     true,
   )
+  // 侧边空白单独接收点按，避免触屏浏览器把落点吸附到面板内。
+  $('#launchMargin').addEventListener('click', () => {
+    if (directory && !batch && viewMotion?.opening !== false && pop.hidden && !panel.open) switchView()
+  })
   function draw(reset = false, preferred = reset ? '' : anchorId(), preservePage = false) {
     const before = visible
     const q = query.value.trim()
@@ -2044,7 +2057,12 @@ License: MIT
         visible.slice(first, first + launchCapacity).every((x, i) => before[first + i] === x)
       if (!unchanged) renderLaunchpad()
     }
-    if (directory && !batch && (!count || !ready)) results.insertAdjacentHTML('afterbegin', launchHandle)
+    if (directory && !batch && (!count || !ready)) {
+      clearSlides()
+      results.style.removeProperty('--grip')
+      results.style.removeProperty('--pager')
+      results.insertAdjacentHTML('afterbegin', launchHandle)
+    }
   }
   document.addEventListener(
     'error',
@@ -2119,7 +2137,14 @@ License: MIT
     { wide = false, left = '', after = null } = {},
   ) {
     $('#notice').hidden = true
-    const back = admin && panel.open && !!panel.querySelector('.manageHub') && title !== '管理中心'
+    const fromHub = admin && panel.open && panel.classList.contains('adminSheet')
+    const fromControl = panel.open && panel.classList.contains('controlGlass')
+    const origin = panel.querySelector('button:focus')?.dataset.do
+    const back = fromHub
+      ? square('toHub', '返回管理中心', 'left', origin)
+      : fromControl
+        ? square('toControl', '返回控制中心', 'left', origin)
+        : ''
     hideMenu()
     modalId++
     dialogRevision = revision
@@ -2127,14 +2152,13 @@ License: MIT
     dialogClose = after
     panel.className = wide ? 'wide' : ''
     panel.innerHTML = `<form>
-    <div class="dialogHead">${back ? square('toHub', '返回管理中心', 'left') : ''}<h2 id="panelTitle">${esc(title)}</h2>${square('close', '关闭', 'close')}</div>
+    <div class="dialogHead">${back}<h2 id="panelTitle">${esc(title)}</h2>${square('close', '关闭', 'close')}</div>
     <div class="dialogBody">${content}</div><div id="error" role="alert"></div>
     <div class="dialogFoot">${left}${submit ? closeButton() + '<button type="submit" class="primary">' + esc(submit) + '</button>' : ''}</div>
   </form>`
     if (back) panel.classList.add('childSheet')
-    $('#scope').setAttribute('aria-expanded', 'false')
     initialFields =
-      submit && panel.querySelector('[name=title],[name=name],[name=desc],[name="brand.title"],#draft')
+      submit && panel.querySelector('[name=title],[name=name],[name=desc],#draft')
         ? fieldSnapshot()
         : ''
     if (!panel.open) panel.showModal()
@@ -2242,10 +2266,8 @@ License: MIT
   const primary = { [B]: 'id', [C]: 'id', [L]: 'bookmark_id,category_id', [T]: 'key' }
   async function write(table, method, body, filter = '', fields = primary[table], expected) {
     const token = await sessionToken()
-    const prefer =
-      (filter.includes('on_conflict=') ? 'resolution=merge-duplicates,' : '') + 'return=representation'
     const path = '/rest/v1/' + table + '?select=' + fields + (filter ? '&' + filter : '')
-    const { data } = await request(path, { method, token, body, prefer })
+    const { data } = await request(path, { method, token, body, prefer: 'return=representation' })
     if (!Array.isArray(data) || (expected != null && data.length !== expected))
       fail('操作返回条数异常，请检查权限或重新同步')
     return data
@@ -2425,32 +2447,36 @@ License: MIT
       },
     )
   }
+  // 兼容旧数据库的必填 icon 列，以及已移除该列的项目。仅在数据库明确拒绝该字段时换格式提交。
+  const missingGroupIcon = (e) => ['42703', 'PGRST204'].includes(e.code) && /\bicon\b/i.test(e.message)
+  async function insertGroups(rows) {
+    const create = (items) => insert(C, items, 'id,name')
+    try {
+      return await create(rows)
+    } catch (e) {
+      if (e.code === '23502' && /\bicon\b/i.test(e.message))
+        return create(rows.map((g) => ({ ...g, icon: g.icon || 'folder' })))
+      if (missingGroupIcon(e) && rows.some((g) => Object.hasOwn(g, 'icon')))
+        return create(rows.map((g) => subset(g, ['name', 'is_active', 'sort_order'])))
+      throw e
+    }
+  }
   function groupForm(g) {
     assertFresh()
-    const options = Object.entries(groupIcons)
-      .map(
-        ([k, v]) =>
-          `<label title="${v}"><input type="radio" name="glyph" aria-label="${v}" value="${k}" ${(g?.icon || 'folder') === k ? 'checked' : ''}>${icon(k)}</label>`,
-      )
-      .join('')
     dialog(
       g ? '编辑分组' : '新增分组',
-      field('name', '分组名称', g?.name, 'required autofocus maxlength="40"') +
-        '<div class="field">图标</div><div class="options radioIcons">' +
-        options +
-        '</div>',
+      field('name', '分组名称', g?.name, 'required autofocus maxlength="40" autocomplete="off"'),
       '保存',
       async (data) => {
-        const name = data.get('name').trim(),
-          glyph = data.get('glyph') || 'folder'
+        const name = data.get('name').trim()
         if (reserved(name)) fail('请使用其他分组名称')
         if (groups.some((item) => item.id !== g?.id && norm(item.name) === norm(name))) fail('此分组已存在')
+        if (g && g.name === name) return panel.close()
         await transaction(async (record) => {
-          if (!g) return insert(C, [{ name, icon: glyph, is_active: true, sort_order: nextOrder(groups) }])
-          await patch(C, g.id, { name, icon: glyph })
-          record(() => patch(C, g.id, { name: g.name, icon: g.icon }))
-          if (name !== g.name)
-            await write(B, 'PATCH', { category: name }, 'category=eq.' + encodeURIComponent(g.name))
+          if (!g) return insertGroups([{ name, is_active: true, sort_order: nextOrder(groups) }])
+          await patch(C, g.id, { name })
+          record(() => patch(C, g.id, { name: g.name }))
+          await write(B, 'PATCH', { category: name }, 'category=eq.' + encodeURIComponent(g.name))
         }, '分组已保存')
       },
       { left: g ? button('deleteGroup', '删除分组', 'delete', 'danger', g.id) : '' },
@@ -2467,37 +2493,6 @@ License: MIT
         )
         await remove(C, eq(g.id), 1)
       }, '分组已删除'),
-    )
-  }
-  function editText() {
-    if (partial.includes(T)) fail('页面文案没有完整加载，请重新同步')
-    const entries = Object.entries(labels)
-    dialog(
-      '页面文案',
-      entries.map(([key, [name]]) => field(key, name, text(key, '{count}'), 'maxlength="500"')).join(''),
-      '保存',
-      async (data) => {
-        const rows = entries
-          .filter(([k]) => data.get(k).trim() !== text(k, '{count}'))
-          .map(([key, [description, fallback]]) => ({
-            key,
-            value: data.get(key).trim() || fallback,
-            description,
-          }))
-        if (!rows.length) return panel.close()
-        await transaction(async () => {
-          try {
-            await write(T, 'POST', rows, 'on_conflict=key', undefined, rows.length)
-          } catch (e) {
-            if (e.code !== '42P10') throw e
-            for (const row of rows) {
-              const updated = await write(T, 'PATCH', row, 'key=eq.' + encodeURIComponent(row.key))
-              if (!updated.length) await insert(T, [row])
-            }
-          }
-        }, '页面文案已保存')
-      },
-      { wide: true },
     )
   }
 
@@ -3070,7 +3065,7 @@ License: MIT
       const names = new Set(rows.flatMap((x) => x.categories))
       const categories = groups
         .filter((g) => !chosen || names.has(g.name))
-        .map((g) => subset(g, ['name', 'icon', 'sort_order']))
+        .map((g) => subset(g, ['name', 'sort_order']))
       content = JSON.stringify(
         {
           app: 'bookmark-hub',
@@ -3150,7 +3145,18 @@ License: MIT
         [C, 'id.asc'],
         [L, 'bookmark_id.asc,category_id.asc'],
         [T, 'key.asc'],
-      ].map(([t, order]) => read(t, '&order=' + order, columns[t], true)),
+      ].map(async ([t, order]) => {
+        const load = (fields) => read(t, '&order=' + order, fields, true)
+        // 完整备份保留旧图标元数据，不参与日常分组展示或编辑。
+        if (t === C) {
+          try {
+            return await load(columns[C] + ',icon')
+          } catch (e) {
+            if (!missingGroupIcon(e)) throw e
+          }
+        }
+        return load(columns[t])
+      }),
     )
     return {
       app: 'bookmark-hub',
@@ -3169,7 +3175,7 @@ License: MIT
     assertFresh()
     const ticket = dialog(
       '完整备份',
-      `<div class="noteCard"><b>保存为 JSON 快照</b><p>包含管理账号可读的书签、回收站、分组与关联、排序、置顶、页面文案和图标引用。没有登录凭证。请妥善保管。</p></div>
+      `<div class="noteCard"><b>保存为 JSON 快照</b><p>包含管理账号可读的书签、回收站、分组与关联、排序、置顶、站点文字和图标引用。没有登录凭证。请妥善保管。</p></div>
     ${check('embed', '附带可读取的 Storage 图标文件')}<p>仅打包本项目书签引用的图片，每张不超过 1.5 MB。备份上限 80 MB，未包含的图片会列出原因。</p><p>在「导入与导出」中选择此文件，可预览后合并恢复。</p><div id="archiveStatus" role="status"></div>`,
       '生成备份',
       async (data) => {
@@ -3375,6 +3381,7 @@ License: MIT
       items = [],
       audit = [],
       seen = new Set()
+    const legacyIcons = full && parsed.categories.some((g) => g && Object.hasOwn(g, 'icon'))
     function register(name, meta = {}) {
       if (typeof name !== 'string' || reserved(name.trim())) return
       name = name.trim().slice(0, 40)
@@ -3383,7 +3390,9 @@ License: MIT
       if (!names.has(key))
         names.set(key, {
           name,
-          icon: Object.hasOwn(groupIcons, meta.icon) ? meta.icon : 'folder',
+          ...(legacyIcons
+            ? { icon: typeof meta.icon === 'string' && /^[a-z0-9_-]{1,40}$/i.test(meta.icon) ? meta.icon : null }
+            : {}),
           sort_order: meta.sort_order,
           is_active: !full || meta.is_active !== false,
         })
@@ -3524,8 +3533,7 @@ License: MIT
     await transaction(async (record) => {
       if (texts.length) await restoreTexts(texts, record)
       await chunks(missing, 50, async (part, offset) => {
-        const rows = await insert(
-          C,
+        const rows = await insertGroups(
           part.map((g, i) => ({
             ...g,
             sort_order:
@@ -3533,7 +3541,6 @@ License: MIT
                 ? g.sort_order
                 : startGroup + (offset + i) * 10,
           })),
-          'id,name',
         )
         record(() => remove(C, idsFilter(rows.map((x) => x.id)), rows.length))
         for (const g of rows) byName.set(norm(g.name), g)
@@ -4075,7 +4082,16 @@ License: MIT
 
   async function diagnostics() {
     needAdmin()
-    const ticket = dialog('系统检查', '<p>正在检查表字段和连接…</p>', '', null, { wide: true })
+    const retry = panel.open && panel.querySelector('#systemStatus')
+    const ticket = retry
+      ? modalId
+      : dialog('系统检查', '<div id="systemStatus" role="status"></div>', '', null, {
+          wide: true, left: button('health', '重新检查', 'sync', 'plain'),
+        })
+    const status = $('#systemStatus')
+    const refreshButton = panel.querySelector('[data-do=health]')
+    refreshButton.disabled = true
+    status.textContent = '正在检查表字段和连接…'
     const checks = await Promise.all(
       [B, C, L, T].map(async (table) => {
         try {
@@ -4095,26 +4111,10 @@ License: MIT
     )
     if (ticket !== modalId || !panel.open) return
     checks.push(['数据库', 'Supabase', fresh], ['管理员', admin ? '已登录' : '未登录', admin])
-    dialog(
-      '系统检查',
-      '<div>' +
-        checks
-          .map(
-            ([name, note, ok]) =>
-              '<div class="row"><span class="grow">' +
-              esc(name) +
-              '</span><span class="' +
-              (ok ? 'good' : 'bad') +
-              '">' +
-              esc(note) +
-              '</span></div>',
-          )
-          .join('') +
-        '</div>',
-      '',
-      null,
-      { wide: true, left: button('health', '重新检查', 'sync', 'plain') },
-    )
+    status.innerHTML = checks.map(([name, note, ok]) =>
+      `<div class="row"><span class="grow">${esc(name)}</span><span class="${ok ? 'good' : 'bad'}">${esc(note)}</span></div>`,
+    ).join('')
+    refreshButton.disabled = false
   }
 
   // 同一个弹出菜单服务所有卡片。支持键盘、复制、浏览器原生新标签和触摸。
@@ -4229,11 +4229,8 @@ License: MIT
         '系统与账户',
         'slate',
         [
-          ['text', text('admin.textButton'), 'text'],
           ['health', '系统检查', 'health'],
-          ['theme', '切换主题', 'moon'],
-          ['help', '快捷键', 'keyboard'],
-          ['account', text('admin.logoutButton'), 'user'],
+          ['account', text('admin.logoutButton'), 'logout'],
         ],
       ],
     ]
@@ -4245,11 +4242,6 @@ License: MIT
       { wide: true },
     )
     panel.classList.add('adminSheet')
-    $('.manageHub').onclick = (e) => {
-      const btn = e.target.closest('[data-do]')
-      if (!btn) return
-      if (['batch', 'account', 'theme', 'help'].includes(btn.dataset.do)) panel.close()
-    }
   }
   function batchMenu() {
     if (!selected.size) return
@@ -4336,10 +4328,10 @@ License: MIT
     render()
   }
 
-  function theme() {
-    preference = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
-    applyAppearance()
+  function setAppearance(mode) {
+    preference = mode === 'auto' ? '' : mode
     save('vinyl-house-theme', preference)
+    applyAppearance()
   }
   function locate(id) {
     if (batch) return
@@ -4365,11 +4357,14 @@ License: MIT
     const back = document.createElement('button')
     back.id = 'returnGroup'
     back.className = 'plain'
-    back.innerHTML = icon('left') + (returnPoint.q ? '返回原搜索' : '返回原分组')
+    back.type = 'button'
+    back.title = returnPoint.q ? '返回原搜索' : '返回原分组'
+    back.setAttribute('aria-label', back.title)
+    back.innerHTML = icon('left') + '<span>' + back.title + '</span>'
     back.onclick = () => {
       const old = returnPoint
       clearReturn()
-      if (!old || !buckets.has(old.scope)) return
+      if (!old || !validScope(old.scope)) return
       remember()
       cancelAnimationFrame(frame)
       scope = old.scope
@@ -4379,7 +4374,7 @@ License: MIT
       draw(true, old.id)
       focusSelected()
     }
-    strip.prepend(back)
+    strip.before(back)
   }
   function spotlight(local = false) {
     if (busy || $('dialog[open]')) return
@@ -4550,7 +4545,6 @@ License: MIT
       d.close()
       if (destination !== scope || query.value) makeReturnPoint()
       go(destination, true, x.id, true)
-      if (returnPoint) strip.scrollLeft = 0
       focusSelected()
     }
     apply.onclick = () => {
@@ -4560,7 +4554,6 @@ License: MIT
       if (id !== scope) {
         makeReturnPoint()
         go(id, true, '', true)
-        strip.scrollLeft = 0
       }
       query.value = keyword
       filterInput()
@@ -4685,18 +4678,9 @@ License: MIT
 
   const shortLandscape = matchMedia('(orientation:landscape) and (max-height:540px)')
   const touchScreen = matchMedia('(pointer:coarse)')
-  function scopeButton() {
-    const b = $('#scope'),
-      name = scopeName()
-    b.title = name + ' · 选择分组'
-    b.setAttribute('aria-label', '选择分组，当前为' + name)
-    b.innerHTML = icon('layers') + '<span class="cut">' + esc(name) + '</span>' + icon('down')
-    updateSearchEntry()
-  }
   function updateSearchEntry() {
     const local = scope !== 'all' && !batch
     const small = touchScreen.matches || innerWidth <= 800 || shortLandscape.matches
-    $('#scope').setAttribute('aria-haspopup', small ? 'dialog' : 'true')
     const shortcut = $('#shortcut')
     shortcut.title = small ? '搜索全部分组' : '全局搜索 · ' + text('search.idle')
     shortcut.textContent = small ? '全局' : /Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
@@ -4712,60 +4696,6 @@ License: MIT
     query.setAttribute('aria-label', batch ? '筛选当前列表' : local ? '在当前分组搜索' : '搜索全部书签')
     if (batch) query.removeAttribute('aria-haspopup')
     else query.setAttribute('aria-haspopup', 'dialog')
-  }
-  function chooseScope(anchor) {
-    const list = choices()
-    const content = list.map((g) => navItem(g, true)).join('')
-    if (!touchScreen.matches && innerWidth > 800 && !shortLandscape.matches) return menu(anchor, content)
-    const filter =
-      list.length > 7
-        ? `<label class="groupFind">${icon('search')}<input type="search" autocomplete="off" placeholder="搜索分组或拼音" aria-label="搜索分组" enterkeyhint="search"></label>`
-        : ''
-    const back = $('#returnGroup')
-    dialog(
-      '选择分组',
-      `${filter}${back ? '<button type="button" class="returnScope">' + icon('left') + esc(back.textContent) + '</button>' : ''}<div class="stack" id="groupOptions">${content}</div><p id="groupEmpty" role="status" hidden>没有匹配的分组</p>`,
-      '',
-      null,
-      {
-        left: admin
-          ? button('groups', '整理', 'edit') + button('newGroup', '新增分组', 'add', 'primary')
-          : '',
-        after: () => anchor.setAttribute('aria-expanded', 'false'),
-      },
-    )
-    anchor.setAttribute('aria-expanded', 'true')
-    panel.classList.add('groupSheet')
-    if (back)
-      $('.returnScope').onclick = () => {
-        panel.close()
-        back.click()
-      }
-    const options = $('#groupOptions')
-    const activeOption = options.querySelector('[aria-current]')
-    if (activeOption)
-      options.scrollTop = activeOption.offsetTop - (options.clientHeight - activeOption.offsetHeight) / 2
-    if (!filter) return
-    const input = $('.groupFind input')
-    const indexes = list.map((g) => searchIndex(g.name))
-    input.oninput = () => {
-      const q = norm(input.value),
-        short = compact(q)
-      let count = 0
-      for (const [i, el] of Array.from(options.children).entries()) {
-        el.hidden = !matchesGroup(indexes[i], q, short)
-        if (!el.hidden) count++
-      }
-      options.scrollTop = 0
-      $('#groupEmpty').hidden = count !== 0
-      $('.returnScope')?.toggleAttribute('hidden', !!q)
-    }
-    input.onkeydown = (e) => {
-      if (e.key === 'Enter' && !e.isComposing) {
-        e.preventDefault()
-        options.querySelector('button:not([hidden])')?.click()
-      }
-    }
   }
   function jumpToPage() {
     if (!directory || batch) return
@@ -4841,9 +4771,7 @@ License: MIT
     trackIndex = 0,
     playlist = [],
     trackMap = new Map()
-  let railStart = -1,
-    railEnd = -1,
-    swipe = null
+  let swipe = null
   const slotMap = new Map()
   function vinylSeed(x) {
     let h = 13
@@ -4900,14 +4828,20 @@ License: MIT
       ${logo(x)}<span class="coverDesc cut">${esc(x.description || x.names[0] || '')}</span>
       <span class="sleeveFoot cut">${esc(x.host)}</span>`
   }
-  // 启动台保持独立的遮盖层。切换分组只更新前景，回落前再同步底层。
+  // 玻璃直接取景于静止的唱片架。切换分组和翻页只变更上层，收起前一次性提交。
   let viewMotion = null
+  function clearLift() {
+    viewMotion?.sheet.cancel()
+    viewMotion?.reveal.cancel()
+    viewMotion = null
+    results.style.removeProperty('transform')
+    deck.style.removeProperty('mask-position')
+    scroller.classList.remove('lifting')
+  }
   function cancelView() {
     gesture = null
     clearSlides()
-    results.style.removeProperty('transform')
-    viewMotion?.cancel()
-    viewMotion = null
+    clearLift()
   }
   function commitLaunch() {
     if (pendingTrack !== currentId) {
@@ -4918,73 +4852,70 @@ License: MIT
   }
   function beginLaunch() {
     if (wheelFrame) settleFlow()
-    dockUpdate(null)
+    stopDock()
     pendingTrack = currentId
     directory = true
     draw(false)
   }
+  function sheetPosition(progress) {
+    return 'translateY(' + (1 - progress) * 100 + '%)'
+  }
+  function revealPosition(progress) {
+    return '0% ' + progress * 100 + '%, 50% 50%'
+  }
   function switchView() {
     if (batch || busy || gesture?.axis) return
     hideMenu()
+    const opening = !(viewMotion?.opening ?? directory)
+    let progress = directory ? 1 : 0
     if (viewMotion) {
-      const progress =
-        1 -
-        (results.getBoundingClientRect().top - scroller.getBoundingClientRect().top) /
-          Math.max(1, results.offsetHeight)
-      const open = viewMotion.playbackRate < 0
-      viewMotion.cancel()
-      viewMotion = null
-      if (!open) commitLaunch()
-      settleLaunch(open, Math.min(1, Math.max(0, progress)))
-      return
-    }
-    const opening = !directory
-    if (opening) beginLaunch()
-    else commitLaunch()
-    settleLaunch(opening, opening ? 0 : 1)
+      // 只取当前位移，排除弹窗上方留白，允许动画中途连续反向。
+      const shift =
+        results.getBoundingClientRect().top - scroller.getBoundingClientRect().top - results.offsetTop
+      progress = Math.max(0, Math.min(1, 1 - shift / Math.max(1, results.offsetHeight)))
+    } else if (opening) beginLaunch()
+    if (!opening) commitLaunch()
+    settleLaunch(opening, progress)
   }
   function settleLaunch(opening, progress) {
-    results.style.removeProperty('transform')
-    const finish = (open) => {
-      if (!open) commitLaunch()
-      directory = open
-      save(CACHE + '-view', open ? 'list' : 'deck')
-      if (!open) draw(false)
-      if (!lastTouch) $('#viewDock [aria-pressed=true]')?.focus({ preventScroll: true })
+    clearLift()
+    const finish = () => {
+      if (!opening) commitLaunch()
+      directory = opening
+      save(CACHE + '-view', opening ? 'list' : 'deck')
+      if (!opening) draw(false)
+      if (!lastTouch && !panel.open && !query.matches(':focus'))
+        $('#viewDock [aria-pressed=true]')?.focus({ preventScroll: true })
     }
-    const span = Math.abs(Number(opening) - progress)
-    if (motion.matches || span < 0.002) return finish(opening)
-    const start = opening ? progress : 0,
-      end = opening ? 1 : progress
-    const anim = results.animate(
-      [
-        { transform: 'translateY(' + (1 - start) * 100 + '%)' },
-        { transform: 'translateY(' + (1 - end) * 100 + '%)' },
-      ],
-      {
-        duration: Math.max(135, 365 * Math.sqrt(span)),
-        easing: opening ? 'cubic-bezier(.23,.78,.24,1)' : 'cubic-bezier(.68,0,.78,.27)',
-        fill: 'both',
-      },
+    const end = Number(opening)
+    const span = Math.abs(end - progress)
+    if (motion.matches || span < 0.002) return finish()
+    const timing = {
+      duration: Math.max(130, (opening ? 365 : 325) * Math.sqrt(span)),
+      easing: opening ? 'cubic-bezier(.23,.78,.24,1)' : 'cubic-bezier(.22,.7,.28,1)',
+      fill: 'both',
+    }
+    scroller.classList.add('lifting')
+    const sheet = results.animate(
+      [{ transform: sheetPosition(progress) }, { transform: sheetPosition(end) }],
+      timing,
     )
-    viewMotion = anim
-    if (!opening) {
-      anim.currentTime = anim.effect.getTiming().duration
-      anim.reverse()
-    }
-    anim.onfinish = () => {
-      if (viewMotion !== anim) return
-      const open = anim.playbackRate > 0
-      viewMotion = null
-      finish(open)
-      anim.cancel()
+    const reveal = deck.animate(
+      [{ maskPosition: revealPosition(progress) }, { maskPosition: revealPosition(end) }],
+      timing,
+    )
+    viewMotion = { opening, sheet, reveal }
+    sheet.onfinish = () => {
+      if (viewMotion?.sheet !== sheet) return
+      clearLift()
+      finish()
     }
   }
   function revealInStrip(btn, box = btn.parentElement, instant = false) {
     if (!box || box.scrollWidth <= box.clientWidth) return
     const a = btn.getBoundingClientRect(),
       b = box.getBoundingClientRect()
-    const padding = box === rail ? parseFloat(getComputedStyle(rail).paddingInlineStart) : 14
+    const padding = 14
     const delta =
       a.left < b.left + padding - 0.5
         ? a.left - b.left - padding
@@ -5002,20 +4933,19 @@ License: MIT
     dock.style.setProperty('--index', Number(directory))
     for (const b of dock.children)
       b.setAttribute('aria-pressed', String(b.dataset.id === (directory ? 'list' : 'deck')))
+    dock.querySelector('[data-id=list]').setAttribute('aria-expanded', String(directory && !batch))
+    results.setAttribute('aria-label', directory && !batch ? '启动台' : '书签列表')
     deck.inert = directory || batch
     document.body.classList.toggle('launchpad', directory && !batch)
     document.body.classList.toggle('batchView', batch)
     results.hidden = !batch && !directory && visible.length > 0
     if (batch) {
+      stopDock()
       deck.hidden = true
       return
     }
     if (directory) {
-      // 刷新后直接进入启动台时，初始化一次底层唱片和环境光。此后保持到收起。
-      if (deck.hidden && ready && visible.length && !playlist.length) {
-        currentId = pendingTrack
-        syncDeck(true)
-      }
+      if (deck.hidden && ready && visible.length) commitLaunch()
       return
     }
     syncDeck(reset)
@@ -5027,17 +4957,21 @@ License: MIT
       // 变更在已挂载的窗口之外时，不重建唱片和 Dock，保留滚动与焦点。
       if (
         !deck.hidden &&
-        railStart >= 0 &&
+        dockLayout &&
         visible.every(
           (x, i) =>
             playlist[i].id === x.id &&
-            (playlist[i] === x || ((i < railStart || i >= railEnd) && !slotMap.has(x.id))),
+            (playlist[i] === x || (!dockNodes.has(x.id) && !slotMap.has(x.id))),
         )
       ) {
         playlist = visible
         return
       }
     }
+    const restoreFocus = rail.contains(document.activeElement)
+    stopDock()
+    dockLayout = null
+    dockNodes.clear()
     iconsDirty = false
     swipe = null
     resetWheel()
@@ -5045,7 +4979,6 @@ License: MIT
     playlist = visible
     trackMap = new Map(playlist.map((x, i) => [x.id, i]))
     trackIndex = trackMap.get(currentId) ?? 0
-    railStart = -1
     slotMap.clear()
     rail.replaceChildren()
     stage.replaceChildren()
@@ -5055,8 +4988,9 @@ License: MIT
       lightTrack('')
       return
     }
+    layoutDock()
     paintTrack()
-    revealInStrip(rail.querySelector('[aria-current]'), rail, true)
+    if (restoreFocus && !directory) rail.querySelector('[tabindex="0"]')?.focus({ preventScroll: true })
   }
   const wrap = (i) => ((i % playlist.length) + playlist.length) % playlist.length
   const circular = () => playlist.length >= 3
@@ -5099,70 +5033,174 @@ License: MIT
         slotMap.delete(id)
         node.remove()
       }
-    const restoreFocus = rail.contains(document.activeElement)
-    if (trackIndex < railStart || trackIndex >= railEnd || railStart < 0) fillRail(trackIndex)
-    rail.querySelector('[aria-current]')?.removeAttribute('aria-current')
-    const target = rail.children[trackIndex - railStart]
-    target.setAttribute('aria-current', 'true')
-    setDockFocus(target, restoreFocus)
+    if (dockSlot === null) paintDock()
     placeFlow()
     if (!wheelFrame && !swipe?.moved) announceTrack()
   }
-  const railSize = 80
-  function setDockFocus(target, moveFocus) {
-    if (!target) return
+  // 只挂载可见的一圈。起点允许为负数和小数，跨过首尾时只对数据下标取模。
+  const dockNodes = new Map()
+  const dockTip = $('#dockTip')
+  let dockLayout = null,
+    dockStart = 0,
+    dockGoal = 0,
+    dockSlot = null,
+    dockFrame = 0,
+    dockTime = 0,
+    dockSnap,
+    grab = null,
+    blockRailClick = false
+
+  function dockNode(item) {
+    let node = dockNodes.get(item.id)
+    if (!node) {
+      node = document.createElement('button')
+      node.type = 'button'
+      node.tabIndex = -1
+      node.dataset.do = 'cue'
+      node.dataset.id = item.id
+      node.dataset.label = item.title
+      node.setAttribute('aria-label', '选择 ' + item.title)
+      node.innerHTML = logo(item)
+      dockNodes.set(item.id, node)
+    }
+    return node
+  }
+  function layoutDock() {
+    if (deck.hidden || !playlist.length) return
+    const probe = rail.firstElementChild || rail.appendChild(dockNode(playlist[trackIndex]))
+    const style = getComputedStyle(rail),
+      width = rail.clientWidth,
+      size = probe.offsetWidth,
+      gap = parseFloat(style.columnGap),
+      pad = parseFloat(style.paddingInlineStart)
+    if (!width || !size) return
+    const count = Math.max(1, Math.min(playlist.length, Math.floor((width - pad * 2 + gap) / (size + gap))))
+    const pitch = Math.min(size + gap + 4, Math.floor((width - pad * 2 - size) / Math.max(1, count - 1)))
+    const inset = (width - (count - 1) * pitch) / 2
+    const loop = count < playlist.length
+    const zoom = Math.max(0, Math.min(0.46, (2 * inset - size - 16) / (2.1 * size)))
+    if (
+      dockLayout?.width === width &&
+      dockLayout.size === size &&
+      dockLayout.pitch === pitch &&
+      dockLayout.count === count
+    ) return
+    stopDock()
+    dockLayout = { width, size, pitch, inset, count, loop, zoom }
+    dockSlot = loop ? Math.floor((count - 1) / 2) : null
+    dockStart = dockGoal = loop ? trackIndex - dockSlot : 0
+    paintDock()
+  }
+  function paintDock() {
+    if (!dockLayout) return
+    const { count, pitch, inset } = dockLayout
+    const first = Math.floor(dockStart),
+      part = dockStart - first,
+      length = count + Number(part > 0),
+      focused = rail.contains(document.activeElement)
+    for (const [id, node] of dockNodes) {
+      if (wrap(trackMap.get(id) - first) < length) continue
+      node.remove()
+      dockNodes.delete(id)
+    }
+    let chosen
+    for (let i = 0; i < length; i++) {
+      const item = playlist[wrap(first + i)]
+      const node = dockNode(item)
+      if (rail.children[i] !== node) rail.insertBefore(node, rail.children[i] || null)
+      // 过边的两枚图标随剩余空间收放，不做半透明遮罩，也不会露出半枚图标。
+      const edge = i === 0 ? -part : i === count ? 1 - part : 0
+      const x = (i - part - (count - 1) / 2) * pitch - edge * Math.max(0, pitch - inset + 4)
+      node.style.setProperty('--x', x.toFixed(3) + 'px')
+      if (edge) node.style.setProperty('--edge-scale', 1 - Math.abs(edge))
+      else node.style.removeProperty('--edge-scale')
+      if (item.id === currentId) {
+        if (!node.hasAttribute('aria-current')) node.setAttribute('aria-current', 'true')
+        if (Math.abs(edge) <= 0.5) chosen = node
+      } else node.removeAttribute('aria-current')
+    }
+    const target = chosen || rail.children[Math.round((count - 1) / 2 + part)]
     const previous = rail.querySelector('[tabindex="0"]')
     if (previous !== target) {
       if (previous) previous.tabIndex = -1
       target.tabIndex = 0
     }
-    if (moveFocus && document.activeElement !== target) target.focus({ preventScroll: true })
+    if (focused && document.activeElement !== target) target.focus({ preventScroll: true })
   }
-  function visibleDockFocus(restoreFocus) {
-    const first = rail.firstElementChild
-    if (!first) return
-    const pitch = first.nextElementSibling?.offsetLeft - first.offsetLeft || first.offsetWidth
-    const pad = Math.min(first.offsetLeft, parseFloat(getComputedStyle(rail).paddingInlineStart))
-    const left = rail.scrollLeft + pad - 0.5,
-      right = rail.scrollLeft + rail.clientWidth - pad + 0.5
-    const low = Math.max(0, Math.ceil((left - first.offsetLeft) / pitch))
-    const high = Math.min(
-      rail.children.length - 1,
-      Math.floor((right - first.offsetLeft - first.offsetWidth) / pitch),
-    )
-    const index = Math.max(low, Math.min(high, trackIndex - railStart))
-    setDockFocus(rail.children[index], restoreFocus)
+  function stopDock() {
+    clearTimeout(dockSnap)
+    cancelAnimationFrame(dockFrame)
+    dockFrame = 0
+    grab = null
+    rail.classList.remove('moving')
+    clearLens()
+    if (dockLayout && dockStart !== Math.round(dockStart)) {
+      dockStart = Math.round(dockStart)
+      paintDock()
+    }
+    dockGoal = dockStart
   }
-  function fillRail(index) {
-    const size = railSize
-    railStart = Math.max(0, Math.min(index - size / 2, playlist.length - size))
-    railEnd = Math.min(playlist.length, railStart + size)
-    rail.innerHTML = playlist
-      .slice(railStart, railEnd)
-      .map(
-        (x) =>
-          `<button tabindex="${x.id === currentId ? 0 : -1}" data-do="cue" data-id="${esc(x.id)}" data-label="${esc(x.title)}" aria-label="选择 ${esc(x.title)}" ${x.id === currentId ? 'aria-current="true"' : ''}>${logo(x)}</button>`,
-      )
-      .join('')
-    if (dockPointer !== null) dockUpdate(dockPointer)
+  // 唱片和图标共用连续位移。手动浏览 Dock 时暂时解开联动，不改变唱片。
+  function linkDock() {
+    if (!dockLayout?.loop || dockSlot !== null || grab?.moved) return
+    stopDock()
+    const slot = wrap(trackIndex - dockStart)
+    if (slot < dockLayout.count) dockSlot = slot
+  }
+  function showDockSelection() {
+    if (!dockLayout?.loop || dockSlot !== null || grab?.moved) return
+    const n = dockLayout.count
+    const slot = wrap(trackIndex - Math.round(dockGoal))
+    if (slot < n) return
+    const right = slot - n + 1,
+      left = playlist.length - slot
+    dockGoal = Math.round(dockGoal) + (left < right ? -left : right)
+    if (Math.min(left, right) > n) dockStart = dockGoal - Math.sign(dockGoal - dockStart) * 1.5
+    animateDock()
+  }
+  function animateDock() {
+    clearLens()
+    if (motion.matches) {
+      dockStart = Math.round(dockGoal)
+      paintDock()
+    } else if (!dockFrame) {
+      dockTime = performance.now()
+      dockFrame = requestAnimationFrame(slideDock)
+    }
+  }
+  function slideDock(now) {
+    dockFrame = 0
+    const dt = Math.max(1, Math.min(40, now - dockTime))
+    dockTime = now
+    const delta = dockGoal - dockStart
+    dockStart += delta * (1 - Math.exp(-dt / 57))
+    if (Math.abs(dockGoal - dockStart) < 0.002) dockStart = dockGoal
+    paintDock()
+    if (dockStart !== dockGoal) dockFrame = requestAnimationFrame(slideDock)
   }
   function announceTrack() {
     const x = playlist[trackIndex]
     if (!x) return
     lightTrack(vinylColor(x))
     $('#track').textContent = x.title + '，第 ' + (trackIndex + 1) + ' 张，共 ' + playlist.length + ' 张'
-    const target = rail.querySelector('[aria-current]')
-    if (target) revealInStrip(target, rail)
+    showDockSelection()
   }
   function step(n) {
     if (deck.hidden || directory || busy || playlist.length < 2) return
+    clearLens()
+    linkDock()
     if (wheelFrame && (flowTarget - flowPos) * n < 0) flowTarget = Math.round(flowPos)
     flowTarget = circular() ? flowTarget + n : wrap(Math.round(flowTarget) + n)
     startFlow()
   }
-  function setTrack(id, instant = false) {
+  function setTrack(id, instant = false, fromDock = false) {
     if (deck.hidden || directory || busy || !trackMap.has(id)) return
     hideMenu()
+    if (fromDock) dockSlot = null
+    else {
+      clearLens()
+      linkDock()
+    }
     let d = trackMap.get(id) - wrap(Math.round(flowPos)),
       l = playlist.length
     if (circular() && Math.abs(d) > l / 2) d -= Math.sign(d) * l
@@ -5180,6 +5218,10 @@ License: MIT
   function placeFlow() {
     const l = playlist.length
     if (!l) return
+    if (dockSlot !== null) {
+      dockStart = dockGoal = flowPos - dockSlot
+      paintDock()
+    }
     const base = Math.round(flowPos),
       fraction = flowPos - base,
       origin = wrap(base),
@@ -5355,6 +5397,8 @@ License: MIT
       resetWheel()
       swipe.start = flowPos
       stage.classList.add('dragging')
+      clearLens()
+      linkDock()
     }
     const elapsed = Math.max(5, e.timeStamp - swipe.lastT)
     const speed = (swipe.lastX - e.clientX) / swipe.pitch / elapsed
@@ -5394,167 +5438,186 @@ License: MIT
   }
   for (const key of ['pointerup', 'pointercancel', 'lostpointercapture'])
     stage.addEventListener(key, endSwipe)
-  // Dock 的命中框保持不动，图标随指针距离放大。
-  const weights = new Float64Array(railSize)
-  const dockTip = $('#dockTip'),
-    dockValues = new WeakMap()
-  let lastDockFrame = 0,
-    dockPointer = null,
-    dockFrame = 0
-  function dockTick(now) {
-    const dt = Math.min(40, Math.max(1, now - lastDockFrame))
-    lastDockFrame = now
-    const blend = 1 - Math.exp(-dt / (dockPointer === null ? 68 : 43))
-    dockFrame = 0
-    const nodes = rail.children
-    if (!nodes.length || deck.hidden || directory || motion.matches) {
-      dockTip.hidden = true
-      for (const b of nodes) {
-        b.removeAttribute('style')
-        dockValues.delete(b)
-      }
-      return
+  // 从实际剩余宽度分配放大空间。指针以原始槽位为基准，避免被移动后的图标反复触发。
+  let lensX = null,
+    lensFrame = 0,
+    lensTime = 0
+  const lensValues = new WeakMap()
+  function clearLens() {
+    if (lensX === null && !lensFrame) return
+    cancelAnimationFrame(lensFrame)
+    lensFrame = 0
+    lensX = null
+    dockTip.hidden = true
+    for (const node of rail.children) {
+      node.style.removeProperty('--spread')
+      node.style.removeProperty('--zoom')
+      node.style.removeProperty('--lift')
+      node.style.removeProperty('z-index')
+      lensValues.delete(node)
     }
-    const rect = rail.getBoundingClientRect(),
-      size = nodes[0].offsetWidth,
-      pitch = size + parseFloat(getComputedStyle(rail).columnGap)
-    const origin = nodes[0].getBoundingClientRect().left + size / 2
-    const pos =
-      dockPointer === null ? -100 : Math.max(0, Math.min(nodes.length - 1, (dockPointer - origin) / pitch))
-    // 高斯函数在五格之外的贡献小于一个像素的百万分之一。
-    weights.fill(0)
-    let total = 0
-    if (dockPointer !== null) {
-      const end = Math.min(nodes.length - 1, Math.floor(pos + 5))
-      for (let i = Math.max(0, Math.ceil(pos - 5)); i <= end; i++) {
-        const weight = Math.exp(-Math.pow((i - pos) / 1.18, 2))
-        weights[i] = weight
-        total += weight
-      }
-      total *= size * 0.48
+  }
+  function aimLens(x) {
+    if (x === lensX) return
+    lensX = x
+    if (x === null) dockTip.hidden = true
+    if (!lensFrame) {
+      lensTime = performance.now() - 8
+      lensFrame = requestAnimationFrame(paintLens)
     }
-    // 边缘缺少邻居时，让新增宽度朝容器内部释放。
-    const center = origin + pos * pitch
-    const shift =
-      Math.max(0, total / 2 + size / 2 + 4 - (center - rect.left)) -
-      Math.max(0, total / 2 + size / 2 + 4 - (rect.right - center))
-    let offset = -total / 2 + (dockPointer === null ? 0 : shift),
-      moving = false
-    const closest = Math.round(pos)
-    dockTip.hidden = closest < 0 || closest >= nodes.length
-    for (let i = 0; i < nodes.length; i++) {
-      const node = nodes[i],
-        w = weights[i],
-        extra = size * 0.48 * w
-      const v = dockValues.get(node) || [0, 0]
-      const target = offset + extra / 2
+  }
+  function paintLens(now) {
+    if (!dockLayout || directory || deck.hidden || !pop.hidden || panel.open) return clearLens()
+    const { count, size, pitch, inset, zoom } = dockLayout
+    const rect = rail.getBoundingClientRect()
+    const location = (lensX - rect.left - inset) / pitch
+    const pos = Math.max(0, Math.min(count - 1, location))
+    const active = lensX !== null && Math.abs(location - pos) <= 0.64
+    const peak = active && !motion.matches ? zoom : 0
+    const weights = []
+    let total = 0,
+      before = 0
+    for (let i = 0; i < count; i++) {
+      const extra = peak * size * Math.exp(-(((i - pos) / 1.15) ** 2))
+      weights.push(extra)
+      total += extra
+      before += extra * Math.max(0, Math.min(1, pos - i + 0.5))
+    }
+    const room = Math.max(0, inset - size / 2 - 8)
+    let offset = -Math.min(room, Math.max(total - room, before))
+    const dt = Math.max(1, Math.min(50, now - lensTime))
+    const blend = 1 - Math.exp(-dt / (active ? 37 : 58))
+    lensTime = now
+    dockTip.hidden = !active
+    let moving = false
+    for (let i = 0; i < count; i++) {
+      const node = rail.children[i]
+      const extra = weights[i],
+        shift = offset + extra / 2
       offset += extra
-      if (w < 0.0001 && Math.abs(target) < 0.001 && !dockValues.has(node)) continue
-      v[0] += (w - v[0]) * blend
-      v[1] += (target - v[1]) * blend
-      if (dockPointer === null && v[0] < 0.004 && Math.abs(v[1]) < 0.04) {
-        node.removeAttribute('style')
-        dockValues.delete(node)
-        continue
-      }
-      if (Math.abs(w - v[0]) > 0.004 || Math.abs(target - v[1]) > 0.04) moving = true
-      dockValues.set(node, v)
-      node.style.setProperty('--zoom', 1 + 0.48 * v[0])
-      node.style.setProperty('--lift', -5 * v[0] + 'px')
-      node.style.setProperty('--spread', v[1] + 'px')
-      node.style.zIndex = String(Math.round(w * 20))
-      if (i === closest) {
+      const value = lensValues.get(node) || [0, 0]
+      value[0] += (extra - value[0]) * blend
+      value[1] += (shift - value[1]) * blend
+      if (Math.abs(extra - value[0]) > 0.025 || Math.abs(shift - value[1]) > 0.025) moving = true
+      lensValues.set(node, value)
+      const lift = value[0] * 0.28
+      node.style.setProperty('--zoom', 1 + value[0] / size)
+      node.style.setProperty('--lift', -lift + 'px')
+      node.style.setProperty('--spread', value[1] + 'px')
+      node.style.zIndex = String(Math.round(value[0]))
+      if (active && i === Math.round(pos)) {
         if (dockTip.textContent !== node.dataset.label) dockTip.textContent = node.dataset.label
-        dockTip.style.left = Math.max(96, Math.min(innerWidth - 96, origin + i * pitch + v[1])) + 'px'
-        dockTip.style.top = rect.bottom - size - 19 - (size * 0.48 + 5) * v[0] + 'px'
+        const center = rect.left + inset + i * pitch + value[1]
+        dockTip.style.left = Math.max(96, Math.min(innerWidth - 96, center)) + 'px'
+        dockTip.style.top = rect.top + (rect.height - size) / 2 - value[0] - lift - 9 + 'px'
       }
     }
-    if (moving) dockFrame = requestAnimationFrame(dockTick)
+    if (moving) lensFrame = requestAnimationFrame(paintLens)
+    else if (!active) clearLens()
+    else lensFrame = 0
   }
-  function dockUpdate(x) {
-    dockPointer = x
-    if (!dockFrame) {
-      lastDockFrame = performance.now() - 8
-      dockFrame = requestAnimationFrame(dockTick)
-    }
-  }
-  // 鼠标拖动使用相对位移，触摸屏保留原生惯性滚动。
-  let grab = null,
-    blockRailClick = false
+  // 触控板横滑和 Shift + 滚轮只浏览图标，普通纵向滚轮仍由唱片架处理。
+  rail.addEventListener('wheel', (e) => {
+    if (
+      e.ctrlKey || e.metaKey || e.defaultPrevented || !dockLayout?.loop ||
+      busy || directory || grab?.moved || !pop.hidden || islandOpen()
+    ) return
+    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+    if (!horizontal && !e.shiftKey) return
+    const delta = horizontal ? e.deltaX : e.deltaY
+    if (!delta) return
+    e.preventDefault()
+    dockSlot = null
+    const unit = e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? dockLayout.width : 1
+    dockGoal += delta * unit / dockLayout.pitch
+    clearTimeout(dockSnap)
+    dockSnap = setTimeout(() => {
+      dockGoal = Math.round(dockGoal)
+      animateDock()
+    }, 90)
+    animateDock()
+  }, { passive: false })
   rail.addEventListener('dragstart', (e) => e.preventDefault())
   rail.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || busy || directory) return
     blockRailClick = false
-    if (e.pointerType === 'mouse' && e.button === 0 && rail.scrollWidth > rail.clientWidth)
-      grab = { id: e.pointerId, x: e.clientX }
+    if (e.button !== 0 || !dockLayout) return
+    if (dockFrame) {
+      blockRailClick = Math.abs(dockGoal - dockStart) > 0.45
+      stopDock()
+    }
+    grab = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      start: dockStart,
+      last: e.clientX,
+      time: e.timeStamp,
+      speed: 0,
+      moved: false,
+    }
   })
   rail.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary || !dockLayout) return
     if (grab && grab.id === e.pointerId) {
       if (!e.buttons) {
-        grab = null
+        endGrab(e)
         return
       }
-      if (!blockRailClick && Math.abs(e.clientX - grab.x) < 6) return
-      rail.setPointerCapture(e.pointerId)
-      blockRailClick = true
-      rail.scrollLeft += grab.x - e.clientX
-      grab.x = e.clientX
-      dockUpdate(null)
+      const dx = e.clientX - grab.x
+      if (!grab.moved) {
+        if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - grab.y)) return
+        clearTimeout(pressTimer)
+        clearTimeout(dockSnap)
+        clearLens()
+        rail.setPointerCapture(e.pointerId)
+        rail.classList.add('moving')
+        grab.moved = blockRailClick = true
+        dockSlot = null
+      }
+      if (!dockLayout.loop) return
+      const speed = (grab.last - e.clientX) / Math.max(6, e.timeStamp - grab.time)
+      grab.speed = speed * 0.68 + grab.speed * 0.32
+      grab.last = e.clientX
+      grab.time = e.timeStamp
+      dockStart = dockGoal = grab.start - dx / dockLayout.pitch
+      paintDock()
       return
     }
-    if (e.pointerType !== 'touch' && !motion.matches) dockUpdate(e.clientX)
+    if (e.pointerType !== 'touch' && !e.buttons && !dockFrame && !wheelFrame && !swipe && !directory)
+      aimLens(e.clientX)
   })
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    rail.addEventListener(event, (e) => {
-      if (grab?.id === e.pointerId) {
-        grab = null
-        if (blockRailClick) alignDock()
-      }
-    })
+  function endGrab(e) {
+    if (grab?.id !== e.pointerId || (e.type === 'lostpointercapture' && e.target !== rail)) return
+    const last = grab
+    grab = null
+    if (!last.moved) return
+    rail.classList.remove('moving')
+    if (!dockLayout.loop) return
+    const momentum =
+      e.type === 'pointerup' && e.pointerType === 'touch' && !motion.matches
+        ? Math.exp(-Math.max(0, e.timeStamp - last.time) / 68) * last.speed * 106 / dockLayout.pitch
+        : 0
+    dockGoal = Math.round(dockStart + Math.max(-5, Math.min(5, momentum)))
+    animateDock()
   }
-  rail.addEventListener(
-    'click',
-    (e) => {
-      if (blockRailClick && e.detail) {
-        e.preventDefault()
-        e.stopPropagation()
-        blockRailClick = false
-      }
-    },
-    true,
-  )
-  rail.addEventListener('pointerleave', () => dockUpdate(null))
-  rail.addEventListener('focusout', () => dockUpdate(null))
-  rail.addEventListener(
-    'scroll',
-    () => {
-      if (dockPointer !== null) dockUpdate(dockPointer)
-      if (directory || deck.hidden || wheelFrame || !rail.children.length) return
-      const delta =
-        rail.scrollLeft < 4 && railStart > 0
-          ? -20
-          : rail.scrollWidth - rail.scrollLeft - rail.clientWidth < 4 && railEnd < playlist.length
-            ? 20
-            : 0
-      const focused = rail.contains(document.activeElement)
-      if (!delta) return visibleDockFocus(focused)
-      const pitch = rail.children[1].offsetLeft - rail.children[0].offsetLeft
-      const old = railStart,
-        left = rail.scrollLeft
-      fillRail(railStart + railSize / 2 + delta)
-      rail.scrollLeft = left + (old - railStart) * pitch
-      visibleDockFocus(focused)
-    },
-    { passive: true },
-  )
-  function alignDock() {
-    if (grab || wheelFrame || swipe || directory || deck.hidden || rail.children.length < 2) return
-    const pitch = rail.children[1].offsetLeft - rail.firstElementChild.offsetLeft
-    if (!pitch) return
-    const left = Math.round(rail.scrollLeft / pitch) * pitch
-    if (Math.abs(left - rail.scrollLeft) > 1 && left <= rail.scrollWidth - rail.clientWidth)
-      rail.scrollTo({ left, behavior: motion.matches ? 'instant' : 'smooth' })
-  }
-  rail.addEventListener('scrollend', alignDock)
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rail.addEventListener(type, endGrab)
+  rail.addEventListener('click', (e) => {
+    if (blockRailClick && e.detail) {
+      e.preventDefault()
+      e.stopPropagation()
+      blockRailClick = false
+    }
+  }, true)
+  rail.addEventListener('contextmenu', clearLens)
+  rail.addEventListener('pointerleave', () => {
+    if (grab && !grab.moved) grab = null
+    aimLens(null)
+  })
+  rail.addEventListener('focusout', (e) => {
+    if (!rail.contains(e.relatedTarget)) aimLens(null)
+  })
+  motion.addEventListener('change', () => stopDock())
   function quickLook() {
     const focused = document.activeElement.closest('[data-book],[data-do=cue]')
     const id = focused?.dataset.book || focused?.dataset.id || anchorId()
@@ -5576,6 +5639,17 @@ License: MIT
   // 小组件只在展开时刷新。关闭时取消请求、计时器和编辑状态。
   const island = $('#widgetIsland'),
     content = $('#widgetContent')
+  // 窄屏使用切换条的实际上沿定位，避开底部安全区和不同比例的舞台。
+  function positionWidget() {
+    if (document.documentElement.hasAttribute('data-keyboard')) return
+    const dock = $('#viewDock')
+    if (!dock.offsetWidth) return
+    const gap = island.getBoundingClientRect().bottom - dock.getBoundingClientRect().top
+    island.style.setProperty('--clearance', Math.ceil(gap + 10) + 'px')
+  }
+  const widgetLayout = new ResizeObserver(positionWidget)
+  widgetLayout.observe($('#canvas'))
+  widgetLayout.observe($('#viewDock'))
   const islandOpen = () => island.hasAttribute('data-open')
   const tabs = [
     ['clock', '时钟', 'clock'],
@@ -5645,7 +5719,7 @@ License: MIT
       n = new Date(y, m + 1, 0).getDate(),
       now = new Date()
     content.innerHTML = `<div class="wclock">${zones.map(([name]) => '<div>' + name + '<strong data-zone></strong><small></small></div>').join('')}</div>
-    <div class="wrow month"><button data-month="-1" aria-label="上个月">${icon('left')}</button><button data-month="0" title="回到今天">${y} 年 ${m + 1} 月${browsingMonth ? ' · 回今天' : ''}</button><button data-month="1" aria-label="下个月">${icon('right')}</button></div>
+    <div class="wrow month"><button data-month="-1" aria-label="上个月">${icon('left')}</button><button data-month="0" title="回到今天">${y} 年 ${m + 1} 月${browsingMonth ? '<span> · 回今天</span>' : ''}</button><button data-month="1" aria-label="下个月">${icon('right')}</button></div>
     <div class="wcal">${[...'一二三四五六日'].map((x) => '<b>' + x + '</b>').join('') + '<span></span>'.repeat(start) + Array.from({ length: n }, (_, i) => '<span class="' + (y === now.getFullYear() && m === now.getMonth() && i + 1 === now.getDate() ? 'today' : '') + '">' + (i + 1) + '</span>').join('')}</div>`
     clocks()
   }
@@ -5815,214 +5889,599 @@ License: MIT
       if (ctrl === weatherRequest) weatherRequest = null
     }
   }
+  // 工具只在本页运行。普通草稿保留到刷新，密码离开工具即丢弃。
   const names = ['计算器', '二维码', '密码生成', '文本处理', '网址解析', '单位换算', '颜色转换', 'JSON']
+  const glyphs = ['calc', 'qr', 'key', 'text', 'link', 'units', 'color', 'code']
   const drafts = new Map()
-  let resumeTool = null
+  let resumeTool = null,
+    resultValue = '',
+    equation = '',
+    justSolved = false,
+    repeatOp = ''
+  const passwordSets = [
+    ['大写', 'ABCDEFGHJKLMNPQRSTUVWXYZ'],
+    ['小写', 'abcdefghijkmnopqrstuvwxyz'],
+    ['数字', '23456789'],
+    ['符号', '!@#$%&*'],
+  ]
+  const units = [
+    [
+      '长度',
+      [
+        ['公里', 1000],
+        ['英里', 1609.344],
+        ['米', 1],
+        ['厘米', 0.01],
+        ['毫米', 0.001],
+        ['英尺', 0.3048],
+        ['英寸', 0.0254],
+      ],
+    ],
+    [
+      '重量',
+      [
+        ['千克', 1],
+        ['磅', 0.45359237],
+        ['克', 0.001],
+        ['斤', 0.5],
+        ['盎司', 0.028349523125],
+      ],
+    ],
+    [
+      '温度',
+      [
+        ['摄氏度', 1, 0],
+        ['华氏度', 5 / 9, 32],
+        ['开尔文', 1, 273.15],
+      ],
+    ],
+    [
+      '时间',
+      [
+        ['小时', 3600],
+        ['分钟', 60],
+        ['秒', 1],
+        ['天', 86400],
+        ['毫秒', 0.001],
+      ],
+    ],
+    [
+      '面积',
+      [
+        ['平方米', 1],
+        ['平方英尺', 0.09290304],
+        ['平方公里', 1e6],
+        ['公顷', 1e4],
+        ['亩', 2000 / 3],
+      ],
+    ],
+    [
+      '存储',
+      [
+        ['MiB', 1048576],
+        ['GiB', 1073741824],
+        ['KiB', 1024],
+        ['字节', 1],
+        ['MB', 1e6],
+        ['GB', 1e9],
+      ],
+    ],
+  ]
+  function options(items) {
+    return items.map((x, i) => '<option value="' + i + '">' + x + '</option>').join('')
+  }
+  function toolFocus() {
+    const target = !touchScreen.matches && tool !== 2 ? $('#win') : content.querySelector('[data-back]')
+    target?.focus({ preventScroll: true })
+  }
   function tools() {
     toolSize.disconnect()
     clearTimeout(liveTimer)
+    resumeTool = null
+    resultValue = ''
     island.dataset.page = 'tools'
+    content.setAttribute('aria-label','快捷工具')
     delete island.dataset.tool
     content.innerHTML =
       '<div class="wgrid">' +
-      names
-        .map(
-          (n, i) =>
-            `<button data-tool="${i}">${icon(['calc', 'qr', 'key', 'text', 'link', 'units', 'color', 'code'][i])}${n}</button>`,
-        )
-        .join('') +
+      names.map((n, i) => `<button data-tool="${i}">${icon(glyphs[i])}${n}</button>`).join('') +
       '</div>'
+  }
+  // 显示值做舍入，交换单位时沿用原始精度，避免来回换算造成漂移。
+  let exactInput = null, exactOutput = null
+  function unitOptions(from = 0, to = 1) {
+    const opts = options(units[+$('#wunit').value][1].map(([name]) => name))
+    $('#ufrom').innerHTML = $('#uto').innerHTML = opts
+    $('#ufrom').selectedIndex = from
+    $('#uto').selectedIndex = to
   }
   function editor(i) {
     clearTimeout(liveTimer)
+    toolSize.disconnect()
     tool = i
     island.dataset.page = 'edit'
+    content.setAttribute('aria-label', names[i])
     island.dataset.tool = i
-    const prompt = [
-      '例如 (12 + 3) * 4',
-      '输入内容，在本机生成',
-      '密码长度 4–128，默认 16',
-      '按行去重并清除空行',
-      'https://example.com',
-      '输入数值',
-      '例如 #ff8800',
-      '输入 JSON',
-    ][i]
-    const modes = {
-      3: ['按行去重', '去空行', '去空格', '转大写', '转小写'],
-      4: ['完整解析', '域名', '路径', '参数'],
-      5: ['公里 → 英里', '英里 → 公里', '千克 → 磅', '磅 → 千克', '摄氏 → 华氏', '华氏 → 摄氏'],
-      7: ['格式化', '压缩'],
-    }
-    const mode = modes[i]
-      ? '<select id="wunit" aria-label="处理方式">' +
-        modes[i].map((m, j) => `<option value="${j}">${m}</option>`).join('') +
-        '</select>'
-      : ''
-    const action = ['计算', '生成', '换一个', '处理', '解析', '换算', '转换', '处理'][i]
-    const extra =
-      i === 5
-        ? '<button data-swap aria-label="交换单位">⇄</button>'
-        : i === 6
-          ? '<input type="color" id="swatch" aria-label="选择颜色" value="#2681fa">'
-          : i === 2
-            ? '<button data-mask>隐藏</button>'
-            : ''
-    content.innerHTML = `<div class="wrow toolHead"><button data-back aria-label="返回工具箱">${icon('left')}</button><b>${names[i]}</b><button data-preview>展开</button></div><textarea id="win" aria-label="${names[i]}输入" placeholder="${i === 6 ? '#ff8800 或 rgb(255,136,0)' : prompt}" ${i === 2 ? 'inputmode="numeric"' : ''}></textarea><div class="wrow toolActions">${mode}${extra}<button class="primary" data-run>${action}</button><button data-copy disabled>${i === 1 ? '保存' : '复制'}</button></div><output id="wout" aria-live="polite"></output>`
+    resultValue = equation = repeatOp = ''
+    justSolved = false
     const draft = drafts.get(i)
-    if (draft) {
-      $('#win').value = draft.value
-      if ($('#wunit')) $('#wunit').value = draft.unit
+    const input = (placeholder, attrs = '') =>
+      `<input id="win" aria-label="${names[i]}输入" autocomplete="off" spellcheck="false" placeholder="${placeholder}" ${attrs}>`
+    const area = (placeholder) =>
+      `<textarea id="win" aria-label="${names[i]}输入" spellcheck="false" placeholder="${placeholder}"></textarea>`
+    const mode = (items, label = '处理方式') =>
+      `<select id="wunit" aria-label="${label}">${options(items)}</select>`
+    const output = '<output id="wout" aria-live="polite"></output>'
+    const copyBtn = `<button class="primary" data-copy disabled>${i === 1 ? '保存' : '复制'}</button>`
+    const clearBtn = '<button data-erase>清空</button>'
+    const actions = (extra) => '<div class="wrow toolActions">' + extra + copyBtn + '</div>'
+    const header = `<div class="wrow toolHead"><button data-back aria-label="返回工具箱">${icon('left')}</button><b>${names[i]}</b>${i === 0 || i === 2 ? copyBtn : '<button data-preview aria-label="展开查看">' + icon('full') + '</button>'}</div>`
+    let body
+    switch (i) {
+      case 0: {
+        const keys = [
+          'AC',
+          '±',
+          '%',
+          '÷',
+          '7',
+          '8',
+          '9',
+          '×',
+          '4',
+          '5',
+          '6',
+          '−',
+          '1',
+          '2',
+          '3',
+          '+',
+          '0',
+          '.',
+          '⌫',
+          '=',
+        ]
+        const labels = {
+          AC: '清零',
+          '±': '正负切换',
+          '%': '百分比',
+          '÷': '除以',
+          '×': '乘以',
+          '−': '减',
+          '+': '加',
+          '.': '小数点',
+          '⌫': '退格',
+          '=': '等于',
+        }
+        body =
+          '<div class="readout">' +
+          output +
+          input('0', 'inputmode="none" maxlength="1024" enterkeyhint="done"') +
+          '</div><div class="keypad">' +
+          keys
+            .map(
+              (key) =>
+                `<button data-key="${key}" aria-label="${labels[key] || key}" ${key === '=' ? 'data-run' : ''}>${key}</button>`,
+            )
+            .join('') +
+          '</div>'
+        break
+      }
+      case 1:
+        body =
+          area('输入网址或文字') +
+          output +
+          actions(
+            clearBtn +
+              '<select id="qrType" aria-label="保存格式"><option>PNG</option><option>SVG</option></select>',
+          )
+        break
+      case 2:
+        body =
+          output +
+          `<div class="lengthControl"><label for="win">长度</label><input id="wlength" type="range" aria-label="密码长度滑块" min="4" max="128" value="16">${input('16', 'type="number" inputmode="numeric" min="4" max="128" value="16"')}</div>
+            <div class="passSets">${passwordSets.map(([name], j) => `<button data-set="${j}" aria-pressed="true">${name}</button>`).join('')}</div>
+            <div class="wrow toolActions"><button data-mask>隐藏</button><button class="primary" data-run>${icon('sync')}重新生成</button></div>`
+        break
+      case 3:
+      case 7:
+        body =
+          area(i === 3 ? '粘贴或输入多行文本' : '粘贴或输入 JSON') +
+          '<div class="toolMeta"><span></span><span></span></div>' +
+          output +
+          actions(
+            mode(
+              i === 3
+                ? ['按行去重', '去空行', '去空格', '转大写', '转小写', '去首尾空格']
+                : ['格式化', '压缩', '校验'],
+            ) + clearBtn,
+          )
+        break
+      case 4:
+        body =
+          input('输入网址，如 example.com', 'inputmode="url"') +
+          output +
+          actions(clearBtn + '<button data-run>解析</button>')
+        break
+      case 5:
+        body =
+          '<div class="wrow unitTop">' +
+          mode(
+            units.map((x) => x[0]),
+            '换算类别',
+          ) +
+          '<button data-swap>' +
+          icon('units') +
+          '交换</button></div>' +
+          '<div class="unitPair"><div>' +
+          input('输入数值', 'inputmode="decimal"') +
+          '<select id="ufrom" aria-label="原单位"></select></div><div>' +
+          output +
+          '<select id="uto" aria-label="目标单位"></select></div></div>' +
+          actions(clearBtn + '<button data-sign>±</button>')
+        break
+      case 6:
+        body =
+          '<div class="wrow colorInput"><input type="color" id="swatch" aria-label="选择颜色" value="#2681fa">' +
+          input('HEX 或 rgb(r, g, b)') +
+          '</div>' +
+          output +
+          actions(
+            '<div class="colorSamples">' +
+              ['#FF5A54', '#FF9500', '#34B681', '#2681FA', '#9355E9']
+                .map((x) => `<button aria-label="选取 ${x}" data-sample="${x}" style="--paint:${x}"></button>`)
+                .join('') +
+              '</div>',
+          )
+        break
     }
-    if (draft?.value || i === 2) runTool()
-    toolSize.disconnect()
+    content.innerHTML = header + body
+    if (i !== 2) $('#win').value = draft?.value ?? ({ 5: '1', 6: '#2681FA' }[i] || '')
+    if ($('#wunit')) $('#wunit').selectedIndex = draft?.unit || 0
+    if (i === 5) {
+      exactInput = draft?.exact ?? null
+      unitOptions(draft?.from, draft?.to)
+    }
+    runTool()
     toolSize.observe($('#wout'))
-    if (!matchMedia('(pointer:coarse)').matches) $('#win').focus({ preventScroll: true })
+    toolFocus()
   }
+  // 逐项读取表达式，不执行输入的代码。百分号在数值后表示百分比，两个数之间兼容取余。
   function calc(s) {
-    if (s.length > 1024) throw Error('表达式过长')
-    let a = s.match(/\d+(?:\.\d+)?|[()+*/%-]/g) || []
-    if (a.join('') !== s.replace(/\s/g, '')) throw Error('仅支持四则运算')
+    if (s.length > 1024) fail('表达式过长')
+    s = s.replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/−/g, '-')
+    const a = s.match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[()+*/%\-]/gi) || []
+    if (a.join('') !== s.replace(/\s/g, '')) fail('请检查算式')
     let k = 0
     function atom() {
-      let t = a[k++]
-      if (t === '-') return -atom()
+      const t = a[k++]
+      if (t === '-' || t === '+') return (t === '-' ? -1 : 1) * atom()
       if (t === '(') {
-        let v = expr()
-        if (a[k++] !== ')') throw Error('括号错误')
+        const v = expr()
+        if (a[k++] !== ')') fail('括号不匹配')
         return v
       }
-      if (!/^\d/.test(t || '')) throw Error('表达式错误')
+      if (!Number.isFinite(Number(t))) fail('请补全算式')
       return Number(t)
     }
-    function term() {
+    function term(base = 1) {
       let v = atom()
       while (['*', '/', '%'].includes(a[k])) {
-        let op = a[k++],
-          b = atom()
+        const op = a[k++]
+        if (op === '%' && !/^[\d.(]/.test(a[k] || '')) {
+          v = (v * base) / 100
+          base = 1
+          continue
+        }
+        const b = atom()
+        if (op !== '*' && b === 0) fail('不能除以零')
         v = op === '*' ? v * b : op === '/' ? v / b : v % b
+        base = 1
       }
       return v
     }
     function expr() {
       let v = term()
-      while (['+', '-'].includes(a[k])) {
-        let op = a[k++],
-          b = term()
+      while (a[k] === '+' || a[k] === '-') {
+        const op = a[k++],
+          b = term(v)
         v = op === '+' ? v + b : v - b
       }
       return v
     }
-    let v = expr()
-    if (k !== a.length || !Number.isFinite(v)) throw Error('表达式错误')
-    return v
+    const n = expr()
+    if (k !== a.length) fail('请检查算式')
+    if (!Number.isFinite(n)) fail('超出计算范围')
+    return String(Number(n.toPrecision(14)))
+  }
+  function calcKey(key) {
+    const input = $('#win')
+    let s = input.value.trim()
+    if (key === '=') {
+      if (!s) return
+      if (justSolved) s += repeatOp
+      input.value = s
+      if (!runTool()) return
+      const tail = s.match(/^(.+?)([+−×÷*/-](?:\d+\.?\d*|\.\d+)%?)$/)
+      repeatOp = tail && !/[Ee+−×÷*/-]$/.test(tail[1]) ? tail[2] : ''
+      equation = s + ' ='
+      input.value = resultValue
+      justSolved = true
+    } else {
+      if (key === 'AC') s = ''
+      else if (key === '⌫') s = s.slice(0, -1)
+      else if (key === '±') {
+        if (!s) s = '-'
+        else if (/^[-−]/.test(s) && !/[+×÷*/−-]/.test(s.slice(1))) s = s.slice(1)
+        else if (s.startsWith('-(') && s.endsWith(')') && !/[()]/.test(s.slice(2, -1))) s = s.slice(2, -1)
+        else if (/\(-[\d.]+\)$/.test(s)) s = s.replace(/\(-([\d.]+)\)$/, '$1')
+        else if (/[+×÷*/−-]$/.test(s)) s += '-'
+        else if (/^[\d.]+(e[+-]?\d+)?$/i.test(s)) s = '-' + s
+        else if (/\d$/.test(s)) s = s.replace(/([\d.]+(?:e[+-]?\d+)?)$/i, '(-$1)')
+        else s = '-(' + s + ')'
+      } else if (/[+×÷−]/.test(key)) {
+        s = (s || '0').replace(/[+×÷*/−-]+$/, '') + key
+      } else if (key === '%') {
+        if (/[\d)]$/.test(s)) s += '%'
+      } else {
+        if (justSolved) s = ''
+        if (key === '.' && /\.\d*$/.test(s)) return
+        if (/[)%]$/.test(s)) s += '×'
+        if (key === '.' && !/\d$/.test(s)) s += '0'
+        if (key !== '.') s = s.replace(/(^|[+×÷*/−-])0$/, '$1')
+        s += key
+      }
+      if (s.length > 1024) return
+      input.value = s
+      equation = repeatOp = ''
+      justSolved = false
+    }
+    rememberTool()
+    runTool()
+    input.scrollLeft = input.scrollWidth
+  }
+  function makePassword(length) {
+    if (!Number.isInteger(length) || length < 4 || length > 128) fail('长度范围为 4–128')
+    const sets = Array.from(
+      content.querySelectorAll('[data-set][aria-pressed=true]'),
+      (b) => passwordSets[b.dataset.set][1],
+    )
+    const all = sets.join('')
+    const buffer = new Uint8Array(160)
+    let offset = buffer.length
+    function pick(n) {
+      let byte
+      do {
+        if (offset === buffer.length) {
+          crypto.getRandomValues(buffer)
+          offset = 0
+        }
+        byte = buffer[offset++]
+      } while (byte >= 256 - (256 % n))
+      return byte % n
+    }
+    const chars = sets.map((x) => x[pick(x.length)])
+    while (chars.length < length) chars.push(all[pick(all.length)])
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = pick(i + 1)
+      ;[chars[i], chars[j]] = [chars[j], chars[i]]
+    }
+    return chars.join('')
+  }
+  function colorValues(s) {
+    const rgb = s.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i)
+    let h = s.replace(/^#/, '')
+    if (rgb && rgb.slice(1).every((x) => Number(x) <= 255))
+      h = rgb
+        .slice(1)
+        .map((x) => Number(x).toString(16).padStart(2, '0'))
+        .join('')
+    if (/^[a-f0-9]{3}$/i.test(h)) h = [...h].map((x) => x + x).join('')
+    if (!/^[a-f0-9]{6}$/i.test(h)) fail('请输入 HEX 或 rgb(r, g, b)')
+    $('#swatch').value = '#' + h
+    const channels = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+    const [r, g, b] = channels.map((x) => x / 255),
+      max = Math.max(r, g, b),
+      min = Math.min(r, g, b)
+    const l = (max + min) / 2,
+      d = max - min,
+      a = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+    const hue = d ? 60 * (max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d) : 0
+    return [
+      ['HEX', '#' + h.toUpperCase()],
+      ['RGB', 'rgb(' + channels.join(', ') + ')'],
+      ['HSL', `hsl(${Math.round(hue + 360) % 360}, ${Math.round(100 * a)}%, ${Math.round(100 * l)}%)`],
+    ]
+  }
+  function valueRows(rows) {
+    $('#wout').innerHTML = rows
+      .map(
+        ([name, value]) =>
+          `<button data-part aria-label="复制${name}" ${value ? '' : 'disabled'}><span>${name}</span><b class="cut" dir="auto">${esc(value || '—')}</b>${icon('copy')}</button>`,
+      )
+      .join('')
+  }
+  // 仅重排 JSON 的空白，保留超长整数、转义字符与对象键的原始顺序。
+  function processJSON(s, mode) {
+    try {
+      JSON.parse(s)
+    } catch (e) {
+      const m = e.message.match(/position (\d+)/i)
+      if (!m) fail('JSON 格式错误，请检查引号和括号')
+      const before = s.slice(0, Number(m[1]))
+      fail(
+        'JSON 格式错误 · 第 ' +
+          before.split('\n').length +
+          ' 行，第 ' +
+          (before.length - before.lastIndexOf('\n')) +
+          ' 列',
+      )
+    }
+    if (mode === 2) return 'JSON 格式正确'
+    const tokens = s.match(/"(?:\\.|[^"\\])*"|[^\s"\[\]{},:]+|[\[\]{},:]/g)
+    let depth = 0
+    const line = () => '\n' + '  '.repeat(depth)
+    return tokens
+      .map((t, i) => {
+        if (mode === 1) return t
+        if (t === '[' || t === '{') {
+          if (tokens[i + 1] === ']' || tokens[i + 1] === '}') return t
+          if (++depth > 128) fail('嵌套过深，请使用压缩模式')
+          return t + line()
+        }
+        if (t === ']' || t === '}') {
+          if (tokens[i - 1] === '[' || tokens[i - 1] === '{') return t
+          depth--
+          return line() + t
+        }
+        return t === ',' ? ',' + line() : t === ':' ? ': ' : t
+      })
+      .join('')
   }
   function runTool() {
     clearTimeout(liveTimer)
-    const s = $('#win').value.trim(),
-      o = $('#wout'),
-      copyButton = $('[data-copy]')
-    copyButton.disabled = true
-    copyButton.textContent = tool === 1 ? '保存' : '复制'
+    const input = $('#win'),
+      out = $('#wout'),
+      copyBtn = content.querySelector('[data-copy]')
+    if (!input || !out || !copyBtn || active !== 'tools') return false
+    const raw = input.value,
+      s = raw.trim(),
+      mode = +($('#wunit')?.value || 0)
+    resultValue = ''
+    copyBtn.disabled = true
+    copyBtn.textContent = tool === 1 ? '保存' : '复制'
+    out.classList.remove('invalid')
+    out.replaceChildren()
+    const meta = content.querySelector('.toolMeta')
+    if (meta) {
+      meta.firstElementChild.textContent =
+        (raw ? raw.split(/\r?\n/).length : 0) + ' 行 · ' + raw.length + ' 字符'
+      meta.lastElementChild.textContent = ''
+    }
     try {
-      const mode = Number($('#wunit')?.value || 0)
-      let v
-      if (!s && tool !== 2) fail('请先输入内容')
+      if (!s && tool !== 2 && tool !== 3) {
+        out.dataset.hint = ['', '二维码预览', '', '', '域名、路径与参数', '0', '颜色预览', '处理结果'][tool]
+        return false
+      }
+      let value
       switch (tool) {
         case 0:
-          v = Number(calc(s).toPrecision(14))
+          input.style.fontSize = (s.length < 12 ? 1.9 : s.length < 18 ? 1.35 : 1.05) + 'rem'
+          value = calc(s)
+          out.textContent = justSolved ? equation : s === value ? '' : '= ' + value
           break
         case 1:
           if (new TextEncoder().encode(s).length > 2000) fail('内容过长，请缩短至 2000 字节以内')
-          o.innerHTML = qrLocal.renderSVG(s, { border: 4 })
-          copyButton.disabled = false
-          return
+          out.innerHTML = qrLocal.renderSVG(s, { border: 4 })
+          value = s
+          break
         case 2: {
-          const n = Number(s || 16)
-          if (!Number.isInteger(n) || n < 4 || n > 128) fail('长度范围为 4–128')
-          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*'
-          v = Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => chars[x % chars.length]).join('')
+          const n = Number(s)
+          value = makePassword(n)
+          $('#wlength').value = n
           break
         }
-        case 3:
-          if (mode) {
-            const raw = $('#win').value
-            v = [
-              null,
-              raw
-                .split(/\r?\n/)
-                .filter((x) => x.trim())
-                .join('\n'),
-              raw.replace(/[ \t]+/g, ''),
-              raw.toUpperCase(),
-              raw.toLowerCase(),
-            ][mode]
-            break
+        case 3: {
+          const lines = raw.split(/\r?\n/)
+          if (!raw) {
+            out.dataset.hint = '处理结果'
+            return false
           }
-          v = uniq(
-            s
-              .split(/\r?\n/)
-              .map((x) => x.trim())
-              .filter(Boolean),
-          ).join('\n')
-          break
-        case 4: {
-          const url = urlOf(s)
-          if (!url) fail('请填写有效的网址')
-          const u = new URL(url)
-          v = mode
-            ? [null, u.hostname, u.pathname, u.search.slice(1) || '无参数'][mode]
-            : `域名：${u.hostname}\n路径：${u.pathname}\n参数：${u.search}`
+          value = [
+            () => uniq(lines.map((x) => x.trim()).filter(Boolean)).join('\n'),
+            () => lines.filter((x) => x.trim()).join('\n'),
+            () => raw.replace(/[ \t]+/g, ''),
+            () => raw.toUpperCase(),
+            () => raw.toLowerCase(),
+            () => lines.map((x) => x.trim()).join('\n'),
+          ][mode]()
+          meta.lastElementChild.textContent = '结果 ' + (value ? value.split('\n').length : 0) + ' 行'
+          if (!value) out.dataset.hint = '结果为空'
           break
         }
-        case 5:
-          v =
-            mode === 4
-              ? Number(s) * 1.8 + 32
-              : mode === 5
-                ? (Number(s) - 32) / 1.8
-                : Number(s) * [0.621371, 1 / 0.621371, 2.20462262, 1 / 2.20462262][mode]
-          if (!Number.isFinite(v)) fail('请输入数字')
-          v = Number(v.toPrecision(11))
+        case 4: {
+          const u = parsedUrl(s)
+          if (!u) fail('请填写有效的 HTTP 或 HTTPS 网址')
+          const rows = [
+            ['域名', u.hostname],
+            ['路径', u.pathname],
+            ['参数', u.search.slice(1)],
+            ['片段', u.hash.slice(1)],
+          ]
+          valueRows(rows)
+          value = rows
+            .filter(([, v]) => v)
+            .map(([k, v]) => k + '：' + v)
+            .join('\n')
           break
+        }
+        case 5: {
+          if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s)) fail('请输入数字')
+          const group = units[mode][1],
+            [, a, ax = 0] = group[$('#ufrom').selectedIndex],
+            [, b, bx = 0] = group[$('#uto').selectedIndex]
+          const n = (((exactInput ?? Number(s)) - ax) * a) / b + bx
+          exactOutput = n
+          if (!Number.isFinite(n)) fail('超出换算范围')
+          value = Number(n.toPrecision(12))
+          break
+        }
         case 6: {
-          const rgb = s.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i)
-          let h = s.replace(/^#/, '')
-          if (rgb && rgb.slice(1).every((n) => Number(n) <= 255))
-            h = rgb
-              .slice(1)
-              .map((n) => Number(n).toString(16).padStart(2, '0'))
-              .join('')
-          if (/^[a-f0-9]{3}$/i.test(h)) h = [...h].map((n) => n + n).join('')
-          if (!/^[a-f0-9]{6}$/i.test(h)) fail('请输入 HEX 或 rgb(r,g,b)')
-          $('#swatch').value = '#' + h
-          v = rgb
-            ? '#' + h.toUpperCase()
-            : 'rgb(' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')'
+          const rows = colorValues(s)
+          valueRows(rows)
+          value = rows[/^rgb/i.test(s) ? 0 : 1][1]
           break
         }
         case 7:
-          v = JSON.stringify(JSON.parse(s), null, mode ? 0 : 2)
+          value = processJSON(s, mode)
+          meta.lastElementChild.textContent = mode === 2 ? '校验通过' : value.length + ' 字符'
           break
       }
-      o.textContent = v
-      copyButton.disabled = false
-    } catch (e) {
-      o.textContent = e.message || '请检查输入内容'
+      resultValue = String(value)
+      if (![0, 1, 4, 6].includes(tool)) out.textContent = resultValue
+      copyBtn.disabled = !resultValue
+      return !!resultValue
+    } catch (err) {
+      out.classList.add('invalid')
+      out.classList.remove('masked')
+      if (tool === 2) content.querySelector('[data-mask]').textContent = '隐藏'
+      out.textContent = err.message || '请检查输入内容'
+      if (tool === 0 && /[+−×÷*/.-]$/.test(s)) out.textContent = ''
+      return false
     } finally {
       fitTool()
     }
   }
   function fitTool() {
-    const input = $('#win'),
-      out = $('#wout')
-    if (!input || !out) return
+    const out = $('#wout')
+    if (!out) return
     const clipped = out.scrollHeight > out.clientHeight + 1
-    const long = input.scrollHeight > input.clientHeight + 1
-    out.classList.toggle('clipped', clipped)
-    $('[data-preview]').textContent = clipped || long ? '查看全文' : '展开'
+    out.classList.toggle('clipped', clipped && ![0, 2, 4, 5, 6].includes(tool))
+    if (tool === 2) out.classList.toggle('longSecret', out.textContent.length > 42)
   }
   const toolSize = new ResizeObserver(fitTool)
+  function rememberTool() {
+    if (tool !== 2 && $('#win'))
+      drafts.set(tool, {
+        value: $('#win').value,
+        unit: $('#wunit')?.selectedIndex,
+        from: $('#ufrom')?.selectedIndex,
+        to: $('#uto')?.selectedIndex,
+        exact: tool === 5 ? exactInput : null,
+      })
+  }
+  function editChanged() {
+    clearTimeout(liveTimer)
+    justSolved = false
+    equation = repeatOp = ''
+    rememberTool()
+    if (tool === 1 || $('#win').value.length > 50000) {
+      resultValue = ''
+      $('#wout').replaceChildren()
+      content.querySelector('[data-copy]').disabled = true
+      liveTimer = setTimeout(runTool, 180)
+    } else runTool()
+  }
   function setIsland(page) {
     toolSize.disconnect()
     clearTimeout(liveTimer)
@@ -6030,7 +6489,11 @@ License: MIT
     weatherRequest?.abort()
     weatherRequest = null
     clearTimeout(clockTimer)
-    if (active === 'tools') resumeTool = $('#win')?.value && tool !== 2 ? tool : null
+    if (active === 'tools') {
+      resumeTool = $('#win')?.value && tool !== 2 ? tool : null
+      resultValue = ''
+      if (tool === 2) $('#wout')?.replaceChildren()
+    }
     active = page
     island.style.setProperty(
       '--tab',
@@ -6045,19 +6508,22 @@ License: MIT
       .querySelectorAll('[data-widget]')
       .forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.widget === page)))
     if (!page) {
+      content.removeAttribute('aria-label')
       setTimeout(
         () => {
           if (!active) content.replaceChildren()
         },
-        motion.matches ? 0 : 250,
+        motion.matches ? 0 : 270,
       )
       return
     }
     hideMenu()
+    clearLens()
     island.dataset.page = page
-    if (page === 'clock') {
-      calendar()
-    } else if (page === 'weather') weather()
+    content.setAttribute('aria-label', tabs.find(x => x[0] === page)[1])
+    delete island.dataset.tool
+    if (page === 'clock') calendar()
+    else if (page === 'weather') weather()
     else if (resumeTool !== null) editor(resumeTool)
     else tools()
     content
@@ -6067,132 +6533,204 @@ License: MIT
     if (!motion.matches)
       content.animate(
         [
-          { opacity: 0, transform: 'translateY(5px)' },
+          { opacity: 0, transform: 'translateY(7px) scale(.99)' },
           { opacity: 1, transform: 'none' },
         ],
-        { delay: 85, duration: 185, fill: 'backwards' },
+        { delay: 42, duration: 175, fill: 'backwards' },
       )
   }
-  function editChanged() {
-    clearTimeout(liveTimer)
-    const value = $('#win').value
-    if (tool !== 2) drafts.set(tool, { value, unit: $('#wunit')?.value })
-    $('#wout').replaceChildren()
-    $('[data-copy]').disabled = true
-    fitTool()
-    if (value.trim() && value.length < 50000) liveTimer = setTimeout(runTool, tool === 1 ? 250 : 145)
-  }
   function previewTool() {
-    // 展开时提交尚在等待的输入，但保留已生成的密码。
-    if (!$('#wout').hasChildNodes() && ($('#win').value.trim() || tool === 2)) runTool()
-    const d = document.createElement('dialog'),
+    if (!$('#win') || tool === 0 || tool === 2) return
+    runTool()
+    const dialog = document.createElement('dialog'),
       out = $('#wout'),
       input = $('#win')
-    d.className = 'toolPreview'
-    d.setAttribute('aria-label', names[tool])
-    d.innerHTML = `<div class="dialogHead"><h2>${names[tool]}</h2><button class="square" aria-label="关闭">${icon('close')}</button></div><div class="dialogBody"><textarea aria-label="完整输入"></textarea><pre></pre></div><div class="dialogFoot"><button class="plain" data-clip>复制结果</button><button class="primary" data-done>完成</button></div>`
-    const area = d.querySelector('textarea'),
-      pre = d.querySelector('pre'),
-      copy = d.querySelector('[data-clip]')
+    dialog.className = 'toolPreview'
+    dialog.setAttribute('aria-label', names[tool])
+    dialog.innerHTML = `<div class="dialogHead"><h2>${names[tool]}</h2><button class="square" aria-label="关闭">${icon('close')}</button></div><div class="dialogBody"><textarea aria-label="完整输入" spellcheck="false"></textarea><pre></pre></div><div class="dialogFoot"><button class="plain" data-clip>复制结果</button><button class="primary" data-done>完成</button></div>`
+    const area = dialog.querySelector('textarea'),
+      pre = dialog.querySelector('pre'),
+      copy = dialog.querySelector('[data-clip]')
     function update() {
       if (tool === 1 && out.querySelector('svg')) pre.innerHTML = out.innerHTML
-      else pre.textContent = out.textContent
+      else
+        pre.textContent =
+          tool === 6 && resultValue
+            ? colorValues(input.value.trim())
+                .map((x) => x[1])
+                .join('\n')
+            : resultValue || out.textContent
       copy.textContent = tool === 1 ? '保存二维码' : '复制结果'
-      copy.disabled = $('[data-copy]').disabled
-      pre.classList.toggle('masked', out.classList.contains('masked'))
+      copy.disabled = !resultValue
     }
     area.value = input.value
     area.oninput = () => {
+      exactInput = null
       input.value = area.value
-      editChanged()
+      rememberTool()
       runTool()
       update()
     }
-    d.querySelector('.square').onclick = d.querySelector('[data-done]').onclick = () => d.close()
-    d.onkeydown = (e) => e.stopPropagation()
-    d.onclick = (e) => {
-      if (e.target === d) d.close()
+    dialog.querySelector('.square').onclick = dialog.querySelector('[data-done]').onclick = () => dialog.close()
+    dialog.onkeydown = (e) => e.stopPropagation()
+    dialog.onclick = (e) => {
+      if (e.target === dialog) dialog.close()
     }
-    d.onclose = () => d.remove()
-    copy.onclick = async () => {
-      if (tool === 1) {
-        $('[data-copy]').click()
+    dialog.onclose = () => dialog.remove()
+    copy.onclick = () => (tool === 1 ? saveCode(copy) : copyResult(pre.textContent, copy, pre))
+    island.append(dialog)
+    update()
+    dialog.showModal()
+  }
+  async function saveCode(b) {
+    const svg = $('#wout svg')
+    if (!svg) return
+    const source = URL.createObjectURL(
+      new Blob([new window.XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }),
+    )
+    let target = source
+    const png = $('#qrType').value === 'PNG'
+    try {
+      if (png) {
+        const image = new Image()
+        image.src = source
+        await image.decode()
+        const c = document.createElement('canvas')
+        const edge = svg.viewBox.baseVal.width || 256
+        c.width = c.height = edge * Math.ceil(768 / edge)
+        const ctx = c.getContext('2d')
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, c.width, c.height)
+        ctx.drawImage(image, 0, 0, c.width, c.height)
+        const blob = await new Promise((resolve) => c.toBlob(resolve))
+        if (!blob) fail('生成失败')
+        target = URL.createObjectURL(blob)
+      }
+      const a = document.createElement('a')
+      a.download = 'qrcode.' + (png ? 'png' : 'svg')
+      a.href = target
+      a.click()
+    } catch {
+      b.textContent = '请改用 SVG'
+    } finally {
+      setTimeout(() => {
+        URL.revokeObjectURL(source)
+        if (target !== source) URL.revokeObjectURL(target)
+      }, 10000)
+    }
+  }
+  async function copyResult(value, b, fallback) {
+    if (!value) return
+    const part = b.hasAttribute('data-part')
+    try {
+      await navigator.clipboard.writeText(value)
+      if (!b.isConnected) return
+      if (part) {
+        b.lastElementChild.outerHTML = icon('check')
+        setTimeout(() => {
+          if (b.isConnected) b.lastElementChild.outerHTML = icon('copy')
+        }, 1250)
+      } else {
+        const label = b.textContent
+        b.textContent = '已复制'
+        setTimeout(() => {
+          if (b.textContent === '已复制') b.textContent = label
+        }, 1150)
+      }
+    } catch {
+      if (!b.isConnected) return
+      if (!part && fallback.textContent !== value) {
+        const area = document.createElement('textarea')
+        area.value = value
+        area.readOnly = true
+        area.setAttribute('aria-label', '复制结果')
+        const d = document.createElement('dialog')
+        d.className = 'toolPreview'
+        d.setAttribute('aria-label', '复制结果')
+        d.innerHTML = '<div class="dialogHead">请手动复制<button class="square" aria-label="关闭">'+icon('close')+'</button></div>'
+        d.append(area)
+        d.querySelector('button').onclick = () => d.close()
+        d.onclose = () => d.remove()
+        island.append(d)
+        d.showModal()
+        area.select()
         return
       }
-      try {
-        await navigator.clipboard.writeText(out.textContent)
-        copy.textContent = '已复制'
-      } catch {
-        copy.textContent = '请手动复制'
-      }
+      const range = document.createRange()
+      range.selectNodeContents(fallback)
+      const sel = window.getSelection()
+      sel.removeAllRanges()
+      sel.addRange(range)
+      if (!part) b.textContent = '手动复制'
     }
-    island.append(d)
-    update()
-    d.showModal()
   }
   island.addEventListener('input', (e) => {
-    if (e.target.id === 'wcity') {
-      cityInput = e.target.value
+    const el = e.target
+    if (el.id === 'wcity') {
+      cityInput = el.value
       clearTimeout(weatherTimer)
       weatherRequest?.abort()
       weatherRequest = null
       choicesCity = []
-      cityNote =
-        weatherCache && cityInput.trim() !== weatherCache.name ? '上次结果 · ' + weatherCache.name : ''
+      cityNote = weatherCache && cityInput.trim() !== weatherCache.name ? '上次结果 · ' + weatherCache.name : ''
       drawWeather()
       if (cityInput === city?.name) scheduleWeather()
+      return
     }
-    if (e.target.id === 'swatch') $('#win').value = e.target.value
-    if (e.target.matches('#win,#wunit,#swatch')) {
-      editChanged()
-      // 大段粘贴后让摘要从首行开始，键盘逐字输入时仍可看到光标。
-      if (
-        e.target.id === 'win' &&
-        (e.inputType === 'insertFromPaste' ||
-          e.data?.length > 32 ||
-          (e.inputType === 'insertText' && e.data == null && e.target.value.length > 32))
-      ) {
-        const input = e.target
-        input.setSelectionRange(0, 0)
-        input.scrollTop = 0
-      }
-    }
+    if (el.id === 'win') exactInput = null
+    if (el.id === 'swatch') $('#win').value = el.value.toUpperCase()
+    if (el.id === 'wlength') $('#win').value = el.value
+    if (el.id === 'wunit' && tool === 5) unitOptions()
+    if (el.matches('#win,#wunit,#swatch,#wlength,#ufrom,#uto')) editChanged()
   })
   island.addEventListener('keydown', (e) => {
-    if (e.target.closest('dialog')) return
-    if (e.key === 'Enter' && !e.isComposing && e.target.matches('#wcity')) {
+    if (e.target.closest('dialog') || e.isComposing) return
+    if (e.target.matches('#wcity') && e.key === 'Enter') {
       e.preventDefault()
       if (touchScreen.matches) e.target.blur()
       forecast('city')
+      return
     }
-    if (e.key === 'Enter' && !e.isComposing && e.target.matches('#win') && (e.ctrlKey || e.metaKey)) {
+    if (active !== 'tools' || !$('#win')) return
+    if (tool === 0 && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('#widgetTabs')) {
+      const key = e.key
+      if (key === 'Enter' && e.target.matches('[data-copy],[data-back]')) return
+      if (key === 'Enter' || key === '=') {
+        e.preventDefault()
+        calcKey('=')
+        return
+      }
+      if (key === 'Delete' && e.target.id !== 'win') {
+        e.preventDefault()
+        calcKey('AC')
+        return
+      }
+      if ((e.target.id !== 'win' || justSolved) && (/^[0-9.+*/%\-]$/.test(key) || key === 'Backspace')) {
+        e.preventDefault()
+        calcKey({ '*': '×', '/': '÷', '-': '−', Backspace: '⌫' }[key] || key)
+      }
+      return
+    }
+    if (
+      e.key === 'Enter' &&
+      e.target.matches('#win') &&
+      (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')
+    ) {
       e.preventDefault()
       runTool()
+      if (touchScreen.matches) e.target.blur()
     }
   })
-  island.addEventListener('click', async (e) => {
+  island.addEventListener('click', (e) => {
+    if (e.target.closest('dialog')) return
     const b = e.target.closest('button')
     if (!b) {
-      if (e.target.closest('#wout') && tool !== 2) previewTool()
+      if (e.target.closest('#wout') && tool !== 2 && tool !== 0) previewTool()
       return
     }
-    if (b.hasAttribute('data-preview')) {
-      previewTool()
-      return
-    }
-    if (b.hasAttribute('data-mask')) {
-      b.textContent = $('#wout').classList.toggle('masked') ? '显示' : '隐藏'
-      return
-    }
-    if (b.hasAttribute('data-swap')) {
-      const unit = $('#wunit')
-      if (!$('[data-copy]').disabled) $('#win').value = $('#wout').textContent
-      unit.selectedIndex ^= 1
-      editChanged()
-      return
-    }
-    if (b.dataset.widget) setIsland(active === b.dataset.widget ? '' : b.dataset.widget)
-    else if (b.dataset.month) {
+    if (b.dataset.widget) {
+      setIsland(active === b.dataset.widget ? '' : b.dataset.widget)
+    } else if (b.dataset.month) {
       const d = Number(b.dataset.month)
       month = d ? new Date(month.getFullYear(), month.getMonth() + d, 1) : new Date()
       browsingMonth = !!d
@@ -6203,40 +6741,53 @@ License: MIT
     else if (b.hasAttribute('data-back')) {
       tools()
       content.querySelector('button[data-tool="' + tool + '"]').focus({ preventScroll: true })
+    } else if (b.hasAttribute('data-preview')) previewTool()
+    else if (b.hasAttribute('data-mask')) {
+      if (!resultValue) return
+      b.textContent = $('#wout').classList.toggle('masked') ? '显示' : '隐藏'
+    } else if (b.hasAttribute('data-set')) {
+      const was = b.getAttribute('aria-pressed') === 'true'
+      if (was && content.querySelectorAll('[data-set][aria-pressed=true]').length === 1) return
+      b.setAttribute('aria-pressed', String(!was))
+      runTool()
+    } else if (b.hasAttribute('data-swap')) {
+      const from = $('#ufrom'),
+        to = $('#uto'),
+        index = from.selectedIndex
+      if (resultValue) {
+        $('#win').value = resultValue
+        exactInput = exactOutput
+      }
+      from.selectedIndex = to.selectedIndex
+      to.selectedIndex = index
+      editChanged()
+    } else if (b.dataset.key) calcKey(b.dataset.key)
+    else if (b.hasAttribute('data-erase')) {
+      $('#win').value = ''
+      exactInput = null
+      runTool()
+      rememberTool()
+      $('#win').focus({ preventScroll: true })
+    } else if (b.hasAttribute('data-sign')) {
+      const input = $('#win')
+      exactInput = null
+      input.value = input.value.startsWith('-') ? input.value.slice(1) : '-' + input.value
+      editChanged()
+    } else if (b.dataset.sample) {
+      $('#win').value = b.dataset.sample
+      editChanged()
     } else if (b.hasAttribute('data-run')) runTool()
+    else if (b.hasAttribute('data-part')) copyResult(b.querySelector('b').textContent, b, b.querySelector('b'))
     else if (b.hasAttribute('data-copy')) {
-      const out = $('#wout')
-      if (tool === 1) {
-        const link = document.createElement('a')
-        link.download = 'qrcode.svg'
-        link.href = URL.createObjectURL(new Blob([out.innerHTML], { type: 'image/svg+xml' }))
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-        return
-      }
-      try {
-        await navigator.clipboard.writeText(out.textContent)
-        b.textContent = '已复制'
-      } catch {
-        const range = document.createRange()
-        range.selectNodeContents(out)
-        const sel = window.getSelection()
-        sel.removeAllRanges()
-        sel.addRange(range)
-        b.textContent = '请手动复制'
-      }
+      if (tool === 1) saveCode(b)
+      else copyResult(resultValue, b, $('#wout'))
     }
   })
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (active && !island.contains(e.target) && !$('.toolPreview[open]')) setIsland('')
-    },
-    true,
-  )
-  document.addEventListener('focusin', (e) => {
+  function dismissWidget(e) {
     if (active && !island.contains(e.target) && !$('.toolPreview[open]')) setIsland('')
-  })
+  }
+  document.addEventListener('pointerdown', dismissWidget, true)
+  document.addEventListener('focusin', dismissWidget)
   // 右键、触屏长按和键盘菜单共用同一组选项。
   function itemMenu(target) {
     if (batch || busy || panel.open) return false
@@ -6286,11 +6837,15 @@ License: MIT
     (e) => {
       lastTouch = e.pointerType === 'touch'
       if (e.isPrimary) blockRelease = false
-      if (!e.isPrimary && lastTouch) interruptTouch()
+      if (!e.isPrimary && lastTouch) {
+        stopDock()
+        interruptTouch()
+      }
     },
     true,
   )
   window.addEventListener('blur', () => {
+    stopDock()
     if (swipe || gesture || pressPoint) interruptTouch()
   })
 
@@ -6327,6 +6882,7 @@ License: MIT
     true,
   )
   rail.addEventListener('keydown', (e) => {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.stopPropagation()
       e.preventDefault()
@@ -6335,6 +6891,10 @@ License: MIT
       if (!wheelFrame && i !== undefined && i !== trackIndex) setTrack(playlist[wrap(i + dir)].id, true)
       else step(dir)
     }
+  })
+  strip.addEventListener('scroll', showStripEdges, { passive: true })
+  strip.addEventListener('focusin', (e) => {
+    if (e.target.matches('.navItem:focus-visible')) revealInStrip(e.target, strip)
   })
   strip.addEventListener('keydown', (e) => {
     if (
@@ -6353,13 +6913,13 @@ License: MIT
       e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : i + (e.key === 'ArrowLeft' ? -1 : 1)
     const next = items[Math.max(0, Math.min(items.length - 1, index))]
     next.focus({ preventScroll: true })
-    revealInStrip(next, strip)
   })
   strip.addEventListener(
     'wheel',
     (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
-      strip.scrollLeft += e.deltaY
+      if (strip.scrollWidth <= strip.clientWidth) return
+      strip.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? strip.clientWidth : 1)
       e.preventDefault()
     },
     { passive: false },
@@ -6409,7 +6969,6 @@ License: MIT
           preference || 'auto',
         ) +
         group('orderTo', query.value ? '同等匹配度下的排序' : '排序', orderNames, order) +
-        group('density', '启动台图标密度', densityNames, density) +
         `<button type="button" class="openSet" data-do="controlOpen" ${visible.some((x) => x.href) ? '' : 'disabled'}>${icon('open')}打开当前结果 <small>${visible.filter((x) => x.href).length} 个网页</small></button>`,
     )
     panel.classList.add('controlGlass')
@@ -6426,6 +6985,11 @@ License: MIT
       })
     })
   }
+  function returnToCenter(open, action) {
+    if (!canDismiss()) return
+    open()
+    if (action) panel.querySelector(`[data-do="${CSS.escape(action)}"]`)?.focus()
+  }
   function sortBooks(key) {
     if (query.value || order !== 'default') return notify('请清空搜索并恢复默认排序后再整理')
     if (visible.filter((x) => x.is_pinned === (key === 'pins')).length < 2)
@@ -6435,25 +6999,19 @@ License: MIT
   const actions = {
     switchView,
     viewTo: (el, id) => {
-      if (viewMotion) {
-        if (viewMotion.playbackRate > 0 !== (id === 'list')) switchView()
-      } else if (directory !== (id === 'list')) switchView()
+      if ((viewMotion?.opening ?? directory) !== (id === 'list')) switchView()
     },
     jumpPage: jumpToPage,
     pagePrev: () => launchTurn(-1),
     pageNext: () => launchTurn(1),
-    cue: (el, id) => (id === currentId && !wheelFrame ? openBook(playlist[trackIndex]) : setTrack(id)),
+    cue: (el, id) => (id === currentId && !wheelFrame ? openBook(playlist[trackIndex]) : setTrack(id, false, true)),
     close: () => {
       if (canDismiss()) panel.close()
     },
     home: () => go('all', true),
-    scope: chooseScope,
     scopeTo: (el, id) => {
-      panel.close()
-      if (!buckets.has(id)) return notify('分组已变更，请重新选择')
-      go(id)
+      if (validScope(id)) go(id)
     },
-    theme,
     control,
     controlSync: () => {
       panel.close()
@@ -6466,34 +7024,19 @@ License: MIT
       else notify('当前浏览器不支持全屏')
     },
     controlTheme: (el, id) => {
-      preference = id === 'auto' ? '' : id
-      save('vinyl-house-theme', preference)
-      applyAppearance()
+      setAppearance(id)
       setChoice(el)
     },
     controlSearch: () => {
       panel.close()
       spotlight()
     },
-    controlOpen: () => {
-      panel.close()
-      openAll()
-    },
-    controlHelp: () => {
-      panel.close()
-      help()
-    },
+    controlOpen: () => openAll(),
+    controlHelp: help,
     launch: (el, id, x) => openBook(x),
     search: () => spotlight(),
     clear: clearSearch,
-    help,
     invalid: () => notify('链接格式无效，请联系管理员编辑'),
-    density: (el, id) => {
-      density = id
-      save(DENSITY, id)
-      draw()
-      setChoice(el)
-    },
     orderTo: (el, id) => {
       order = id
       save(CACHE + '-order', id)
@@ -6531,7 +7074,8 @@ License: MIT
         { left: closeButton('关闭') },
       ),
     tools: adminTools,
-    toHub: () => canDismiss() && adminTools(),
+    toHub: (el, id) => returnToCenter(adminTools, id),
+    toControl: (el, id) => returnToCenter(control, id),
     review,
     allInGroup,
     choosePage: togglePage,
@@ -6564,7 +7108,10 @@ License: MIT
     up: (el, id) => move(id, -1),
     down: (el, id) => move(id, 1),
     pin: (el, id, x) => multiUpdate([x], { is_pinned: !x.is_pinned }, x.is_pinned ? '已取消置顶' : '已置顶'),
-    batch: toggleBatch,
+    batch: () => {
+      if (panel.open) panel.close()
+      toggleBatch()
+    },
     batchDo: batchMenu,
     choose: (el, id) => choose(id),
     chooseAll: () => {
@@ -6591,7 +7138,6 @@ License: MIT
     json: () => exportFile(),
     csv: () => exportFile(true),
     chosen: () => exportFile(false, true),
-    text: editText,
     health: diagnostics,
     links: () => runJobs(visible, true),
     icons: iconTools,
@@ -6602,7 +7148,7 @@ License: MIT
     upload: (el, id, x) => upload(x),
   }
   const publicActions = new Set(
-    'control controlSync controlFull controlTheme controlOpen controlSearch controlHelp viewTo launch cue switchView jumpPage pagePrev pageNext close home scope scopeTo theme search clear help invalid density sync account orderTo copy detail'.split(
+    'control toControl controlSync controlFull controlTheme controlOpen controlSearch controlHelp viewTo launch cue switchView jumpPage pagePrev pageNext close home scopeTo search clear invalid sync account orderTo copy detail'.split(
       ' ',
     ),
   )
@@ -6690,7 +7236,7 @@ License: MIT
         btn?.focus()
       } else if (batch) toggleBatch()
       else if (query.value) clearSearch()
-      else if (directory) switchView()
+      else if (directory && viewMotion?.opening !== false) switchView()
       else query.blur()
       return
     }
@@ -6756,7 +7302,7 @@ License: MIT
     }
     const fn = {
       '/': () => (batch ? focusSearch() : spotlight(true)),
-      t: theme,
+      t: () => setAppearance(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'),
       '?': help,
       n: admin ? () => bookmarkForm() : null,
       b: admin ? toggleBatch : null,
@@ -6853,6 +7399,7 @@ License: MIT
     root.toggleAttribute('data-keyboard', keyboard)
     root.toggleAttribute('data-short-input', keyboard && h < 310)
     root.toggleAttribute('data-tiny-input', keyboard && h < 213)
+    if (!keyboard && active) positionWidget()
     if (typing) keepFieldInView()
   }
   function scheduleViewport() {
@@ -6869,23 +7416,24 @@ License: MIT
   document.addEventListener('focusout', scheduleViewport)
   updateViewport()
 
+  new ResizeObserver(() => {
+    const chosen = strip.querySelector('.navItem:focus-visible') || groupMark.parentElement
+    if (chosen) revealInStrip(chosen, strip, true)
+    showStripEdges()
+  }).observe(strip)
   let resizeFrame
   new ResizeObserver(() => {
     cancelAnimationFrame(resizeFrame)
     resizeFrame = requestAnimationFrame(() => {
       hideMenu()
       updateSearchEntry()
-      const chosen = strip.querySelector('[aria-current]')
-      if (chosen && strip.clientWidth) revealInStrip(chosen, strip, true)
       if (swipe || gesture) interruptTouch()
       if (directory && !batch && ready && visible.length) renderLaunchpad()
-      else if (!deck.hidden) {
-        const current = rail.querySelector('[aria-current]')
-        if (current) revealInStrip(current, rail, true)
-        visibleDockFocus(rail.contains(document.activeElement))
-      }
     })
   }).observe(scroller)
+  // 旋转时在同一帧重排。容器观察器另外处理安全区域和浏览器工具栏的变化。
+  window.addEventListener('resize', layoutDock)
+  new ResizeObserver(layoutDock).observe(rail)
   function offlineMode() {
     offline = true
     cancelRead()
