@@ -151,7 +151,8 @@ button:disabled {
   cursor: default;
   opacity: 0.45;
 }
-button:enabled:active:not(.sleeve) {
+button:enabled:active:not(.sleeve, #rail button, #launchMargin),
+#rail button:enabled:active .logo {
   scale: 0.96;
 }
 input,
@@ -390,65 +391,151 @@ header {
 #sync[data-state='error'] i {
   background: var(--red);
 }
+/* 同一条分组导航用于唱片架、启动台和批量管理。 */
 #sidebar {
   width: var(--width);
+  min-width: 0;
+  min-height: 46px;
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
   align-self: center;
-  min-height: 46px;
+  gap: 6px;
 }
 #strip {
+  container-type: inline-size;
   display: flex;
   align-items: center;
-  overflow: auto hidden;
-  scrollbar-width: none;
-  gap: 5px;
+  flex: 1;
+  min-width: 0;
   padding: 4px;
+  overflow: auto hidden;
+  overflow-anchor: none;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: 14px;
+  scrollbar-width: none;
+  touch-action: pan-x pinch-zoom;
+}
+#strip::-webkit-scrollbar {
+  display: none;
+}
+#strip[data-before] {
+  --fade-left: 14px;
+}
+#strip[data-after] {
+  --fade-right: 14px;
+}
+#strip:is([data-before], [data-after]) {
+  --fade: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-left, 0px),
+    #000 calc(100% - var(--fade-right, 0px)),
+    transparent
+  );
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 #strip nav {
-  gap: 3px;
+  flex: none;
+  gap: 4px;
+}
+#quick {
+  margin-inline-start: auto;
+}
+#groups {
+  margin-inline-end: auto;
 }
 #groups:not(:empty)::before {
   content: '';
-  height: 16px;
-  border-left: 1px solid var(--line);
-  margin: 0 9px 0 6px;
+  height: 15px;
+  border-inline-start: 1px solid var(--line);
+  margin: 0 9px 0 13px;
 }
-.navItem,
-#scope {
+.navItem {
+  position: relative;
+  isolation: isolate;
+  flex: none;
   height: 36px;
-  font-weight: 500;
+  min-width: 44px;
+  max-width: min(15em, 68vw);
+  max-width: min(15em, 100cqw - 24px);
+  gap: 6px;
   border-radius: 22px;
   padding: 0 14px;
   color: var(--soft);
-  gap: 6px;
-  flex: none;
+  font-weight: 530;
 }
-.navItem .icon,
-#scope .icon {
+.navItem .icon {
   width: 17px;
   height: 17px;
 }
-.navItem span {
-  max-width: 13em;
+.navItem:focus-visible {
+  outline-offset: -2px;
 }
 #strip [aria-current] {
   color: var(--blue);
-  background: var(--surface);
-  box-shadow: 0 1px 4px #2d447f19;
-  font-weight: 650;
+  background-color: transparent;
 }
-#scope {
-  width: 36px;
-  padding: 0;
+#groupMark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: left center;
+  border: 1px solid var(--rim);
+  border-radius: inherit;
+  background: linear-gradient(150deg, var(--glaze), transparent 70%), var(--surface);
+  box-shadow:
+    inset 0 1px var(--edge),
+    0 1px 4px #132b4f12;
+}
+#returnGroup {
+  flex: none;
+  gap: 4px;
+  padding: 0 10px;
+  height: 36px;
+  border-radius: 22px;
+  color: var(--blue);
   background: var(--fill);
 }
-#scope[aria-expanded='true'] .icon {
-  rotate: 180deg;
+@media (max-width: 800px), (max-height: 540px), (pointer: coarse) {
+  #strip .navItem,
+  #returnGroup {
+    height: 44px;
+    padding: 0 11px;
+  }
+  #returnGroup {
+    width: 44px;
+  }
+  #returnGroup span {
+    display: none;
+  }
+  #strip nav {
+    gap: 2px;
+  }
+  #groups:not(:empty)::before {
+    margin-inline: 8px 6px;
+  }
+}
+@media (max-width: 540px), (orientation: landscape) and (max-height: 540px) {
+  #quick .navItem {
+    width: 44px;
+    padding: 0;
+  }
+  #quick .cut {
+    display: none;
+  }
+  #quick .icon {
+    width: 19px;
+    height: 19px;
+  }
+}
+@container (max-width: 123px) {
+  #groups .navItem {
+    max-width: calc(100cqw - 16px);
+    padding-inline: 4px;
+  }
 }
 /* 舞台、Dock 和模式按钮共用同一个实际边距。 */
 #canvas {
@@ -710,28 +797,18 @@ header {
 #stage.dragging .sleeve {
   cursor: grabbing;
 }
+/* 旧版 12 格宽度 653px 的 4/3。外框只随可用空间变化，分组切换不改变它。 */
 #shelf {
-  --icon-size: calc(var(--dock) - 21px);
-  --rail-gap: 9px;
-  --rail-pad: 19px;
-  --limit: min(calc(var(--usable) * 0.89), 1500px);
-  --pitch: calc(var(--icon-size) + var(--rail-gap));
-  --ends: calc(2 * var(--rail-pad) - var(--rail-gap));
+  --icon-size: calc(var(--dock) - 20px);
+  --rail-gap: 10px;
+  --rail-pad: 32px;
   position: absolute;
-  max-width: var(--limit);
+  width: min(871px, 100% - clamp(24px, 6cqw, 60px));
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(var(--gap) - min(12px, var(--gap)));
   isolation: isolate;
-  width: max-content;
-  min-width: calc(var(--dock) * 1.85);
   height: var(--dock);
-}
-/* 容器断点改变图标大小时一同重新计算，左右边缘留完整图标。 */
-@supports (width: round(down, 10px, 2px)) {
-  #shelf {
-    max-width: calc(round(down, var(--limit) - var(--ends), var(--pitch)) + var(--ends));
-  }
 }
 #shelf::before {
   content: '';
@@ -741,32 +818,26 @@ header {
   z-index: -1;
 }
 #rail {
-  justify-content: safe center;
-  user-select: none;
-  --fade: calc(var(--rail-pad) - var(--rail-gap));
-  mask-image: linear-gradient(
-    90deg,
-    transparent var(--fade),
-    #000 calc(var(--rail-pad) - 2px),
-    #000 calc(100% - var(--rail-pad) + 2px),
-    transparent calc(100% - var(--fade))
-  );
   position: relative;
+  height: 100%;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
   gap: var(--rail-gap);
-  overflow: auto hidden;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
-  height: calc(100% + 35px);
-  top: -35px;
-  padding: 35px var(--rail-pad) 0;
-  scroll-padding-inline: var(--rail-pad);
+  padding-inline: var(--rail-pad);
 }
+#rail.moving,
+#rail.moving button {
+  cursor: grabbing;
+}
+/* 图标和命中框一起位移。悬浮时允许超出玻璃上缘，不遮挡两侧。 */
 #rail button {
   -webkit-touch-callout: none;
-  flex: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: var(--icon-size);
   height: var(--icon-size);
-  position: relative;
+  transform: translate3d(calc(-50% + var(--x) + var(--spread, 0px)), -50%, 0) scale(var(--edge-scale, 1));
   outline-offset: 3px;
 }
 #rail button[aria-current] .logo {
@@ -781,13 +852,13 @@ header {
   position: absolute;
   bottom: -8px;
   border-radius: 50%;
-  translate: var(--spread, 0px) 0;
 }
 #rail .logo {
   width: 100%;
   pointer-events: auto;
   transform-origin: bottom;
-  transform: translate(var(--spread, 0px), var(--lift, 0px)) scale(var(--zoom, 1));
+  transition: scale 0.12s var(--curve);
+  transform: translateY(var(--lift, 0px)) scale(var(--zoom, 1));
   font-size: calc(var(--dock) * 0.29);
 }
 #dockTip,
@@ -847,46 +918,106 @@ header {
 #viewDock [aria-pressed='true'] {
   color: var(--blue);
 }
-/* 启动台在舞台之上整体滑动，前景和背景共用位移 */
+/* 启动台与唱片共用舞台。两侧留出可点按的空白，顶部导航不参与开合。 */
 #results {
   height: 100%;
   position: relative;
   outline: none;
 }
-.launchpad #results {
-  display: grid;
-  grid-template-rows: var(--grip, 24px) minmax(0, 1fr) var(--pager, 36px);
-  background: linear-gradient(152deg, var(--glaze), transparent 68%), var(--page);
-  box-shadow: inset 0 0 0 1px var(--rim);
-  border-radius: calc(var(--radius) + 2px);
-  width: 100%;
-  margin: 0 auto;
-  overflow: hidden;
-  touch-action: pinch-zoom;
-}
 .launchpad #scroll {
+  --sheet-width: min(1240px, 80% + 72px, 100% - 24px);
   isolation: isolate;
 }
-
-.launchpad #results::before {
-  content: '';
+#launchMargin {
+  display: none;
+}
+.launchpad #launchMargin {
+  display: block;
   position: absolute;
   inset: 0;
-  background: linear-gradient(150deg, var(--fill), transparent);
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+/* 第一层随玻璃边缘收起两侧的唱片，第二层给玻璃保留真实的唱片和 Dock。
+   遮罩只作用于底层，图标、文字、翻页和外侧关闭按钮都不参与模糊。 */
+.launchpad #deck {
   pointer-events: none;
+  --feather: min(5cqw, 56px);
+  mask-image:
+    linear-gradient(#000 calc(50% - 36px), transparent 50%),
+    linear-gradient(to right, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent);
+  mask-size:
+    100% calc(200% + 80px),
+    calc(var(--sheet-width) - 4px) 100%;
+  mask-position:
+    0% 100%,
+    center;
+  mask-repeat: no-repeat;
+}
+.launchpad #scroll.lifting #results {
+  will-change: transform;
+}
+.launchpad #results {
+  position: absolute;
+  inset: clamp(0px, 5cqh - 17px, 18px) 0 0;
+  height: auto;
+  width: var(--sheet-width);
+  margin-inline: auto;
+  padding-inline: clamp(10px, 4cqw - 14px, 38px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--grip, 32px) minmax(0, 1fr) var(--pager, 36px);
+  border-radius: clamp(24px, 2.5cqw, 36px);
+  background: var(--page);
+  overflow: clip;
+  touch-action: pinch-zoom;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .launchpad #results {
+    --haze: rgba(250, 251, 255, 0.54);
+    --glint: #ffffff85;
+    --rim-light: #fffffff0;
+    --shade: #34548421;
+    --blur: clamp(25px, 3.25cqw, 52px);
+    background:
+      linear-gradient(137deg, var(--glint), transparent 26%, transparent 75%, var(--glaze)),
+      linear-gradient(to bottom, transparent 50%, color-mix(in srgb, var(--page) 26%, transparent)),
+      var(--haze);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(164%);
+    backdrop-filter: blur(var(--blur)) saturate(164%);
+    box-shadow:
+      inset 0 1.5px 1px var(--rim-light),
+      inset 1px 0 0 var(--glint),
+      inset -1px 0 0 var(--glaze),
+      inset 0 -1px 1px var(--shade),
+      inset 0 0 16px var(--glaze);
+  }
+  [data-theme='dark'] .launchpad #results {
+    --haze: rgba(19, 23, 36, 0.53);
+    --glint: #e2edff22;
+    --rim-light: #edf6ff66;
+    --shade: #d4dfff38;
+  }
+}
+.launchGrid .info {
+  text-shadow: 0 1px 6px color-mix(in srgb, var(--page) 80%, transparent);
+  max-width: 100%;
 }
 .handleClose {
+  grid-area: 1 / 1;
   align-self: center;
-  width: 76px;
-  height: 24px;
+  width: 100px;
+  height: 100%;
   justify-self: center;
   position: relative;
   cursor: grab;
 }
 .handleClose::before {
   content: '';
-  height: 4px;
-  width: 36px;
+  height: 5px;
+  width: 42px;
   border-radius: 9px;
   background: var(--soft);
   opacity: 0.38;
@@ -896,7 +1027,8 @@ header {
 }
 .launchGrid {
   grid-area: 2 / 1;
-  width: min(calc(100% - 24px), 1240px);
+  min-width: 0;
+  width: 100%;
   margin: auto;
   display: flex;
   flex-wrap: wrap;
@@ -980,6 +1112,7 @@ header {
 }
 .launchGrid .cardLink {
   flex-direction: column;
+  gap: 8px;
   padding-inline: 3px;
 }
 .launchGrid .logo {
@@ -1273,19 +1406,6 @@ h3 {
   padding: 0 11px;
   font-weight: 500;
 }
-#pop .navItem,
-.stack .navItem {
-  color: var(--ink);
-  border-radius: 11px;
-}
-#pop [aria-current],
-.stack [aria-current] {
-  background: var(--fill);
-  color: var(--blue);
-}
-.navItem small {
-  margin-left: auto;
-}
 .field,
 .inline,
 .file,
@@ -1357,21 +1477,6 @@ input:is([type='checkbox'], [type='radio']) {
   color: var(--blue);
   box-shadow: inset 0 0 0 1px currentColor;
 }
-.radioIcons label {
-  position: relative;
-  padding: 12px;
-}
-.radioIcons input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.radioIcons label:focus-within {
-  outline: 2px solid var(--blue);
-}
 .row {
   padding: 9px 0;
   border-bottom: 1px solid var(--line);
@@ -1433,9 +1538,6 @@ progress {
 .controlGlass .dialogHead h2 {
   font-size: 1.25rem;
   letter-spacing: -0.02em;
-}
-.controlGlass .dialogFoot {
-  display: none;
 }
 .controlGlass .dialogBody {
   padding-top: 6px;
@@ -1546,6 +1648,43 @@ progress {
   margin-left: auto;
   color: var(--soft);
   font-weight: 450;
+}
+/* 横屏时让操作与偏好并排，保留底部的整行打开按钮。 */
+@media (min-width: 550px) and (max-height: 510px) {
+  #panel.controlGlass {
+    width: min(708px, 94vw);
+  }
+  #panel.controlGlass .dialogHead {
+    padding-block: 6px;
+  }
+  #panel.controlGlass .dialogBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 8px 14px;
+    padding: 6px 14px 12px;
+  }
+  .controlTiles {
+    grid-row: span 2;
+    gap: 8px;
+  }
+  .controlTiles button {
+    min-height: 64px;
+    padding: 7px;
+    gap: 6px;
+    font-size: 0.84rem;
+  }
+  .controlTiles .tileIcon {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+  .controlGlass .setting,
+  .controlGlass .openSet {
+    margin-top: 0;
+  }
+  .controlGlass .openSet {
+    grid-column: 1 / -1;
+  }
 }
 @media (hover: hover) {
   .controlTiles button:enabled:hover,
@@ -1939,7 +2078,9 @@ progress {
 #widgetIsland {
   max-width: calc(var(--usable) - 20px);
   position: relative;
-  align-self: center;
+  --gutter: clamp(10px, 2.2vw, 34px);
+  align-self: flex-end;
+  margin-right: var(--gutter);
   height: var(--bar);
   width: 240px;
   flex: none;
@@ -1949,8 +2090,7 @@ progress {
 #widgetShell {
   position: absolute;
   bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 0;
   width: 100%;
   height: 100%;
   border-radius: var(--radius);
@@ -1963,11 +2103,16 @@ progress {
     box-shadow 0.3s;
 }
 #widgetIsland[data-open] #widgetShell {
-  width: min(var(--panelWidth, 372px), calc(var(--usable) - 14px));
+  width: min(var(--panelWidth, 372px), calc(var(--usable) - 2 * var(--gutter)));
   height: min(calc(var(--height) + var(--bar)), calc(var(--visual-h) - var(--safe) - var(--in-t) - 8px));
   border-radius: 30px;
-  box-shadow: var(--shadow);
-  background: linear-gradient(140deg, var(--glaze), transparent 60%), var(--surface);
+  background:
+    linear-gradient(154deg, var(--glaze), transparent 65%),
+    color-mix(in srgb, var(--surface) 73%, var(--glass));
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    inset 0 -1px 0 var(--line),
+    0 10px 32px #162d5617;
 }
 [data-page='clock'] {
   --height: 324px;
@@ -1976,14 +2121,6 @@ progress {
 [data-page='weather'] {
   --height: 234px;
   --panelWidth: 362px;
-}
-[data-page='tools'] {
-  --height: 183px;
-  --panelWidth: 354px;
-}
-[data-page='edit'] {
-  --height: 268px;
-  --panelWidth: 388px;
 }
 #widgetTabs {
   position: absolute;
@@ -2018,6 +2155,8 @@ progress {
   opacity: 0;
   transition: opacity 0.14s;
   overflow: clip;
+  container: widget / size;
+  transform-origin: bottom right;
 }
 [data-open] #widgetContent {
   opacity: 1;
@@ -2076,25 +2215,31 @@ progress {
 }
 .wgrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
   height: 100%;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
 }
 .wgrid button {
-  background: var(--fill);
   flex-direction: column;
   font-size: 0.76rem;
   gap: 6px;
   border-radius: 17px;
   border: 1px solid var(--rim);
+  background: linear-gradient(145deg, var(--glaze), transparent), var(--fill);
+  color: var(--ink);
+  font-weight: 550;
 }
 .wgrid .icon {
-  width: 29px;
-  height: 29px;
-  padding: 5px;
-  border-radius: 10px;
   color: white;
   background: linear-gradient(145deg, #ffffff38, transparent), var(--sw, #2174e3);
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 1px #ffffff4d,
+    0 2px 6px #162d5614;
 }
 .wrow button {
   flex: none;
@@ -2127,24 +2272,15 @@ progress {
   flex: 1;
   overflow: clip;
   min-height: 0;
-  font-size: 0.84rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
-  border-radius: 13px;
-  padding: 7px 10px;
-  background: var(--fill);
   cursor: zoom-in;
-  line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
-#wout svg {
-  height: min(128px, 100%);
-  max-width: 100%;
+#wout svg:not(.icon) {
   margin: auto;
-  background: #fff;
   display: block;
-  width: auto;
 }
 @media (hover: hover) {
   :is(
@@ -2165,8 +2301,8 @@ progress {
   button.primary:hover {
     filter: brightness(1.08);
   }
-  .launchGrid .cardLink:hover .logo {
-    scale: 1.06;
+  .launchGrid .cardLink:hover:not(:active) .logo {
+    scale: 1.055;
   }
 }
 @media (max-width: 1050px) {
@@ -2210,15 +2346,7 @@ progress {
     height: 44px;
     width: 44px;
   }
-  #strip {
-    padding-left: 2px;
-  }
-  #strip .navItem {
-    height: 44px;
-    padding: 0 12px;
-  }
   #sidebar {
-    gap: 3px;
     min-height: 52px;
   }
   #scroll,
@@ -2227,16 +2355,9 @@ progress {
     --switch: 52px;
     --dock: 60px;
   }
-  #shelf {
-    --limit: calc(var(--usable) * 0.94);
-  }
   #widgetIsland {
     width: 252px;
   }
-  .launchpad #results {
-    border-radius: 22px;
-  }
-
   #widgetTabs button {
     position: relative;
   }
@@ -2256,7 +2377,6 @@ progress {
   #batch strong {
     font-size: 0.81rem;
   }
-  .navItem,
   #pop button,
   .manageHub button {
     min-height: 44px;
@@ -2353,16 +2473,8 @@ progress {
     bottom: 6%;
     font-size: clamp(8px, calc(var(--cover) * 0.074), 11px);
   }
-  #rail {
-    top: 0;
-    height: 100%;
-    padding-top: 0;
-  }
   #shelf {
     --icon-size: 29px;
-  }
-  #rail button .logo {
-    transform: none;
   }
   .sleeve strong {
     font-size: max(9px, calc(var(--cover) * 0.094));
@@ -2373,9 +2485,6 @@ progress {
   #viewDock button {
     font-size: 0.8rem;
     width: 96px;
-  }
-  .handleClose {
-    height: 20px;
   }
   #dockTip {
     display: none;
@@ -2396,20 +2505,11 @@ progress {
     font-size: 0.96rem;
   }
   .topTools :is(.round, .square),
-  .searchBox,
-  #scope {
+  .searchBox {
     height: 35px;
   }
-  #scope,
   .topTools :is(.round, .square) {
     width: 35px;
-  }
-  #sidebar {
-    min-height: 38px;
-  }
-  #strip .navItem {
-    height: 30px;
-    min-height: 0;
   }
   #widgetContent {
     padding-top: 8px;
@@ -2484,6 +2584,15 @@ progress {
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .launchpad #deck {
+    mask-image: linear-gradient(#000 calc(50% - 36px), transparent 50%);
+  }
+  .launchpad #results {
+    background: var(--page);
+    box-shadow: inset 0 0 0 1px var(--line);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   #ambient {
     display: none;
   }
@@ -2495,13 +2604,14 @@ progress {
     --edge: var(--line);
   }
 }
-#returnGroup {
-  flex: none;
-  white-space: nowrap;
-  color: var(--blue);
+.launchGrid .cardLink:focus-visible {
+  outline: none;
 }
-
-.launchGrid .cardLink[aria-current] .logo {
+.launchGrid .cardLink:focus-visible .logo {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.launchGrid .cardLink[aria-current]:not(:focus-visible) .logo {
   outline: 2px solid color-mix(in srgb, var(--blue) 62%, transparent);
   outline-offset: 3px;
 }
@@ -2509,12 +2619,13 @@ progress {
   color: var(--blue);
   font-weight: 600;
 }
-.launchGrid .info {
-  max-width: 100%;
-}
-@media (max-height: 400px) {
+@container (max-height: 430px) {
   .launchGrid .cardLink {
-    gap: 3px;
+    gap: 5px;
+  }
+  .launchGrid .cardLink[aria-current]:not(:focus-visible) .logo,
+  .launchGrid .cardLink:focus-visible .logo {
+    outline-offset: 1px;
   }
   .launchGrid h3 {
     font-size: 0.76rem;
@@ -2577,62 +2688,6 @@ progress {
 }
 #widgetContent .wrow button {
   padding-inline: 10px;
-}
-#widgetContent .toolHead button {
-  background: transparent;
-}
-.toolHead b {
-  flex: 1;
-}
-#widgetContent .toolHead button:first-child {
-  padding: 0;
-  width: 32px;
-}
-#widgetContent .toolActions {
-  gap: 5px;
-}
-.toolActions select {
-  padding-inline: 5px;
-  min-width: 0;
-  flex: 1;
-  font-size: 0.82rem;
-}
-#widgetContent .toolActions button {
-  padding-inline: 9px;
-  font-size: 0.82rem;
-}
-#swatch {
-  height: 38px;
-  min-width: 0;
-  padding: 2px;
-}
-#wout:empty {
-  background: none;
-}
-#wout.clipped {
-  mask-image: linear-gradient(to bottom, black 65%, transparent);
-}
-#widgetIsland[data-tool='2'] #wout {
-  cursor: text;
-}
-
-#widgetIsland:is([data-tool='0'], [data-tool='5'], [data-tool='6']) #wout {
-  font-weight: 600;
-  color: var(--blue);
-  text-align: center;
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
-}
-#widgetIsland[data-tool='1'] #wout {
-  background: transparent;
-  padding: 0;
-}
-#widgetIsland[data-tool='1'] #win {
-  height: 40px;
-}
-#widgetIsland[data-page='edit'][data-tool='1'] {
-  --height: 318px;
 }
 .masked {
   filter: blur(6px);
@@ -2751,20 +2806,6 @@ progress {
   }
 }
 
-#widgetIsland[data-page='edit']:is([data-tool='0'], [data-tool='5'], [data-tool='6']) {
-  --height: 238px;
-}
-#widgetIsland[data-page='edit'][data-tool='2'] {
-  --height: 252px;
-}
-.toolActions button[data-run],
-.toolActions button[data-copy] {
-  flex: 1;
-}
-.toolActions:has(select) button[data-run],
-.toolActions:has(select) button[data-copy] {
-  flex: none;
-}
 [data-page='clock'] .month button {
   padding-inline: 6px;
 }
@@ -2840,9 +2881,6 @@ progress {
 .orange {
   --tile: #e77323;
 }
-.slate {
-  --tile: #657893;
-}
 .manageHub section > div {
   overflow: hidden;
   background: color-mix(in srgb, var(--fill) 76%, var(--glass));
@@ -2886,34 +2924,37 @@ progress {
 }
 .manageHub .slate > div {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .manageHub .slate button {
-  flex-direction: column;
   justify-content: center;
-  font-size: 0.79rem;
-  gap: 5px;
-  min-height: 62px;
-  border-radius: 12px;
+  gap: 8px;
 }
-.manageHub .slate .icon {
-  color: var(--ink);
+.manageHub .slate button .icon {
+  color: inherit;
   background: none;
-  padding: 2px;
-  width: 24px;
-  height: 24px;
+  padding: 0;
+  width: 20px;
+  height: 20px;
 }
-.manageHub .slate button:after,
-.manageHub .slate button:before {
+.manageHub .slate button::after {
   display: none;
 }
-.manageHub [data-do='account'],
-.manageHub [data-do='account'] .icon {
+.manageHub .slate button + button::before {
+  inset: 24% auto 24% 0;
+  width: 1px;
+  height: auto;
+}
+.manageHub .slate [data-do='account'] {
   color: var(--red);
 }
 .manageHub button:focus-visible {
   outline-offset: -3px;
+}
+@media (max-height: 600px) {
+  .manageHub button {
+    min-height: 44px;
+  }
 }
 
 #batch > div,
@@ -3036,10 +3077,10 @@ progress {
 #adminFeedback {
   position: fixed;
   bottom: var(--safe);
-  right: 3%;
+  left: max(3%, var(--in-l));
   z-index: 55;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   pointer-events: none;
 }
 #adminFeedback > * {
@@ -3237,7 +3278,7 @@ progress {
   }
   #adminFeedback {
     bottom: calc(62px + var(--safe));
-    left: 3%;
+    right: 3%;
     align-items: center;
   }
 }
@@ -3261,14 +3302,6 @@ progress {
     height: 24px;
     padding: 4px;
     border-radius: 7px;
-  }
-  .manageHub .slate button {
-    font-size: 0.74rem;
-    padding: 0;
-    gap: 4px;
-  }
-  .manageHub .slate .cut {
-    max-width: 100%;
   }
   .manageSummary {
     gap: 9px;
@@ -3324,9 +3357,6 @@ progress {
     font-size: 0.77rem;
     padding: 0 5px;
   }
-  .manageHub .slate button {
-    font-size: 0.67rem;
-  }
   .manageHub button .icon {
     width: 21px;
     height: 21px;
@@ -3346,88 +3376,7 @@ progress {
   }
 }
 
-/* 分组入口和长按菜单；仅在窄屏和触控设备采用操作面板。 */
-#scope .i-layers,
-#scope .cut {
-  display: none;
-}
-#scope .i-down {
-  transition: rotate 0.22s var(--curve);
-}
-#scope[aria-expanded='true'] .i-layers {
-  rotate: 0deg;
-}
-#strip,
-#rail {
-  touch-action: pan-x pinch-zoom;
-}
-#panel.groupSheet .dialogBody {
-  display: flex;
-  flex-direction: column;
-  padding-top: 4px;
-  overflow: hidden;
-}
-#groupOptions {
-  overflow: auto;
-  overscroll-behavior: contain;
-  position: relative;
-  min-height: 0;
-  margin: 0;
-  scrollbar-width: thin;
-}
-#groupOptions .navItem {
-  min-height: 47px;
-  padding-inline: 12px;
-  gap: 12px;
-}
-#groupOptions .navItem .cut {
-  max-width: none;
-}
-#groupOptions [aria-current] {
-  color: var(--blue);
-  background: color-mix(in srgb, var(--blue) 9%, transparent);
-}
-#groupOptions [aria-current]::after {
-  content: '';
-  width: 11px;
-  height: 6px;
-  transform: rotate(-45deg);
-  border-left: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  margin: 0 3px 4px 0;
-}
-.groupFind {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--soft);
-  background: var(--fill);
-  padding: 0 12px;
-  border-radius: 14px;
-  margin-bottom: 10px;
-  flex: none;
-}
-.groupFind:focus-within {
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.groupFind input {
-  font-size: 16px;
-  color: var(--ink);
-  border: 0;
-  background: transparent;
-  outline: none;
-  height: 44px;
-  flex: 1;
-}
-.returnScope {
-  justify-content: start;
-  color: var(--blue);
-  min-height: 44px;
-}
-#groupEmpty {
-  padding: 20px 0;
-  text-align: center;
-}
+/* 触控设备的书签长按菜单 */
 .bookmarkActions {
   width: min(420px, 96vw);
 }
@@ -3506,12 +3455,6 @@ progress {
   color: var(--blue);
   font-weight: 650;
 }
-#strip .navItem {
-  max-width: calc(var(--usable) - 86px);
-}
-#strip .navItem .cut {
-  min-width: 0;
-}
 @media (pointer: coarse), (max-width: 800px) {
   #shortcut {
     font-size: 0.79rem;
@@ -3543,10 +3486,6 @@ progress {
   #inlineCount {
     font-size: 0.77rem;
   }
-  #scope {
-    width: 44px;
-    height: 44px;
-  }
   #query {
     font-size: 16px;
   }
@@ -3571,24 +3510,14 @@ progress {
   }
   .handleClose {
     width: 112px;
-    height: 100%;
-    min-height: 20px;
   }
   .handleClose::after {
     content: '';
     position: absolute;
     inset: -6px 0;
   }
-  #rail button {
-    min-height: 44px;
-  }
-  #rail {
-    top: 0;
-    padding-top: 0;
-    height: 100%;
-  }
   #shelf {
-    --rail-pad: 12px;
+    --rail-pad: 11px;
     --rail-gap: 6px;
     --icon-size: 44px;
   }
@@ -3596,10 +3525,7 @@ progress {
     width: min(88%, calc(var(--dock) - 17px));
   }
   #rail button[aria-current]::after {
-    bottom: 0;
-  }
-  #strip .navItem {
-    min-height: 44px;
+    bottom: -3px;
   }
   .spotHead input,
   .field input,
@@ -3645,7 +3571,6 @@ progress {
   .exportRow button,
   #sortActions button,
   .options label,
-  .radioIcons label,
   .importFlags label,
   #restoreFlags .inline,
   .segments button {
@@ -3708,24 +3633,13 @@ progress {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  #panel.groupSheet,
   .bookmarkActions {
     inset: auto var(--in-r) max(7px, var(--in-b)) var(--in-l);
     margin: 0 auto;
     width: min(460px, calc(var(--usable) - 16px));
   }
-  #panel.groupSheet form {
-    max-height: min(77dvh, calc(var(--visual-h) - var(--in-t) - var(--in-b) - 18px));
-  }
-  .bookmarkActions[open],
-  #panel.groupSheet[open] {
+  .bookmarkActions[open] {
     animation: liftSheet 0.26s var(--curve);
-  }
-  .groupSheet h2 {
-    font-size: 1.06rem;
-  }
-  .groupSheet .dialogFoot {
-    padding-block: 10px;
   }
   #pop.sheetActions button {
     font-size: 0.86rem;
@@ -3810,14 +3724,6 @@ progress {
     gap: 4px;
   }
 }
-@media (max-width: 560px) and (min-height: 541px) {
-  #strip {
-    mask-image: linear-gradient(to right, black calc(100% - 15px), transparent);
-  }
-  #strip nav:last-child {
-    padding-right: 13px;
-  }
-}
 @media (max-width: 800px) and (min-height: 541px) and (max-height: 690px) {
   #scroll,
   #viewDock {
@@ -3838,8 +3744,7 @@ progress {
     --switch: 44px;
     --top: 7px;
   }
-  .topTools :is(.round, .square),
-  #scope {
+  .topTools :is(.round, .square) {
     width: 42px;
     height: 42px;
   }
@@ -3868,8 +3773,7 @@ progress {
 /* 短横屏：顶部分组、搜索和操作同排，底部两组胶囊共用一行。 */
 @media (orientation: landscape) and (max-height: 540px) {
   body {
-    --pair-gap: clamp(8px, 2vw, 18px);
-    --pair-mode: min(210px, calc(var(--usable) * 0.418));
+    --pair-mode: min(210px, calc(var(--usable) * 0.34));
     --pair-tools: min(248px, calc(var(--usable) * 0.495));
     --bar: 48px;
     --safe: max(6px, var(--in-b));
@@ -3879,7 +3783,7 @@ progress {
   .workspace {
     display: grid;
     grid-template-areas: 'groups search actions' 'batch batch batch' 'stage stage stage';
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) clamp(152px, 34%, 465px) auto;
     grid-template-rows: 56px auto minmax(0, 1fr);
     align-items: center;
     column-gap: 8px;
@@ -3889,35 +3793,18 @@ progress {
     display: contents;
   }
   .brand,
-  #strip,
   #sync,
   .adminView #account {
     display: none;
   }
   #sidebar {
     grid-area: groups;
-    max-width: min(25vw, 182px);
-    min-width: 0;
     margin-left: 12px;
     width: auto;
+    min-height: 0;
   }
-  #scope {
-    padding: 0 12px;
-    height: 44px;
-    width: 100%;
+  #strip .navItem {
     font-size: 0.84rem;
-    gap: 6px;
-    background: var(--glass);
-    border: 1px solid var(--rim);
-    box-shadow: var(--shadow);
-    color: var(--blue);
-  }
-  #scope .i-layers,
-  #scope .cut {
-    display: block;
-  }
-  #scope .i-down {
-    width: 14px;
   }
   .topTools {
     grid-area: actions;
@@ -3969,16 +3856,10 @@ progress {
     bottom: calc(var(--switch) + var(--gap) * 0.65);
   }
   #shelf {
-    --limit: calc(var(--usable) - 26px);
     --icon-size: 44px;
-    --rail-pad: 12px;
+    --rail-pad: 11px;
     --rail-gap: 6px;
     bottom: calc(var(--gap) * 0.35 + var(--extra));
-  }
-  #rail {
-    padding-top: 0;
-    height: 100%;
-    top: 0;
   }
   #rail button .logo {
     width: 35px;
@@ -3998,7 +3879,7 @@ progress {
   }
   #viewDock {
     width: var(--pair-mode);
-    left: calc(50% - (var(--pair-tools) + var(--pair-gap)) / 2);
+    left: calc(12px + var(--pair-mode) / 2);
     bottom: 0;
   }
   #viewDock button {
@@ -4011,13 +3892,10 @@ progress {
     position: absolute;
     bottom: var(--safe);
     margin: 0;
-    left: calc(var(--in-l) + (var(--usable) + var(--pair-mode) + var(--pair-gap) - var(--pair-tools)) / 2);
-  }
-  #widgetShell {
-    transition-property: width, height, border-radius, background-color, box-shadow, left;
+    right: calc(var(--in-r) + var(--gutter));
   }
   #widgetIsland[data-open] #widgetShell {
-    left: calc(50% - (var(--pair-mode) + var(--pair-gap)) / 2);
+    width: min(var(--panelWidth), calc(var(--usable) - var(--pair-mode) - var(--gutter) - 22px));
   }
   #widgetTabs button {
     font-size: 0.8rem;
@@ -4033,29 +3911,12 @@ progress {
     );
   }
   .launchpad #results {
-    width: var(--width);
     border-radius: 20px;
+    padding-inline: clamp(10px, 2cqw, 20px);
   }
-  .launchpad #results:has(.launchGrid) {
-    align-items: center;
-  }
-  .launchGrid {
-    width: min(100%, 1240px);
-  }
-  .launchGrid .cardLink {
-    gap: 3px;
-  }
-  #panel.groupSheet {
-    width: min(640px, 93vw);
-  }
-  #groupOptions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: max-content;
-    gap: 4px;
-  }
-  #groupOptions .navItem {
-    gap: 8px;
+  .handleClose::before {
+    width: 36px;
+    height: 4px;
   }
   #panel .dialogHead {
     padding-block: 6px;
@@ -4139,13 +4000,15 @@ progress {
 @media (orientation: landscape) and (max-height: 540px) and (max-width: 480px) {
   #viewDock .icon,
   #widgetTabs .icon,
-  #scope .i-layers,
   .adminView #adminShortcuts [data-do='add'] {
     display: none;
   }
-  #scope {
-    padding: 0 7px;
-    font-size: 0.78rem;
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(121px, 36%, 160px) auto;
+    column-gap: 5px;
+  }
+  .searchBox [data-svg] {
+    display: none;
   }
   #sidebar {
     margin-left: 6px;
@@ -4153,12 +4016,18 @@ progress {
   .topTools {
     margin-right: 6px;
   }
-  .workspace {
-    column-gap: 5px;
-  }
   #pop.sheetActions,
   #pop.sheetActions:has(button:nth-child(8)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (orientation: landscape) and (max-width: 415px) {
+  /* 跨组返回时给当前分组留出完整的触摸区域，搜索范围仍可在搜索框内切换。 */
+  .workspace:has(#returnGroup) {
+    grid-template-columns: minmax(0, 1fr) clamp(88px, 100% - 273px, 145px) auto;
+  }
+  .workspace:has(#returnGroup) :is(#shortcut, #inlineCount) {
+    display: none;
   }
 }
 @media (orientation: landscape) and (max-height: 295px) {
@@ -4173,6 +4042,9 @@ progress {
   }
   .workspace {
     grid-template-rows: 49px auto minmax(0, 1fr);
+  }
+  #strip {
+    padding-block: 2px;
   }
   #rail button .logo {
     width: 32px;
@@ -4203,15 +4075,6 @@ dialog:where(:not(.spotlight, .controlGlass)) {
 :root[data-short-input] :is(#panel, .toolPreview) :is(.dialogHead, .dialogFoot) {
   padding-block: 3px;
 }
-:root[data-short-input] #panel.groupSheet .dialogFoot {
-  display: none;
-}
-:root[data-short-input] #panel.groupSheet .dialogBody {
-  padding-block: 3px;
-}
-:root[data-short-input] .groupFind {
-  margin-bottom: 4px;
-}
 :root[data-short-input] :is(#panel, .toolPreview) .dialogBody {
   padding-block: 5px;
 }
@@ -4225,18 +4088,6 @@ dialog:where(:not(.spotlight, .controlGlass)) {
   height: 1px;
   overflow: hidden;
   visibility: hidden;
-}
-:root[data-short-input] #panel.groupSheet .dialogHead {
-  position: absolute;
-  right: 10px;
-  top: 0;
-  z-index: 1;
-}
-:root[data-short-input] #panel.groupSheet:has(.groupFind) h2 {
-  display: none;
-}
-:root[data-short-input] #panel.groupSheet .groupFind {
-  margin-right: 65px;
 }
 :root[data-keyboard] #widgetIsland[data-open]:focus-within {
   translate: 0 calc(var(--safe) - var(--covered) - 4px);
@@ -4256,32 +4107,34 @@ dialog:where(:not(.spotlight, .controlGlass)) {
 :root[data-short-input] #widgetIsland:focus-within #widgetContent .wrow button {
   min-height: 38px;
 }
-:root[data-tiny-input] #widgetIsland:focus-within #widgetContent {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 6px;
-  padding: 10px;
+/* 横屏输入法占据大半个屏幕时，优先保留输入框、返回和复制按钮。 */
+:root[data-tiny-input] #widgetIsland[data-page='edit']:focus-within #widgetContent {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 10px;
+  gap: 4px;
 }
-:root[data-tiny-input] #widgetIsland:focus-within .toolHead {
-  grid-column: 2;
-  grid-row: 1;
-}
-:root[data-tiny-input] #widgetIsland:focus-within .toolHead :is(b, [data-back]) {
+:root[data-tiny-input]
+  #widgetIsland:focus-within
+  :is(.keypad, .toolMeta, .toolActions, .passSets, .unitTop, #wout, .unitPair > div + div) {
   display: none;
 }
-:root[data-tiny-input] #widgetIsland:focus-within :is(.toolActions, [data-page='weather'] .wrow, #wforecast) {
-  grid-column: 1/-1;
+:root[data-tiny-input] #widgetIsland:focus-within :is(.unitPair, .readout) {
+  display: flex;
+  flex: 0 0 auto;
+  width: 100%;
 }
-:root[data-tiny-input] #widgetIsland:focus-within #wout {
-  display: none;
+:root[data-tiny-input] #widgetIsland:focus-within .unitPair > div {
+  width: 100%;
 }
 :root[data-tiny-input] #widgetIsland:focus-within #win {
-  width: 100%;
-  height: 44px;
-  grid-column: 1;
-  grid-row: 1;
+  height: 38px;
 }
+:root[data-tiny-input] #widgetIsland:focus-within .toolHead button {
+  min-height: 28px;
+}
+
 :root[data-keyboard] body.batchView {
   height: var(--visual-h);
   position: relative;
@@ -4359,4 +4212,737 @@ dialog:where(:not(.spotlight, .controlGlass)) {
 }
 :root[data-tiny-input] #widgetIsland[data-page='edit']:focus-within #widgetShell {
   height: min(122px, calc(var(--visual-h) - 8px));
+}
+/* 宽屏从右下角胶囊向上展开。窄屏面板单独停在显示模式上方。 */
+@media (max-width: 1070px) and (min-height: 541px), (orientation: portrait) and (max-height: 540px) {
+  :root:not([data-keyboard]) #widgetIsland #widgetShell {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-radius: 99px;
+  }
+  :root:not([data-keyboard]) #widgetIsland #widgetContent {
+    inset: auto -1px var(--clearance, 160px) auto;
+    width: min(var(--panelWidth, 360px), calc(var(--usable) - 2 * var(--gutter)));
+    height: min(
+      var(--height, 250px),
+      calc(var(--visual-h) - var(--in-t) - var(--safe) - var(--clearance, 160px) - 6px)
+    );
+    border-radius: 26px;
+    border: 1px solid var(--rim);
+    background:
+      linear-gradient(154deg, var(--glaze), transparent), color-mix(in srgb, var(--surface) 76%, var(--glass));
+    backdrop-filter: blur(28px) saturate(135%);
+    -webkit-backdrop-filter: blur(28px) saturate(135%);
+    box-shadow: var(--shadow);
+    padding-bottom: 14px;
+    transition:
+      opacity 0.18s,
+      scale 0.25s var(--curve),
+      height 0.29s var(--curve),
+      width 0.29s var(--curve);
+  }
+  :root:not([data-keyboard]) #widgetIsland:not([data-open]) #widgetContent {
+    pointer-events: none;
+    scale: 0.94;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 556px) {
+  body {
+    --pair-mode: 108px;
+  }
+  #viewDock button {
+    font-size: 0;
+    gap: 0;
+  }
+  #viewDock .icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 440px) {
+  #widgetIsland[data-open] #widgetShell {
+    width: min(var(--panelWidth), calc(var(--usable) - 2 * var(--gutter)));
+    bottom: calc(var(--bar) + 5px);
+    height: min(var(--height), calc(var(--visual-h) - var(--in-t) - var(--safe) - var(--bar) - 11px));
+    overflow: visible;
+  }
+  #widgetIsland[data-open] #widgetTabs {
+    bottom: calc(-1 * var(--bar) - 5px);
+    width: var(--pair-tools);
+    left: auto;
+    background: var(--surface);
+    border-radius: 99px;
+  }
+  #widgetIsland[data-open] #widgetContent {
+    bottom: 0;
+  }
+}
+#widgetIsland[data-page='tools'] {
+  --panelWidth: 356px;
+  --height: 196px;
+}
+#widgetIsland[data-page='edit'] {
+  --panelWidth: 368px;
+  --height: 307px;
+}
+#widgetIsland[data-tool='0'] {
+  --panelWidth: 328px;
+  --height: 409px;
+}
+#widgetIsland[data-tool='1'] {
+  --height: 350px;
+}
+#widgetIsland[data-tool='2'] {
+  --height: 286px;
+}
+#widgetIsland[data-tool='5'] {
+  --height: 286px;
+}
+#widgetIsland:is([data-tool='4'], [data-tool='6']) {
+  --height: 312px;
+}
+.wgrid button:first-child {
+  --sw: #ed8b0a;
+}
+#widgetIsland[data-page='edit'] #widgetContent {
+  padding: 10px 14px 9px;
+  gap: 9px;
+}
+#widgetContent .toolHead {
+  display: grid;
+  grid-template-columns: 62px 1fr 62px;
+  flex: none;
+  align-items: center;
+  justify-items: center;
+  min-height: 34px;
+}
+#widgetContent .toolHead button {
+  padding: 0;
+  color: var(--blue);
+  min-height: 36px;
+  justify-self: end;
+  width: 38px;
+  background: transparent;
+  border-radius: 50%;
+}
+#widgetContent .toolHead button[data-copy] {
+  width: 54px;
+  border-radius: 18px;
+  font-size: 0.83rem;
+  background: var(--fill);
+}
+#widgetContent .toolHead button:first-child {
+  justify-self: start;
+}
+.toolHead b {
+  font-size: 0.96rem;
+  font-weight: 640;
+  letter-spacing: 0.01em;
+}
+#widgetContent :is(.toolHead, .toolActions, .unitTop) button:is(:hover, :focus-visible):not(.primary) {
+  background: var(--fill);
+}
+#widgetContent .toolActions {
+  gap: 7px;
+  flex: none;
+  display: flex;
+}
+#widgetContent .toolActions button {
+  min-height: 40px;
+  padding-inline: 10px;
+  font-weight: 560;
+  border-radius: 16px;
+  font-size: 0.85rem;
+}
+#widgetContent .toolActions select {
+  flex: 1 1 90px;
+  min-width: 0;
+  padding: 6px;
+  font-size: 0.84rem;
+  height: 40px;
+}
+#widgetContent .toolActions button:not(.primary) {
+  color: var(--ink);
+}
+#widgetContent .toolActions .primary {
+  flex: 1 0 auto;
+}
+#widgetContent .toolActions:has(select) button {
+  flex: none;
+}
+#widgetContent .toolActions:has(select) .primary {
+  padding-inline: 17px;
+}
+#widgetContent :is(.wrow select, .wrow input, #win, .unitPair select) {
+  font-size: 0.9rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background-color: var(--fill);
+  color: var(--ink);
+}
+#widgetContent :is(select option) {
+  background: var(--page);
+}
+#widgetContent .icon {
+  pointer-events: none;
+}
+#widgetContent input#win {
+  height: 44px;
+  min-height: 36px;
+}
+#widgetContent textarea#win {
+  height: 30%;
+  flex-shrink: 1;
+  padding: 9px 11px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#widgetContent #wout {
+  position: relative;
+  font-size: 0.85rem;
+  line-height: 1.42;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--glaze);
+  border-radius: 14px;
+}
+#widgetContent #wout:empty::before {
+  content: attr(data-hint);
+  color: var(--soft);
+  font-size: 0.83rem;
+  font-weight: 400;
+}
+#widgetContent #wout.invalid {
+  color: var(--red);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+#wout.clipped {
+  mask-image: linear-gradient(to bottom, black 72%, transparent);
+}
+.toolMeta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--soft);
+  font-size: 0.715rem;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 3px;
+}
+#widgetIsland[data-tool='7'] :is(#win, #wout) {
+  font-family: ui-monospace, monospace;
+  font-size: 0.82rem;
+}
+#widgetIsland[data-tool='1'] #win {
+  height: 54px;
+}
+#widgetIsland[data-tool='1'] #wout {
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+#widgetIsland[data-tool='1'] #wout svg {
+  height: 100%;
+  width: 100%;
+  max-height: 100%;
+  background: transparent;
+  min-height: 0;
+}
+#widgetIsland[data-tool='1'] #wout:has(svg) {
+  grid-template-rows: minmax(0, 1fr);
+}
+#widgetIsland[data-tool='1'] #wout svg:not(.icon) {
+  aspect-ratio: 1;
+  width: auto;
+  max-width: 100%;
+  background: white;
+}
+#widgetIsland[data-tool='2'] #wout {
+  font:
+    600 0.98rem/1.32 ui-monospace,
+    monospace;
+  word-break: break-all;
+  display: grid;
+  place-items: center;
+  cursor: text;
+}
+#widgetIsland[data-tool='2'] #wout.longSecret {
+  font-size: 0.74rem;
+  letter-spacing: 0;
+  padding: 5px 8px;
+}
+.lengthControl,
+.passSets,
+.colorSamples {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lengthControl label {
+  font-size: 0.83rem;
+  flex: none;
+}
+#widgetContent #wlength {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  height: 34px;
+}
+#widgetContent .lengthControl #win {
+  width: 65px;
+  padding: 4px;
+  height: 35px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.passSets button {
+  flex: 1;
+  font-size: 0.82rem;
+  background: var(--fill);
+  color: var(--soft);
+  height: 36px;
+}
+.passSets button[aria-pressed='true'] {
+  color: var(--blue);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 24%, transparent);
+}
+#widgetIsland:is([data-tool='4'], [data-tool='6']) #wout:not(:empty, :is(.invalid)) {
+  display: flex;
+  flex-direction: column;
+  border: none;
+  background: none;
+  padding: 0;
+}
+#widgetContent [data-part] {
+  justify-content: space-between;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 0 9px;
+  font-weight: 500;
+  font-size: 0.82rem;
+  user-select: text;
+}
+#widgetContent [data-part] + [data-part] {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+[data-part] span {
+  color: var(--soft);
+  min-width: 33px;
+  text-align: left;
+  font-size: 0.77rem;
+}
+[data-part] b {
+  flex: 1;
+  text-align: left;
+  font-weight: 550;
+}
+[data-part] .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--blue);
+}
+[data-part]:hover {
+  background: var(--fill);
+}
+#widgetContent input#swatch {
+  height: 44px;
+  max-width: 58px;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+}
+#swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#swatch::-webkit-color-swatch {
+  border: 0;
+}
+.colorSamples {
+  gap: 1px;
+  flex: 2;
+  justify-content: space-around;
+}
+.colorSamples button[data-sample] {
+  padding: 0 !important;
+  min-width: 0;
+  flex: 1;
+}
+.colorSamples button::before {
+  content: '';
+  display: block;
+  width: 23px;
+  height: 23px;
+  border-radius: 100%;
+  background: var(--paint);
+  box-shadow: inset 0 1px 1px #fff6;
+}
+.unitPair {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  min-height: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--glaze);
+  border-radius: 18px;
+  padding: 0 9px;
+}
+.unitPair > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+}
+.unitPair > div + div {
+  border-top: 1px solid var(--line);
+}
+#widgetContent .unitPair :is(#win, #wout) {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 1.18rem;
+  font-weight: 560;
+  padding: 5px;
+  border: none;
+  background: none;
+  min-height: 0;
+}
+#widgetContent .unitPair #wout {
+  color: var(--blue);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  display: block;
+}
+#widgetContent .unitPair select {
+  border: none;
+  background: none;
+  width: 96px;
+  padding: 6px 0 6px 6px;
+  height: 38px;
+}
+#widgetContent .unitTop select {
+  flex: 1;
+  padding: 7px;
+  height: 40px;
+}
+#widgetContent .unitTop button {
+  font-size: 0.84rem;
+  padding: 0 12px;
+}
+#widgetContent [data-sign] {
+  font-size: 1.15rem;
+}
+#widgetIsland[data-tool='0'] #widgetContent {
+  gap: 6px;
+}
+.readout {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#widgetContent .readout :is(#win, #wout) {
+  display: block;
+  border: none;
+  padding: 0 6px;
+  background: none;
+  white-space: nowrap;
+  line-height: 1.2;
+  flex: none;
+  text-align: right;
+}
+#widgetContent .readout #win {
+  font-size: 1.9rem;
+  height: 44px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  border-radius: 8px;
+}
+.readout #win::placeholder {
+  color: var(--ink);
+}
+#widgetContent .readout #wout {
+  height: 19px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.88rem;
+  color: var(--soft);
+  cursor: default;
+}
+#widgetContent .readout #wout.invalid {
+  color: var(--red);
+}
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  height: 69%;
+  flex: none;
+  min-height: 0;
+}
+.keypad button {
+  font-size: 1.22rem;
+  font-weight: 510;
+  background: var(--fill);
+  border-radius: 40px;
+  box-shadow: inset 0 1px 0 var(--rim);
+  line-height: 1;
+}
+.keypad button:nth-child(-n + 3) {
+  background: color-mix(in srgb, var(--soft) 17%, transparent);
+  font-size: 1.02rem;
+}
+.keypad button:nth-child(4n) {
+  background: #f48a0c;
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.keypad button[data-key='⌫'] {
+  font-size: 1.06rem;
+}
+.keypad button:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--blue) 16%, transparent);
+}
+.keypad button:nth-child(4n):is(:hover, :focus-visible) {
+  background: #dd7000;
+}
+.keypad button:active {
+  filter: brightness(0.91);
+}
+@media (pointer: coarse) {
+  #widgetContent :is(input#win, textarea#win, .wrow input) {
+    font-size: 16px;
+  }
+}
+@container widget (max-height:310px) {
+  #widgetContent .toolHead {
+    min-height: 30px;
+  }
+  #widgetContent .toolHead button {
+    min-height: 30px;
+  }
+  .keypad {
+    gap: 4px;
+  }
+  #widgetContent .readout #win {
+    font-size: 1.25rem !important;
+    min-height: 22px;
+    height: 27px;
+  }
+  #widgetContent .readout #wout {
+    height: 15px;
+    font-size: 0.74rem;
+  }
+  .keypad button {
+    font-size: 1.05rem;
+  }
+  #widgetContent .toolActions button {
+    min-height: 34px;
+  }
+  #widgetContent .toolActions select {
+    height: 34px;
+  }
+  .passSets button {
+    height: 33px;
+  }
+}
+@container widget (max-height:245px) {
+  #widgetContent .toolHead {
+    min-height: 26px;
+  }
+  #widgetContent .toolHead button {
+    min-height: 26px;
+  }
+  #widgetContent .readout {
+    flex-direction: row;
+    align-items: center;
+  }
+  #widgetContent .readout #wout {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+  #widgetContent .readout #win {
+    flex: 2;
+    width: 0;
+    height: 26px;
+    padding: 0 6px;
+  }
+  #widgetContent .wclock div {
+    padding: 2px 0;
+  }
+  #widgetContent .month {
+    gap: 0;
+  }
+  #widgetContent .month button {
+    padding: 0 4px;
+    font-size: 0.77rem;
+    min-width: 0;
+  }
+  #widgetContent .month button span {
+    display: none;
+  }
+  #widgetContent .month button[data-month='0'] {
+    flex: 1;
+  }
+  #widgetContent .wcal {
+    min-width: 0;
+  }
+  #widgetContent .wcal > * {
+    width: 100%;
+    max-width: 19px;
+  }
+  .wcal > * {
+    height: 19px;
+    line-height: 19px;
+  }
+  .keypad {
+    height: calc(100% - 64px);
+    gap: 3px;
+  }
+  .keypad button:nth-child(4n) {
+    font-size: 1.1rem;
+  }
+  #widgetContent .toolActions button,
+  #widgetContent .unitTop button {
+    min-height: 30px;
+  }
+  #widgetContent .toolActions select,
+  #widgetContent .unitTop select {
+    height: 32px;
+    padding-block: 2px;
+  }
+  #widgetContent input#win {
+    height: 35px;
+    min-height: 28px;
+    padding-block: 4px;
+  }
+  #widgetContent #wout {
+    padding-block: 5px;
+  }
+  #widgetContent .unitPair select {
+    height: 30px;
+  }
+  .lengthControl,
+  .passSets {
+    gap: 5px;
+  }
+  .passSets button {
+    height: 30px;
+  }
+  .toolMeta {
+    display: none;
+  }
+  .skyEmpty {
+    height: 126px;
+  }
+}
+@container widget (max-width:290px) {
+  #widgetContent .toolActions button {
+    padding-inline: 7px;
+    font-size: 0.77rem;
+  }
+  #widgetContent .toolActions:has(select) button.primary {
+    padding-inline: 11px;
+  }
+  #widgetContent .wrow {
+    gap: 4px;
+  }
+  #widgetContent .toolActions select {
+    font-size: 0.78rem;
+    padding-inline: 2px;
+  }
+  .wgrid button {
+    font-size: 0.68rem;
+  }
+  .wgrid .icon {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+  }
+  #widgetContent [data-part] {
+    font-size: 0.75rem;
+    gap: 4px;
+  }
+  #widgetContent .unitPair select {
+    width: 75px;
+    font-size: 0.8rem;
+  }
+  .colorSamples button::before {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-height: 400px) {
+  #widgetIsland[data-page='edit'] #widgetContent {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  #widgetContent .toolActions button {
+    min-height: 32px;
+  }
+}
+@media (max-width: 780px) {
+  body:not(.batchView) #widgetIsland[data-open] ~ #adminFeedback {
+    visibility: hidden;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  body:not(.batchView) #adminFeedback {
+    bottom: calc(var(--bar) + var(--safe) + 8px);
+  }
+}
+
+@container widget (max-height: 211px) {
+  #widgetContent .lengthControl #win {
+    height: 28px;
+    min-height: 26px;
+  }
+  #widgetContent #wlength {
+    height: 26px;
+  }
+  #widgetIsland[data-tool='2'] #wout.longSecret {
+    font-size: 0.68rem;
+    line-height: 1.15;
+    padding: 2px 4px;
+  }
+  #widgetContent .passSets button {
+    height: 26px;
+  }
+  #widgetContent .month button {
+    min-height: 28px;
+  }
+  #widgetContent .wcal > * {
+    height: 17px;
+    line-height: 17px;
+  }
+}
+@container widget (max-height:245px) and (max-width:290px) {
+  #widgetContent .month button {
+    font-size: 0.68rem;
+    padding: 0 2px;
+  }
+}
+#widgetContent :is(.unitPair, .readout) #win:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--blue) 32%, transparent);
+  outline-offset: 0;
+}
+#widgetIsland[data-page='edit'] #widgetContent button:focus-visible {
+  outline-offset: -2px;
 }
