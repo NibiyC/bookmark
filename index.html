@@ -15,7 +15,8 @@
       const appearance = matchMedia("(prefers-color-scheme: dark)")
       let preference
       try {
-        preference = localStorage.getItem("vinyl-house-theme")
+        const saved = localStorage.getItem("vinyl-house-theme")
+        if (saved === "light" || saved === "dark") preference = saved
       } catch {}
       function applyAppearance() {
         document.documentElement.dataset.theme = preference || (appearance.matches ? "dark" : "light")
@@ -66,13 +67,6 @@
           <nav id="quick" aria-label="快捷访问"></nav>
           <nav id="groups" aria-label="书签分组"></nav>
         </div>
-        <button
-          id="scope"
-          data-do="scope"
-          aria-label="选择分组" aria-expanded="false"
-          title="选择分组"
-          aria-haspopup="true"
-        ></button>
       </aside>
       <div id="batch" hidden></div>
       <div id="canvas">
@@ -80,24 +74,27 @@
           <section id="deck" aria-label="唱片架" hidden>
             <div id="stage" tabindex="0" role="group" aria-label="左右方向键切换，回车打开，空格预览"></div>
             <span id="track" class="sr" aria-live="polite"></span>
-            <div id="shelf"><nav id="rail" aria-label="快速选片"></nav></div>
+            <div id="shelf">
+              <nav id="rail" aria-label="快速选片，可左右滑动或用左右方向键切换"></nav>
+            </div>
           </section>
+          <button id="launchMargin" type="button" tabindex="-1" aria-controls="results" aria-label="点击外部收起启动台"></button>
           <div id="results" tabindex="-1" aria-label="书签列表" role="region"></div>
         </div>
         <nav id="viewDock" aria-label="显示模式">
           <button data-do="viewTo" data-id="deck" aria-controls="deck">唱片架</button>
-          <button data-do="viewTo" data-id="list" aria-controls="results">启动台</button>
+          <button data-do="viewTo" data-id="list" aria-controls="results" aria-expanded="false">启动台</button>
         </nav>
       </div>
       <span id="count" class="sr" role="status"></span>
     </main>
     <section id="widgetIsland" aria-label="日常小组件">
       <div id="widgetShell">
-        <div id="widgetContent" inert></div>
+        <div id="widgetContent" role="group" inert></div>
         <nav id="widgetTabs" aria-label="小组件切换"></nav>
       </div>
     </section>
-    <div id="dockTip" hidden></div>
+    <div id="dockTip" aria-hidden="true" hidden></div>
     <div id="pop" hidden></div>
     <dialog id="panel" aria-labelledby="panelTitle"></dialog>
     <div id="adminFeedback"><div id="undoBar" hidden></div><button type="button" id="taskBadge" data-do="taskView" hidden></button></div>
