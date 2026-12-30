@@ -24,12 +24,12 @@
       applyAppearance()
       appearance.addEventListener("change", applyAppearance)
     </script>
-    <link rel="stylesheet" href="styles.css" />
-    <script defer src="app.js"></script>
+    <link rel="stylesheet" href="styles.css?v=20life" />
+    <script defer src="app.js?v=20life"></script>
   </head>
   <body>
     <div id="ambient" aria-hidden="true"><i></i><i></i></div>
-    <main class="workspace">
+    <main class="workspace" id="bookSpace">
       <header>
         <button class="brand" data-do="home" aria-label="返回全部书签">
           <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -88,12 +88,42 @@
       </div>
       <span id="count" class="sr" role="status"></span>
     </main>
-    <section id="widgetIsland" aria-label="日常小组件">
-      <div id="widgetShell">
-        <div id="widgetContent" role="group" inert></div>
-        <nav id="widgetTabs" aria-label="小组件切换"></nav>
+    <section id="lifeSpace" aria-label="生活" aria-hidden="true" inert>
+      <div class="lf-bar">
+        <button class="lf-home" data-lf="home" aria-label="生活首页"><i class="ls-logo" aria-hidden="true"><svg viewBox="0 0 40 40"><path fill="#fff" d="M20 4c-1 10-5 15-15 16 10 1 14 5 15 16 1-11 5-15 15-16C25 19 21 14 20 4"/><circle cx="30" cy="9" r="3" fill="#fbfeff"/></svg></i>生活</button>
+        <div class="lf-search" role="search">
+          <form id="lfSearchForm" autocomplete="off">
+            <i data-svg="search"></i>
+            <input id="lifeQuery" type="search" maxlength="96" autocomplete="off" enterkeyhint="search" aria-label="搜索生活工具、天气、时间和节日" placeholder="搜索天气、时间、车牌、邮编或工具" />
+            <button aria-label="清空生活搜索" type="button" data-lf="clear" hidden><i data-svg="close"></i></button>
+            <kbd>Ctrl K</kbd>
+          </form>
+          <div id="lfMatches" role="group" aria-label="生活搜索建议" hidden></div>
+        </div>
+        <button data-lf="theme" class="lf-round" aria-label="切换外观"></button>
+      </div>
+      <div id="lfScroll">
+        <div class="lf-wrap">
+          <div class="lf-title"><div><h1 id="lfTitle" tabindex="-1"></h1><span id="lfSub"></span></div><button data-lf="home" class="lf-return" hidden><i data-svg="left"></i>生活首页</button></div>
+          <div id="lfBoard">
+            <div class="lf-stack lf-left">
+              <button id="lfWeather" class="lf-tile lf-sky" data-lf="weather"></button>
+              <section class="lf-tile lf-clocks"><div class="lf-row"><h2>世界时钟</h2><button data-lf="zones" class="lf-link">换算 <i data-svg="right"></i></button></div><div id="lfFaces"></div></section>
+            </div>
+            <div class="lf-stack lf-mid">
+              <section class="lf-tile lf-calendar" id="lfCalendar"></section>
+              <button class="lf-tile lf-festival" data-lf="next" id="lfNext"></button>
+            </div>
+            <section class="lf-stack lf-tools" id="lfTools" aria-label="生活工具"></section>
+          </div>
+          <section id="lfDetail" hidden></section>
+          <section id="widgetIsland" hidden aria-label="快捷工具">
+            <div id="widgetContent" role="group"></div>
+          </section>
+        </div>
       </div>
     </section>
+    <div id="spaceBar"><nav id="widgetTabs" aria-label="切换板块"><button data-space="book" aria-pressed="true" aria-controls="bookSpace"><i data-svg="book"></i>书签</button><button data-space="life" aria-pressed="false" aria-controls="lifeSpace"><i data-svg="mini"></i>生活</button></nav></div>
     <div id="dockTip" aria-hidden="true" hidden></div>
     <div id="pop" hidden></div>
     <dialog id="panel" aria-labelledby="panelTitle"></dialog>
