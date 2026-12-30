@@ -1,4 +1,4 @@
-// 书签小屋 · 第十五阶段 · 玻璃启动台与快捷工具
+// 书签小屋 · 书签与生活双空间
 ;(() => {
   'use strict'
   const SUPABASE_URL = 'https://bmbkahvhqdhbrzbyonuu.supabase.co'
@@ -578,6 +578,17 @@ License: MIT
   for (const key in readings) readings[key] = readings[key].split(' ')
   // 图形和文案共用一份定义，菜单、快捷键与手机端使用同一个操作入口。
   const paths = {
+    calDay: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1',
+    phoneLine: 'M7 2.5h10q1.5 0 1.5 1.5v16q0 1.5-1.5 1.5H7q-1.5 0-1.5-1.5V4q0-1.5 1.5-1.5M10 5h4m-3 14h2',
+    globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
+    car: 'M5 10l2-5h10l2 5m-15 0h16l1 3v5H3v-5zM6 14h2m8 0h2M5 18v2m14-2v2M3 9l2 1m16-1-2 1',
+    pinLine: 'M19.5 10q0 5-7.5 12Q4.5 15 4.5 10a7.5 7.5 0 1 1 15 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    envelope: 'M3 5h18v14H3zM3 6l9 7 9-7M3 18l6-6m6 0 6 6',
+    mapLine: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6 3V6',
+    campus: 'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7',
+    heritage: 'M2 9q7-1 10-6 3 5 10 6M4 10h16M7 10v9m10-9v9m-7-5h4v5M4 19h16M2 22h20',
+    shieldOk: 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8.5 12l2.5 2.5 5-5',
+
     controls:
       'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
     layers: 'm2 8 10-5 10 5-10 5Z M2 12l10 5 10-5M2 16l10 5 10-5',
@@ -1454,7 +1465,10 @@ License: MIT
       const dx = previous.left - rect.left
       if (rect.width && Math.abs(dx) > 1 && Math.abs(dx) < Math.min(420, strip.clientWidth))
         groupMark.animate(
-          [{ transform: `translateX(${dx}px) scaleX(${previous.width / rect.width})` }, { transform: 'none' }],
+          [
+            { transform: `translateX(${dx}px) scaleX(${previous.width / rect.width})` },
+            { transform: 'none' },
+          ],
           { duration: 255, easing: 'cubic-bezier(.22,.8,.22,1)' },
         )
     }
@@ -1567,7 +1581,7 @@ License: MIT
     'cloudflare.com': ['#ec782a', 'C'],
     'jd.com': ['#d02531', 'JD'],
   }
-  function logo(x) {
+  function logo(x, artwork = false) {
     const name = x.title.trim()
     const initials = name.match(/[A-Za-z0-9]+/g) || []
     const label = /^[a-z0-9]/i.test(name)
@@ -1587,7 +1601,7 @@ License: MIT
       '" style="--tone:' +
       tone +
       '">' +
-      (cached && !badIcons.has(cached)
+      (!artwork && cached && !badIcons.has(cached)
         ? '<img src="' + esc(source) + '" data-src="' + esc(cached) + '" alt="" decoding="async">'
         : mark) +
       '</span>'
@@ -1688,6 +1702,7 @@ License: MIT
         : ''
     results.innerHTML = `${launchHandle}<div class="launchGrid" style="--cols:${launchCols};--cell:${maxSize}px;--row:${rowSize}px"></div>${dots}`
 
+    paintGlass(first)
     const grid = results.querySelector('.launchGrid')
     fillPage(grid, launchPage)
     const selected = results.querySelector('[data-book="' + CSS.escape(pendingTrack) + '"] .cardLink')
@@ -1699,6 +1714,11 @@ License: MIT
     const card = target.closest('.launchGrid:not([inert]) .cardLink')
     if (!card || batch || !directory) return
     pendingTrack = card.closest('[data-book]').dataset.book
+    clearTimeout(focusGlassTimer)
+    focusGlassTimer = setTimeout(() => {
+      const i = visible.findIndex((x) => x.id === pendingTrack)
+      if (i >= 0) paintGlass(i)
+    }, 100)
     results.querySelector('.cardLink[aria-current]')?.removeAttribute('aria-current')
     card.setAttribute('aria-current', 'true')
   }
@@ -1934,6 +1954,7 @@ License: MIT
       if (g.axis === 'y') {
         g.progress = Math.max(0, Math.min(1, Number(g.open) - y / g.height))
         if (!motion.matches) {
+          glass.style.transform = glassPosition(g.progress)
           results.style.transform = sheetPosition(g.progress)
           deck.style.maskPosition = revealPosition(g.progress)
         }
@@ -2158,9 +2179,7 @@ License: MIT
   </form>`
     if (back) panel.classList.add('childSheet')
     initialFields =
-      submit && panel.querySelector('[name=title],[name=name],[name=desc],#draft')
-        ? fieldSnapshot()
-        : ''
+      submit && panel.querySelector('[name=title],[name=name],[name=desc],#draft') ? fieldSnapshot() : ''
     if (!panel.open) panel.showModal()
     else panel.querySelector('[data-do=close]')?.focus({ preventScroll: true })
     panel.querySelector('[autofocus]')?.focus()
@@ -3176,7 +3195,7 @@ License: MIT
     const ticket = dialog(
       '完整备份',
       `<div class="noteCard"><b>保存为 JSON 快照</b><p>包含管理账号可读的书签、回收站、分组与关联、排序、置顶、站点文字和图标引用。没有登录凭证。请妥善保管。</p></div>
-    ${check('embed', '附带可读取的 Storage 图标文件')}<p>仅打包本项目书签引用的图片，每张不超过 1.5 MB。备份上限 80 MB，未包含的图片会列出原因。</p><p>在「导入与导出」中选择此文件，可预览后合并恢复。</p><div id="archiveStatus" role="status"></div>`,
+    ${check('embed', '附带可读取的 Storage 图标文件')}<p>仅打包本项目书签引用的图片，支持读取 1.5 MB 以内的旧图标，重新上传上限 1 MB。备份上限 80 MB，未包含的图片会列出原因。</p><p>在「导入与导出」中选择此文件，可预览后合并恢复。</p><div id="archiveStatus" role="status"></div>`,
       '生成备份',
       async (data) => {
         const output = $('#archiveStatus')
@@ -3391,7 +3410,10 @@ License: MIT
         names.set(key, {
           name,
           ...(legacyIcons
-            ? { icon: typeof meta.icon === 'string' && /^[a-z0-9_-]{1,40}$/i.test(meta.icon) ? meta.icon : null }
+            ? {
+                icon:
+                  typeof meta.icon === 'string' && /^[a-z0-9_-]{1,40}$/i.test(meta.icon) ? meta.icon : null,
+              }
             : {}),
           sort_order: meta.sort_order,
           is_active: !full || meta.is_active !== false,
@@ -3503,6 +3525,9 @@ License: MIT
           !/^[a-zA-Z\d+/]+={0,2}$/.test(file.base64)
         )
           fail('图标附件损坏或来自其他项目，请取消恢复图标')
+        const n =
+          (file.base64.length * 3) / 4 - (file.base64.endsWith('==') ? 2 : file.base64.endsWith('=') ? 1 : 0)
+        if (n > 1048576) fail('备份含超过 1 MB 的旧图标，请取消上传附件后恢复书签')
         files.set(validIcon(file.url), file)
       }
     }
@@ -3748,7 +3773,6 @@ License: MIT
       bookmark_id: x.id,
       url: x.href,
       force: true,
-      debug: true,
       ...file,
     })
     const url = validIcon(data.icon_url)
@@ -3757,19 +3781,32 @@ License: MIT
     await verifyIcon(x.id, url)
     badIcons.delete(url)
     iconVersions.set(url, Date.now())
-    return '已缓存'
+    return data.skipped ? '内容相同，已复用缓存' : data.cleanup_pending ? '已缓存，旧版本仍保留' : '已缓存'
   }
   function upload(x) {
     dialog(
       '上传图标',
       '<p>' +
         esc(x.title) +
-        '</p><input required class="file" type="file" name="icon" accept=".png,.jpg,.jpeg,.ico,.webp,.svg"><small>PNG、JPG、ICO、WebP 或 SVG，最大 1.5 MB。</small>',
+        '</p><input required class="file" type="file" name="icon" accept=".png,.jpg,.jpeg,.ico,.webp,.svg"><small>PNG、JPG、ICO、WebP 或 SVG，最大 1 MB。</small>',
       '上传',
       async (data) => {
         const file = data.get('icon')
-        if (!file.size || file.size > 1572864 || !/\.(png|jpe?g|ico|webp|svg)$/i.test(file.name))
-          fail('文件类型或大小不符合要求')
+        if (!file.size || !/\.(png|jpe?g|ico|webp|svg)$/i.test(file.name)) fail('请选择有效的图标文件')
+        if (file.size > 1048576) fail('存储桶上限为 1 MB，请先压缩图片')
+        const src = URL.createObjectURL(file)
+        try {
+          const img = new Image()
+          img.src = src
+          await img.decode()
+          if (!img.naturalWidth || !img.naturalHeight || Math.max(img.naturalWidth, img.naturalHeight) > 4096)
+            fail('请使用宽高不超过 4096 像素的图标')
+        } catch (e) {
+          if (e?.name === 'EncodingError') fail('无法读取这张图片，请检查文件格式')
+          throw e
+        } finally {
+          URL.revokeObjectURL(src)
+        }
         const file_base64 = await encodeFile(file)
         iconsDirty = true
         await transaction(
@@ -3838,14 +3875,14 @@ License: MIT
     const r = await edge('check-bookmark-link', { bookmark_id: x.id, title: x.title, url: x.href })
     const code = Number(r.http_status || r.status_code) || 0
     let status = r.status
-    if ([401, 403, 451].includes(code)) status = 'blocked'
+    if ([401, 403, 407, 451].includes(code)) status = 'blocked'
     else if (code === 429) status = 'limited'
     else if ([404, 410].includes(code)) status = 'not_found'
     else if ([408, 504].includes(code)) status = 'timeout'
     else if (code >= 500) status = 'server'
     else if (code >= 400) status = 'client'
     else if (
-      code >= 300 ||
+      (code >= 300 && code < 400 && r.ok !== false) ||
       status === 'redirect' ||
       (r.final_url && urlOf(r.final_url) !== x.href && code >= 200)
     )
@@ -3863,6 +3900,7 @@ License: MIT
       client: '请求异常',
       ssl_error: '证书异常',
       dns_error: '域名异常',
+      invalid_url: '无法自动检查',
     }
     const category = Object.hasOwn(labels, status) ? labels[status] : '待确认'
     const passed = ['ok', 'redirect'].includes(status) && !(r.ok === false && status === 'ok')
@@ -4028,7 +4066,7 @@ License: MIT
           if (links) result = await checkLink(x)
           else {
             const file = x.file
-            await repair(
+            const detail = await repair(
               x,
               file
                 ? {
@@ -4039,7 +4077,7 @@ License: MIT
                   }
                 : undefined,
             )
-            result = { category: '已核实', passed: true, detail: '数据库与图片均可读取' }
+            result = { category: '已核实', passed: true, detail: detail + ' · 数据库与图片均可读取' }
           }
         } catch (e) {
           const detail = describe(e)
@@ -4086,7 +4124,8 @@ License: MIT
     const ticket = retry
       ? modalId
       : dialog('系统检查', '<div id="systemStatus" role="status"></div>', '', null, {
-          wide: true, left: button('health', '重新检查', 'sync', 'plain'),
+          wide: true,
+          left: button('health', '重新检查', 'sync', 'plain'),
         })
     const status = $('#systemStatus')
     const refreshButton = panel.querySelector('[data-do=health]')
@@ -4111,9 +4150,12 @@ License: MIT
     )
     if (ticket !== modalId || !panel.open) return
     checks.push(['数据库', 'Supabase', fresh], ['管理员', admin ? '已登录' : '未登录', admin])
-    status.innerHTML = checks.map(([name, note, ok]) =>
-      `<div class="row"><span class="grow">${esc(name)}</span><span class="${ok ? 'good' : 'bad'}">${esc(note)}</span></div>`,
-    ).join('')
+    status.innerHTML = checks
+      .map(
+        ([name, note, ok]) =>
+          `<div class="row"><span class="grow">${esc(name)}</span><span class="${ok ? 'good' : 'bad'}">${esc(note)}</span></div>`,
+      )
+      .join('')
     refreshButton.disabled = false
   }
 
@@ -4821,19 +4863,104 @@ License: MIT
       motion.matches ? 0 : 110,
     )
   }
-  function sleeve(x) {
+  function sleeve(x, artwork = false) {
     const seed = vinylSeed(x)
     return `<strong class="cut" dir="auto">${esc(x.title)}</strong>${x.is_pinned ? icon('star') : ''}
       <span class="press" aria-hidden="true" style="--angle:${(seed % 90) + 8}deg"></span>
-      ${logo(x)}<span class="coverDesc cut">${esc(x.description || x.names[0] || '')}</span>
+      ${logo(x, artwork)}<span class="coverDesc cut">${esc(x.description || x.names[0] || '')}</span>
       <span class="sleeveFoot cut">${esc(x.host)}</span>`
   }
-  // 玻璃直接取景于静止的唱片架。切换分组和翻页只变更上层，收起前一次性提交。
+  // 唱片与磨砂层共用封面、透视和左右布局。背景只生成视野内的至多 9 张，
+  // 无链接、无交互、无额外图片请求，独立于底层冻结的唱片选择。
+  function placeCover(tile, d, l, loop, bias) {
+    const a = Math.abs(d),
+      r = Math.min(1, Math.max(-1, d))
+    // 只在中心附近转动封套，外侧压低景深，快速翻页时避免闪烁。
+    tile.style.transform = `translate3d(${-50 + d * 69 + r * 9}%,-50%,${-a * 100}px) rotateY(${-r * 41}deg)`
+    const opacity = Math.min(
+      1,
+      Math.max(0, Math.min((4.75 - a) / 0.78, loop ? (l / 2 - Math.abs(d - bias)) * 2.5 : 1)),
+    )
+    const depth = Math.min(4, Math.round(a))
+    if (tile.dataset.depth !== String(depth)) tile.dataset.depth = depth
+    tile.style.opacity = opacity
+    tile.style.pointerEvents = opacity < 0.3 ? 'none' : ''
+    tile.style.zIndex = String(700 - Math.round(a * 100))
+  }
+  const glass = document.createElement('div')
+  glass.className = 'glassPlane'
+  glass.inert = true
+  glass.setAttribute('aria-hidden', 'true')
+  let glassKey = '',
+    glassSwap,
+    focusGlassTimer
+  function clearGlass() {
+    clearTimeout(focusGlassTimer)
+    glassSwap?.cancel()
+    glassSwap = null
+    glassKey = ''
+    glass.replaceChildren()
+    glass.remove()
+  }
+  function paintGlass(index, blend = true) {
+    if (!directory || batch || !visible.length) return
+    clearTimeout(focusGlassTimer)
+    if (glass.parentNode !== results) results.prepend(glass)
+    const n = visible.length
+    const pick = (d) => visible[(index + d + n) % n]
+    const start = -Math.min(4, n === 2 ? index : Math.floor((n - 1) / 2))
+    const end = Math.min(4, n === 2 ? 1 - index : Math.floor(n / 2))
+    const records = []
+    for (let d = start; d <= end; d++) records.push(pick(d))
+    const key = JSON.stringify([start, ...records.map((x) => [x.id, x.title, x.host, x.is_pinned])])
+    if (key === glassKey) return
+    glassKey = key
+    const scene = document.createElement('div')
+    scene.className = 'glassScene'
+    const row = document.createElement('div')
+    row.className = 'glassStage'
+    for (const [name, d] of [
+      ['left', Math.max(start, -2)],
+      ['mid', 0],
+      ['right', Math.min(end, 2)],
+    ]) {
+      scene.style.setProperty('--cast-' + name, vinylColor(pick(d)) + '66')
+    }
+    records.forEach((x, i) => {
+      const d = i + start
+      const el = document.createElement('div')
+      el.className = d > 0 ? 'glassCover right' : 'glassCover'
+      el.style.setProperty('--color', vinylColor(x))
+      el.innerHTML = sleeve(x, true)
+      placeCover(el, d, n, n >= 3, n === 4 ? 0.5 : 0)
+      row.append(el)
+    })
+    scene.append(row)
+    glassSwap?.cancel()
+    const prev = glass.lastElementChild
+    glass.replaceChildren(scene)
+    if (!prev || !blend || motion.matches || viewMotion || gesture?.axis === 'y') return
+    glass.prepend(prev)
+    const fade = (glassSwap = scene.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 240,
+      easing: 'ease-out',
+    }))
+    prev.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 230, fill: 'forwards' })
+    fade.onfinish = () => {
+      if (glassSwap !== fade) return
+      prev.remove()
+      glassSwap = null
+    }
+  }
+  // 面板升降时让背景等距反向移动。两层使用同一时间线，拖动与反向开合一致。
+  const glassPosition = (progress) => 'translateY(' + (progress - 1) * 100 + '%)'
   let viewMotion = null
   function clearLift() {
+    viewMotion?.glass.cancel()
     viewMotion?.sheet.cancel()
     viewMotion?.reveal.cancel()
     viewMotion = null
+    glass.style.removeProperty('transform')
     results.style.removeProperty('transform')
     deck.style.removeProperty('mask-position')
     scroller.classList.remove('lifting')
@@ -4844,6 +4971,7 @@ License: MIT
     clearLift()
   }
   function commitLaunch() {
+    clearTimeout(focusGlassTimer)
     if (pendingTrack !== currentId) {
       currentId = pendingTrack
       iconsDirty = true
@@ -4861,7 +4989,7 @@ License: MIT
     return 'translateY(' + (1 - progress) * 100 + '%)'
   }
   function revealPosition(progress) {
-    return '0% ' + progress * 100 + '%, 50% 50%'
+    return '0% ' + progress * 100 + '%'
   }
   function switchView() {
     if (batch || busy || gesture?.axis) return
@@ -4884,7 +5012,7 @@ License: MIT
       directory = opening
       save(CACHE + '-view', opening ? 'list' : 'deck')
       if (!opening) draw(false)
-      if (!lastTouch && !panel.open && !query.matches(':focus'))
+      if (!lastTouch && !panel.open && !islandOpen() && !query.matches(':focus'))
         $('#viewDock [aria-pressed=true]')?.focus({ preventScroll: true })
     }
     const end = Number(opening)
@@ -4904,7 +5032,11 @@ License: MIT
       [{ maskPosition: revealPosition(progress) }, { maskPosition: revealPosition(end) }],
       timing,
     )
-    viewMotion = { opening, sheet, reveal }
+    const background = glass.animate(
+      [{ transform: glassPosition(progress) }, { transform: glassPosition(end) }],
+      timing,
+    )
+    viewMotion = { opening, sheet, reveal, glass: background }
     sheet.onfinish = () => {
       if (viewMotion?.sheet !== sheet) return
       clearLift()
@@ -4935,6 +5067,7 @@ License: MIT
       b.setAttribute('aria-pressed', String(b.dataset.id === (directory ? 'list' : 'deck')))
     dock.querySelector('[data-id=list]').setAttribute('aria-expanded', String(directory && !batch))
     results.setAttribute('aria-label', directory && !batch ? '启动台' : '书签列表')
+    if (!directory || batch || !visible.length || !ready) clearGlass()
     deck.inert = directory || batch
     document.body.classList.toggle('launchpad', directory && !batch)
     document.body.classList.toggle('batchView', batch)
@@ -4960,8 +5093,7 @@ License: MIT
         dockLayout &&
         visible.every(
           (x, i) =>
-            playlist[i].id === x.id &&
-            (playlist[i] === x || (!dockNodes.has(x.id) && !slotMap.has(x.id))),
+            playlist[i].id === x.id && (playlist[i] === x || (!dockNodes.has(x.id) && !slotMap.has(x.id))),
         )
       ) {
         playlist = visible
@@ -5084,7 +5216,8 @@ License: MIT
       dockLayout.size === size &&
       dockLayout.pitch === pitch &&
       dockLayout.count === count
-    ) return
+    )
+      return
     stopDock()
     dockLayout = { width, size, pitch, inset, count, loop, zoom }
     dockSlot = loop ? Math.floor((count - 1) / 2) : null
@@ -5231,19 +5364,7 @@ License: MIT
       let d = trackMap.get(id) - origin - fraction
       // 四张时，最远一张停在右侧。把换边点移到两张之间，在换边之前淡出。
       if (loop && Math.abs(d - bias) > l / 2) d -= Math.sign(d - bias) * l
-      const a = Math.abs(d),
-        r = Math.min(1, Math.max(-1, d))
-      // 只在中心附近转动封套，外侧压低景深，快速翻页时避免闪烁。
-      tile.style.transform = `translate3d(${-50 + d * 69 + r * 9}%,-50%,${-a * 100}px) rotateY(${-r * 41}deg)`
-      const opacity = Math.min(
-        1,
-        Math.max(0, Math.min((4.75 - a) / 0.78, loop ? (l / 2 - Math.abs(d - bias)) * 2.5 : 1)),
-      )
-      const depth = Math.min(4, Math.round(a))
-      if (tile.dataset.depth !== String(depth)) tile.dataset.depth = depth
-      tile.style.opacity = opacity
-      tile.style.pointerEvents = opacity < 0.3 ? 'none' : ''
-      tile.style.zIndex = String(700 - Math.round(a * 100))
+      placeCover(tile, d, l, loop, bias)
     }
   }
   let velocity = 0,
@@ -5517,26 +5638,38 @@ License: MIT
     else lensFrame = 0
   }
   // 触控板横滑和 Shift + 滚轮只浏览图标，普通纵向滚轮仍由唱片架处理。
-  rail.addEventListener('wheel', (e) => {
-    if (
-      e.ctrlKey || e.metaKey || e.defaultPrevented || !dockLayout?.loop ||
-      busy || directory || grab?.moved || !pop.hidden || islandOpen()
-    ) return
-    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
-    if (!horizontal && !e.shiftKey) return
-    const delta = horizontal ? e.deltaX : e.deltaY
-    if (!delta) return
-    e.preventDefault()
-    dockSlot = null
-    const unit = e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? dockLayout.width : 1
-    dockGoal += delta * unit / dockLayout.pitch
-    clearTimeout(dockSnap)
-    dockSnap = setTimeout(() => {
-      dockGoal = Math.round(dockGoal)
+  rail.addEventListener(
+    'wheel',
+    (e) => {
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.defaultPrevented ||
+        !dockLayout?.loop ||
+        busy ||
+        directory ||
+        grab?.moved ||
+        !pop.hidden ||
+        islandOpen()
+      )
+        return
+      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      if (!horizontal && !e.shiftKey) return
+      const delta = horizontal ? e.deltaX : e.deltaY
+      if (!delta) return
+      e.preventDefault()
+      dockSlot = null
+      const unit = e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? dockLayout.width : 1
+      dockGoal += (delta * unit) / dockLayout.pitch
+      clearTimeout(dockSnap)
+      dockSnap = setTimeout(() => {
+        dockGoal = Math.round(dockGoal)
+        animateDock()
+      }, 90)
       animateDock()
-    }, 90)
-    animateDock()
-  }, { passive: false })
+    },
+    { passive: false },
+  )
   rail.addEventListener('dragstart', (e) => e.preventDefault())
   rail.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || busy || directory) return
@@ -5596,19 +5729,24 @@ License: MIT
     if (!dockLayout.loop) return
     const momentum =
       e.type === 'pointerup' && e.pointerType === 'touch' && !motion.matches
-        ? Math.exp(-Math.max(0, e.timeStamp - last.time) / 68) * last.speed * 106 / dockLayout.pitch
+        ? (Math.exp(-Math.max(0, e.timeStamp - last.time) / 68) * last.speed * 106) / dockLayout.pitch
         : 0
     dockGoal = Math.round(dockStart + Math.max(-5, Math.min(5, momentum)))
     animateDock()
   }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rail.addEventListener(type, endGrab)
-  rail.addEventListener('click', (e) => {
-    if (blockRailClick && e.detail) {
-      e.preventDefault()
-      e.stopPropagation()
-      blockRailClick = false
-    }
-  }, true)
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    rail.addEventListener(type, endGrab)
+  rail.addEventListener(
+    'click',
+    (e) => {
+      if (blockRailClick && e.detail) {
+        e.preventDefault()
+        e.stopPropagation()
+        blockRailClick = false
+      }
+    },
+    true,
+  )
   rail.addEventListener('contextmenu', clearLens)
   rail.addEventListener('pointerleave', () => {
     if (grab && !grab.moved) grab = null
@@ -5636,265 +5774,20 @@ License: MIT
     )
     panel.classList.add('previewDialog')
   }
-  // 小组件只在展开时刷新。关闭时取消请求、计时器和编辑状态。
-  const island = $('#widgetIsland'),
-    content = $('#widgetContent')
-  // 窄屏使用切换条的实际上沿定位，避开底部安全区和不同比例的舞台。
-  function positionWidget() {
-    if (document.documentElement.hasAttribute('data-keyboard')) return
-    const dock = $('#viewDock')
-    if (!dock.offsetWidth) return
-    const gap = island.getBoundingClientRect().bottom - dock.getBoundingClientRect().top
-    island.style.setProperty('--clearance', Math.ceil(gap + 10) + 'px')
+  // 生活工具与查询沿用原版处理器，在独立页面内展示。
+  const island = $('#widgetIsland'), content = $('#widgetContent')
+  let active='', liveTimer, tool
+  const islandOpen = () => life.isOpen()
+  const dateKey = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+  function positionWidget(){
+    island.toggleAttribute('data-compact',(window.visualViewport?.height||innerHeight)<405)
   }
-  const widgetLayout = new ResizeObserver(positionWidget)
-  widgetLayout.observe($('#canvas'))
-  widgetLayout.observe($('#viewDock'))
-  const islandOpen = () => island.hasAttribute('data-open')
-  const tabs = [
-    ['clock', '时钟', 'clock'],
-    ['weather', '天气', 'weather'],
-    ['tools', '工具', 'all'],
-  ]
-  $('#widgetTabs').innerHTML = tabs
-    .map(
-      ([id, name, glyph]) =>
-        `<button aria-expanded="false" aria-controls="widgetContent" data-widget="${id}">${icon(glyph)}${name}</button>`,
-    )
-    .join('')
-  let active = '',
-    clockTimer,
-    month = new Date(),
-    weatherCache = null,
-    weatherRequest,
-    tool
-  let browsingMonth = false,
-    calendarDay = '',
-    weatherTimer,
-    cityNote = '',
-    choicesCity = [],
-    liveTimer
-  const cityKey = CACHE + '-weather-city'
-  let city = stored(cityKey, null),
-    cityInput = city?.name || ''
-  const dateKey = (date, zone) => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(date)
-  const zones = [
-    ['北京', 'Asia/Shanghai'],
-    ['纽约', 'America/New_York'],
-    ['伦敦', 'Europe/London'],
-    ['东京', 'Asia/Tokyo'],
-  ].map(([name, timeZone]) => [
-    name,
-    timeZone,
-    new Intl.DateTimeFormat('zh-CN', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
-  ])
-  function clocks() {
-    clearTimeout(clockTimer)
-    if (active !== 'clock' || document.hidden) return
-    const now = new Date()
-    const day = dateKey(now)
-    if (day !== calendarDay) {
-      calendar()
-      return
-    }
-    content.querySelectorAll('[data-zone]').forEach((x, i) => {
-      const [, zone, fmt] = zones[i],
-        local = dateKey(now, zone),
-        time = fmt.format(now),
-        hour = parseInt(time)
-      x.textContent = time
-      x.nextElementSibling.innerHTML =
-        icon(hour >= 6 && hour < 18 ? 'sun' : 'moon') +
-        (local === day ? '今天' : local > day ? '明天' : '昨天')
-    })
-    clockTimer = setTimeout(clocks, 60030 - (Date.now() % 60000))
-  }
-  document.addEventListener('visibilitychange', clocks)
-  function calendar() {
-    calendarDay = dateKey(new Date())
-    if (!browsingMonth) month = new Date()
-    const y = month.getFullYear(),
-      m = month.getMonth(),
-      start = (new Date(y, m, 1).getDay() + 6) % 7,
-      n = new Date(y, m + 1, 0).getDate(),
-      now = new Date()
-    content.innerHTML = `<div class="wclock">${zones.map(([name]) => '<div>' + name + '<strong data-zone></strong><small></small></div>').join('')}</div>
-    <div class="wrow month"><button data-month="-1" aria-label="上个月">${icon('left')}</button><button data-month="0" title="回到今天">${y} 年 ${m + 1} 月${browsingMonth ? '<span> · 回今天</span>' : ''}</button><button data-month="1" aria-label="下个月">${icon('right')}</button></div>
-    <div class="wcal">${[...'一二三四五六日'].map((x) => '<b>' + x + '</b>').join('') + '<span></span>'.repeat(start) + Array.from({ length: n }, (_, i) => '<span class="' + (y === now.getFullYear() && m === now.getMonth() && i + 1 === now.getDate() ? 'today' : '') + '">' + (i + 1) + '</span>').join('')}</div>`
-    clocks()
-  }
-  function drawWeather(note = cityNote) {
-    const out = $('#wforecast')
-    if (!out) return
-    if (choicesCity.length) {
-      out.innerHTML =
-        '<div class="cityList">' +
-        choicesCity
-          .map(
-            (a, i) =>
-              `<button class="cut" data-weather="pick${i}">${esc([a.name, a.admin1, a.country].filter(Boolean).join(' · '))}</button>`,
-          )
-          .join('') +
-        '</div>'
-      return
-    }
-    const w = weatherCache
-    if (!w) {
-      out.innerHTML =
-        '<div class="skyEmpty">' +
-        icon('weather') +
-        '<b>' +
-        esc(note || '查看未来三天的天气') +
-        '</b><small>输入城市，或使用当前位置</small></div>'
-      return
-    }
-    const today = dateKey(new Date(), w.zone)
-    const message = note || (w.days[0][0] !== today ? '上次结果' : 'Open-Meteo')
-    out.innerHTML = `<div class="skyNow"><strong>${esc(w.temp)}°</strong><div class="cut">${esc(w.name)}<small>${w.desc}</small></div>${icon(w.glyph)}</div><div class="wclock">${w.days.map(([d, high, low]) => `<div>${d === today ? '今天' : esc(d.slice(5))}<strong>${esc(high)}° <small>${esc(low)}°</small></strong></div>`).join('')}</div><small class="cut">${esc(message)} · ${new Date(w.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 更新</small>`
-  }
-  function scheduleWeather() {
-    clearTimeout(weatherTimer)
-    if (
-      active !== 'weather' ||
-      !city ||
-      document.hidden ||
-      cityInput !== city.name ||
-      choicesCity.length ||
-      weatherRequest
-    )
-      return
-    const delay = Math.max(0, 900000 - (Date.now() - (weatherCache?.at || 0)))
-    weatherTimer = setTimeout(() => forecast('saved'), delay)
-  }
-  document.addEventListener('visibilitychange', scheduleWeather)
-  function weather() {
-    content.innerHTML =
-      '<div class="wrow"><input id="wcity" maxlength="100" aria-label="城市" placeholder="输入城市"><button data-weather="city" class="primary">查询</button><button data-weather="geo">定位</button></div><div id="wforecast" role="status"></div>'
-    $('#wcity').value = cityInput
-    drawWeather()
-    scheduleWeather()
-  }
-  async function forecast(kind) {
-    clearTimeout(weatherTimer)
-    weatherRequest?.abort()
-    const ctrl = (weatherRequest = new AbortController())
-    const picked = kind.startsWith('pick') ? choicesCity[Number(kind.slice(4))] : null
-    choicesCity = []
-    cityNote = weatherCache ? '上次结果 · 查询已中断' : '查询已中断，请重试'
-    drawWeather('正在获取天气…')
-    const timer = setTimeout(() => ctrl.abort(), 15000)
-    async function load(url) {
-      const res = await fetch(url, { signal: ctrl.signal })
-      if (!res.ok) throw Error('天气服务不可用，请稍后重试')
-      return res.json()
-    }
-    try {
-      let lat, lon, name
-      if (kind === 'saved' || kind.startsWith('pick')) {
-        const item = kind === 'saved' ? city : picked
-        if (!item) return
-        ;({ latitude: lat, longitude: lon, name } = item)
-      } else if (kind === 'geo') {
-        if (!navigator.geolocation) throw Error('当前环境不支持定位，请输入城市')
-        const p = await new Promise((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, () => reject(Error('定位不可用，请输入城市')), {
-            timeout: 9000,
-          }),
-        )
-        lat = p.coords.latitude
-        lon = p.coords.longitude
-        name = '当前位置'
-      } else {
-        const q = $('#wcity').value.trim()
-        if (!q) throw Error('请输入城市名称')
-        const geo = await load(
-          'https://geocoding-api.open-meteo.com/v1/search?count=5&language=zh&name=' + encodeURIComponent(q),
-        )
-        if (!geo.results?.length) throw Error('未找到城市，可尝试拼音或英文')
-        if (ctrl !== weatherRequest) return
-        if (geo.results.length > 1) {
-          choicesCity = geo.results.slice(0, 5)
-          cityNote = ''
-          drawWeather()
-          return
-        }
-        ;({ latitude: lat, longitude: lon, name } = geo.results[0])
-      }
-      if (ctrl !== weatherRequest) return
-      const j = await load(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`,
-      )
-      if (ctrl !== weatherRequest) return
-      if (ctrl.signal.aborted) throw Error('请求超时')
-      const code = j.current.weather_code,
-        desc =
-          code === 0
-            ? '晴'
-            : code <= 3
-              ? '多云'
-              : code <= 48
-                ? '雾'
-                : code <= 67
-                  ? '雨'
-                  : code <= 77
-                    ? '雪'
-                    : code <= 82
-                      ? '阵雨'
-                      : code <= 86
-                        ? '阵雪'
-                        : '雷雨'
-      const days = j.daily.time.map((d, i) => [
-        d,
-        j.daily.temperature_2m_max[i],
-        j.daily.temperature_2m_min[i],
-      ])
-      if (
-        !Number.isFinite(j.current.temperature_2m) ||
-        !Number.isFinite(code) ||
-        !days.length ||
-        days.some(([d, hi, lo]) => typeof d !== 'string' || !Number.isFinite(hi) || !Number.isFinite(lo))
-      )
-        throw Error('天气数据不完整')
-      const zone = j.timezone || undefined
-      dateKey(new Date(), zone)
-      weatherCache = {
-        name,
-        zone,
-        desc,
-        temp: j.current.temperature_2m,
-        days,
-        at: Date.now(),
-        glyph: code === 0 ? 'sun' : desc.includes('雪') ? 'snow' : desc.includes('雨') ? 'rain' : 'weather',
-      }
-      // 定位仅用于当前页面的天气刷新，不把定位坐标写入本地缓存。
-      const located = kind === 'geo' || (kind === 'saved' && city?.located)
-      city = { name, latitude: lat, longitude: lon, located: !!located }
-      cityInput = name
-      $('#wcity').value = cityInput
-      if (!located) save(cityKey, JSON.stringify(city))
-      cityNote = ''
-      weatherRequest = null
-      drawWeather()
-      scheduleWeather()
-    } catch (e) {
-      if (ctrl === weatherRequest) {
-        cityNote =
-          (weatherCache ? '上次结果 · ' : '') +
-          (ctrl.signal.aborted ? '请求超时' : e instanceof TypeError ? '网络不可用' : describe(e))
-        drawWeather()
-        if (kind === 'saved') weatherTimer = setTimeout(() => forecast('saved'), 300000)
-      }
-    } finally {
-      clearTimeout(timer)
-      if (ctrl === weatherRequest) weatherRequest = null
-    }
-  }
+  function moveWidgetFocus(target){ target?.focus({preventScroll:true}) }
   // 工具只在本页运行。普通草稿保留到刷新，密码离开工具即丢弃。
   const names = ['计算器', '二维码', '密码生成', '文本处理', '网址解析', '单位换算', '颜色转换', 'JSON']
   const glyphs = ['calc', 'qr', 'key', 'text', 'link', 'units', 'color', 'code']
   const drafts = new Map()
-  let resumeTool = null,
-    resultValue = '',
+  let resultValue = '',
     equation = '',
     justSolved = false,
     repeatOp = ''
@@ -5974,21 +5867,9 @@ License: MIT
     const target = !touchScreen.matches && tool !== 2 ? $('#win') : content.querySelector('[data-back]')
     target?.focus({ preventScroll: true })
   }
-  function tools() {
-    toolSize.disconnect()
-    clearTimeout(liveTimer)
-    resumeTool = null
-    resultValue = ''
-    island.dataset.page = 'tools'
-    content.setAttribute('aria-label','快捷工具')
-    delete island.dataset.tool
-    content.innerHTML =
-      '<div class="wgrid">' +
-      names.map((n, i) => `<button data-tool="${i}">${icon(glyphs[i])}${n}</button>`).join('') +
-      '</div>'
-  }
   // 显示值做舍入，交换单位时沿用原始精度，避免来回换算造成漂移。
-  let exactInput = null, exactOutput = null
+  let exactInput = null,
+    exactOutput = null
   function unitOptions(from = 0, to = 1) {
     const opts = options(units[+$('#wunit').value][1].map(([name]) => name))
     $('#ufrom').innerHTML = $('#uto').innerHTML = opts
@@ -6002,6 +5883,7 @@ License: MIT
     island.dataset.page = 'edit'
     content.setAttribute('aria-label', names[i])
     island.dataset.tool = i
+    positionWidget()
     resultValue = equation = repeatOp = ''
     justSolved = false
     const draft = drafts.get(i)
@@ -6129,7 +6011,9 @@ License: MIT
           actions(
             '<div class="colorSamples">' +
               ['#FF5A54', '#FF9500', '#34B681', '#2681FA', '#9355E9']
-                .map((x) => `<button aria-label="选取 ${x}" data-sample="${x}" style="--paint:${x}"></button>`)
+                .map(
+                  (x) => `<button aria-label="选取 ${x}" data-sample="${x}" style="--paint:${x}"></button>`,
+                )
                 .join('') +
               '</div>',
           )
@@ -6482,63 +6366,3745 @@ License: MIT
       liveTimer = setTimeout(runTool, 180)
     } else runTool()
   }
-  function setIsland(page) {
-    toolSize.disconnect()
-    clearTimeout(liveTimer)
-    clearTimeout(weatherTimer)
-    weatherRequest?.abort()
-    weatherRequest = null
-    clearTimeout(clockTimer)
-    if (active === 'tools') {
-      resumeTool = $('#win')?.value && tool !== 2 ? tool : null
-      resultValue = ''
-      if (tool === 2) $('#wout')?.replaceChildren()
+  // 查询的状态只保留在当前页面。表单切换、翻页、关闭都会终止过期的请求。
+  const directoryAPI = {
+    holidays: [
+      '节假日历',
+      'calDay',
+      '#ef554e',
+      [
+        ['节假日判断', 'holidays/check', 'date!', { date: '2026-10-01' }, false],
+        ['假期倒数', 'holidays/countdown', 'from all', { from: '2026-09-01' }, false],
+        ['休假区间', 'holidays/range', 'start! end!', { start: '2026-10-01', end: '2026-10-03' }, false],
+        ['农历与生肖', 'holidays/lunar', 'date!', { date: '2026-06-03' }, false],
+        ['公历转农历', 'holidays/solar-to-lunar', 'date!', { date: '2026-06-03' }, false],
+        [
+          '农历转公历',
+          'holidays/lunar-to-solar',
+          'lunar_year! lunar_month! lunar_day! leap_month',
+          { lunar_year: '2026', lunar_month: '4', lunar_day: '18' },
+          false,
+        ],
+        ['二十四节气', 'holidays/terms', 'year', { year: '2026' }, false],
+        ['当日总览', 'agent/day', 'date!', { date: '2026-10-01' }, false],
+      ],
+    ],
+    time: [
+      '时区换算',
+      'globe',
+      '#496fe5',
+      [
+        ['当地时间', 'time/now', 'tz', { tz: 'Asia/Shanghai' }, false],
+        [
+          '跨时区换算',
+          'time/convert',
+          'datetime! from_tz! to_tz!',
+          { datetime: '2026-06-02 21:30:00', from_tz: 'Asia/Shanghai', to_tz: 'UTC' },
+          false,
+        ],
+        [
+          '时间戳转日期',
+          'time/timestamp',
+          'timestamp! tz',
+          { timestamp: '1717335000', tz: 'Asia/Shanghai' },
+          false,
+        ],
+        [
+          '日期转时间戳',
+          'time/timestamp',
+          'datetime! tz',
+          { datetime: '2026-06-02 21:30:00', tz: 'Asia/Shanghai' },
+          false,
+        ],
+        ['查找时区', 'time/timezones', 'q region', { q: '中国' }, false],
+      ],
+    ],
+    phone: [
+      '手机归属',
+      'phoneLine',
+      '#14a675',
+      [
+        ['号段归属', 'phone/lookup', 'number!', { number: '1321300' }, false],
+        ['归属与区划', 'agent/phone', 'number!', { number: '1321300' }, false],
+      ],
+    ],
+    plate: [
+      '车牌归属',
+      'car',
+      '#2a91e8',
+      [
+        ['前缀查地区', 'plate/lookup', 'prefix!', { prefix: '粤B' }, false],
+        ['地名查车牌', 'plate/search', 'q! limit', { q: '深圳' }, false],
+        ['车牌与地区互查', 'agent/plate', 'q!', { q: '深圳' }, false],
+      ],
+    ],
+    zipcode: [
+      '邮编互查',
+      'envelope',
+      '#9155ce',
+      [
+        ['地名查邮编', 'zipcode/search', 'q! limit', { q: '朝阳区' }, false],
+        ['邮编查地名', 'zipcode/lookup', 'zip!', { zip: '100020' }, false],
+        ['智能互查', 'agent/zipcode', 'q!', { q: '朝阳区' }, false],
+      ],
+    ],
+    address: [
+      '地址解析',
+      'pinLine',
+      '#ff8541',
+      [
+        ['地址拆分', 'address/parse', 'text!', { text: '北京市海淀区中关村大街27号' }, false],
+        ['地址联想', 'address/suggest', 'q! limit', { q: '海淀' }, false],
+        [
+          '地址标准化',
+          'address/normalize',
+          'province! city! district! detail',
+          { province: '北京市', city: '市辖区', district: '海淀区', detail: '中关村大街27号' },
+          false,
+        ],
+        ['地址与区划', 'agent/address', 'text!', { text: '北京市海淀区中关村大街27号' }, false],
+      ],
+    ],
+    regions: [
+      '行政区划',
+      'mapLine',
+      '#1da399',
+      [
+        ['地名搜索', 'regions/search', 'q! level province city parent_code', { q: '海淀区' }, true],
+        ['全国省份', 'regions/provinces', '', {}, true],
+        ['分级筛选', 'regions', 'level parent_code', { level: 'city', parent_code: '110000' }, true],
+        ['区划详情', 'regions/{code}', 'code!', { code: '110108' }, false],
+        ['上级路径', 'regions/{code}/ancestors', 'code!', { code: '110108' }, false],
+        ['下级区划', 'regions/children', 'parent_code! level', { parent_code: '110000' }, true],
+      ],
+    ],
+    colleges: [
+      '全国高校',
+      'campus',
+      '#4260c8',
+      [
+        [
+          '学校搜索',
+          'colleges/search',
+          'q! province city level school_type nature_type is_985 is_211 is_national_key is_private is_art',
+          { q: '北京大学' },
+          true,
+        ],
+        [
+          '条件筛选',
+          'colleges',
+          'province city level school_type nature_type is_985 is_211 is_national_key is_private is_art',
+          { province: '北京' },
+          true,
+        ],
+        ['学校详情', 'colleges/{id}', 'id!', { id: '1' }, false],
+        ['院校代码', 'colleges/code/{code}', 'code!', { code: '10001' }, false],
+        ['各省数量', 'colleges/meta/provinces', '', {}, false],
+        ['办学层次', 'colleges/meta/levels', '', {}, false],
+        ['院校类型', 'colleges/meta/school-types', '', {}, false],
+      ],
+    ],
+    ich: [
+      '非遗名录',
+      'heritage',
+      '#d65875',
+      [
+        ['项目搜索', 'ich/projects/search', 'q! province city category batch year', { q: '黄梅戏' }, true],
+        ['项目列表', 'ich/projects', 'province city category batch year', { province: '安徽省' }, true],
+        ['项目详情', 'ich/projects/{id}', 'id!', { id: '1' }, false],
+        ['传承人搜索', 'ich/inheritors/search', 'q!', { q: '黄梅戏' }, true],
+        ['传承人列表', 'ich/inheritors', 'province city project name', { project: '黄梅戏' }, true],
+        ['各省统计', 'ich/stats/provinces', '', {}, false],
+        ['各市统计', 'ich/stats/cities', '', {}, false],
+        ['省份分布', 'ich/meta/provinces', '', {}, false],
+        ['类别分布', 'ich/meta/categories', '', {}, false],
+        ['公布批次', 'ich/meta/batches', '', {}, false],
+      ],
+    ],
+    validate: [
+      '编码校验',
+      'shieldOk',
+      '#64738d',
+      [
+        ['社会信用代码', 'validate/uscc', 'code!', { code: '91110108MA01XXXXXX' }, false],
+        ['身份证校验', 'validate/idcard', 'number!', { number: '000000199001010000' }, false],
+        ['银行卡校验', 'validate/bank-card', 'number!', { number: '4111111111111111' }, false],
+      ],
+    ],
+    smart: ['帮我找', 'ai', '#2686de', [['智能找工具', 'agent/suggest', 'q!', { q: '国庆节放假吗' }, false]]],
+  }
+  const serviceConfig = () => ({
+    url: SUPABASE_URL + '/functions/v1/resapi',
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+  })
+  const namesAPI = {
+    date: '日期',
+    from: '起算日',
+    all: '假期范围',
+    start: '开始日期',
+    end: '结束日期',
+    year: '年份',
+    lunar_year: '农历年份',
+    lunar_month: '月份',
+    lunar_day: '日期',
+    leap_month: '闰月',
+    tz: '时区',
+    from_tz: '原时区',
+    to_tz: '目标时区',
+    datetime: '日期与时间',
+    timestamp: '时间戳',
+    region: '区域',
+    q: '关键词',
+    number: '号码',
+    prefix: '车牌前缀',
+    zip: '邮政编码',
+    text: '地址',
+    detail: '详细地址',
+    province: '省份',
+    city: '城市',
+    district: '区县',
+    limit: '最多返回',
+    level: '层级',
+    parent_code: '上级区划代码',
+    code: '编码',
+    id: '编号',
+    school_type: '学校类型',
+    nature_type: '办学性质',
+    is_985: '985 高校',
+    is_211: '211 高校',
+    is_national_key: '国家重点',
+    is_art: '艺术院校',
+    is_private: '民办院校',
+    category: '类别',
+    batch: '批次',
+    project: '项目名称',
+    name: '名称',
+    person_name: '传承人',
+    project_name: '项目名',
+    publish_year: '公布年份',
+    full_name: '全称',
+    child_count: '下级数量',
+    path: '层级',
+    region_code: '区划编码',
+    type: '类型',
+    adcode: '区划编码',
+    province_code: '省级代码',
+    city_code: '市级代码',
+    zip_code: '邮编',
+    pinyin: '拼音',
+    note: '说明',
+    segment: '号段',
+    prefix7: '前七位',
+    operator: '运营商',
+    carrier_id: '运营商编码',
+    virtual_operator: '虚拟运营商',
+    holiday_name: '节日',
+    is_holiday: '休息日',
+    is_workday: '工作日',
+    is_legal_holiday: '法定假日',
+    is_weekend: '周末',
+    is_adjusted_workday: '调休上班',
+    weekday: '星期',
+    weekday_index: '星期序号',
+    days_remaining: '剩余天数',
+    month: '月',
+    day: '日',
+    lunar: '农历',
+    solar: '公历',
+    solar_term: '节气',
+    is_jie: '节',
+    is_qi: '气',
+    start_date: '起始日',
+    day_of_term: '节气第几天',
+    zodiac: '生肖',
+    constellation: '星座',
+    year_ganzhi: '干支年',
+    month_ganzhi: '干支月',
+    day_ganzhi: '干支日',
+    day_name: '农历日',
+    month_name: '农历月',
+    is_leap_month: '闰月',
+    display: '农历日期',
+    timezone: '时区',
+    iso_week: '周次',
+    unix: '时间戳（秒）',
+    unix_millis: '时间戳（毫秒）',
+    offset: '时差',
+    value: '标识',
+    label: '名称',
+    input: '原始值',
+    output: '转换结果',
+    is_valid: '校验通过',
+    is_valid_format: '格式正确',
+    is_valid_luhn: 'Luhn 校验',
+    is_valid_checksum: '校验位正确',
+    expected_check: '期望校验位',
+    actual_check: '实际校验位',
+    birth_date: '出生日期',
+    area_code: '地区代码',
+    length: '位数',
+    format_errors: '格式问题',
+    count: '数量',
+    inheritor_count: '传承人数',
+    project_count: '项目数',
+    inheritors: '传承人',
+    province_region: '省级区划',
+    lookup: '匹配信息',
+    ancestors: '区划路径',
+    parse: '地址拆解',
+    parsed: '解析结果',
+    full_address: '完整地址',
+    workday: '工作日信息',
+    address: '地址',
+    affiliation: '隶属',
+    aliases: '别名',
+    description: '说明',
+    email: '邮箱',
+    website: '官网',
+    rank: '排名',
+    world_rank: '世界排名',
+    founded: '创办年份',
+    admission_phone: '招生电话',
+    flags: '学校属性',
+    tags_summary: '学校标签',
+    tags_simple: '院校特色',
+    double_first_class: '双一流',
+    name_en: '英文名',
+    recommended_majors: '推荐专业',
+    employment: '就业',
+    notable_people: '知名人物',
+    discipline_assessment: '学科评估',
+    female_ratio: '女生占比',
+    male_ratio: '男生占比',
+    doctoral_programs: '博士点',
+    master_programs: '硕士点',
+    world_class: '一流学科',
+    rankings: '排名',
+    index: '序号',
+    items: '记录',
+    mode: '类型',
+    query: '问题',
+    tools: '建议工具',
+    aggregate: '综合查询',
+    tool: '工具',
+    parameters: '参数',
+    example: '示例',
+    required: '必填',
+    when_to_use: '适用问题',
+    example_queries: '示例',
+    api_category: '类别',
+    score: '相关度',
+    method: '请求方法',
+    operation_id: '接口名',
+  }
+  const choicesAPI = {
+    all: [
+      ['', '下一次假期'],
+      ['1', '当年全部剩余假期'],
+    ],
+    leap_month: [
+      ['', '普通月'],
+      ['1', '闰月'],
+    ],
+    region: [
+      ['utc', 'UTC'],
+      ['asia', '亚洲'],
+      ['europe', '欧洲'],
+      ['africa', '非洲'],
+      ['north_america', '北美洲'],
+      ['south_america', '南美洲'],
+      ['oceania', '大洋洲'],
+    ],
+    regions: [
+      ['province', '省'],
+      ['city', '市'],
+      ['district', '区县'],
+      ['town', '乡镇'],
+      ['village', '村'],
+    ],
+    colleges: [
+      ['undergraduate', '本科'],
+      ['vocational', '专科'],
+    ],
+    bool: [
+      ['true', '是'],
+      ['false', '否'],
+    ],
+  }
+  const hintsAPI = {
+    holidays: '放假、调休与农历',
+    time: '世界时间与时间戳',
+    phone: '地区与运营商',
+    plate: '号牌与城市互查',
+    zipcode: '邮编与地名互查',
+    address: '拆分与标准化',
+    regions: '省市区与下级区划',
+    colleges: '院校搜索与筛选',
+    ich: '项目与传承人',
+    validate: '证件与信用代码',
+  }
+  const zonesAPI = [
+    'Asia/Shanghai',
+    'UTC',
+    'Asia/Tokyo',
+    'Asia/Singapore',
+    'Asia/Hong_Kong',
+    'Europe/London',
+    'Europe/Paris',
+    'America/New_York',
+    'America/Los_Angeles',
+    'Australia/Sydney',
+  ]
+  let apiGroup = '',
+    apiIndex = 0,
+    lookupController,
+    lookupResult = '',
+    lookupList,
+    lookupSlice = 0,
+    lastParams = null
+  function cancelLookup() {
+    lookupController?.abort()
+    lookupController = null
+    lookupList = null
+    lastParams = null
+    lookupResult = ''
+    lookupSlice = 0
+  }
+  const apiEntry = () => directoryAPI[apiGroup][3][apiIndex]
+  function apiField(k, required, sample) {
+    let label = namesAPI[k] || k
+    if (apiGroup === 'phone') label = '手机号或前 7 位'
+    if (k === 'code')
+      label = { validate: '统一社会信用代码', regions: '区划代码', colleges: '学校代码' }[apiGroup] || label
+    if (k === 'q')
+      label =
+        {
+          colleges: '校名、简称或代码',
+          ich: '搜索关键词',
+          address: '地名或编码',
+          regions: '地名',
+          plate: apiIndex === 1 ? '地名' : '地名或车牌前缀',
+          zipcode: apiIndex === 0 ? '地名' : '地名或邮编',
+          time: '时区名称',
+          smart: '你想查什么？',
+        }[apiGroup] || label
+    if (apiGroup === 'validate' && k === 'number') label = apiIndex === 1 ? '身份证号' : '银行卡号'
+    const attrs = ' name="' + k + '" ' + (required ? 'required' : '') + ' aria-label="' + esc(label) + '"'
+    const opts = choicesAPI[k === 'level' ? apiGroup : k.startsWith('is_') ? 'bool' : k]
+    const date = ['date', 'from', 'start', 'end'].includes(k)
+    const numeric = [
+      'lunar_year',
+      'lunar_month',
+      'lunar_day',
+      'year',
+      'zip',
+      'limit',
+      'id',
+      'timestamp',
+      'parent_code',
+    ].includes(k)
+    const zone = k === 'tz' || k.endsWith('_tz')
+    const hint =
+      sample[k] ||
+      {
+        province: '如 北京',
+        city: '如 海淀区',
+        category: '如 传统戏剧',
+        batch: '如 第一批',
+        limit: '20',
+        tz: 'Asia/Shanghai',
+        year: '年份',
+        nature_type: '如 公办',
+        school_type: '如 综合类',
+      }[k] ||
+      '选填'
+    const val = zone
+      ? sample[k] || 'Asia/Shanghai'
+      : date
+        ? k === 'end'
+          ? dateKey(new Date(Date.now() + 6 * 86400000))
+          : dateKey(new Date())
+        : ''
+    const wide = [
+      'q',
+      'text',
+      'number',
+      'detail',
+      'datetime',
+      'code',
+      'timestamp',
+      'tz',
+      'prefix',
+      'zip',
+      'id',
+    ].includes(k)
+    return `<label class="${wide ? 'wideField' : ''}"><span>${esc(label)}</span>${
+      opts
+        ? '<select' +
+          attrs +
+          '>' +
+          (opts[0][0] !== '' ? [['', '不限']] : [])
+            .concat(opts)
+            .map(([v, n]) => '<option value="' + v + '">' + n + '</option>')
+            .join('') +
+          '</select>'
+        : '<input' +
+          attrs +
+          ' autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="200" ' +
+          (zone ? 'list="serviceZones" ' : '') +
+          (numeric || k === 'number' ? 'inputmode="numeric" ' : '') +
+          'type="' +
+          (date ? 'date' : 'text') +
+          '" placeholder="' +
+          esc(hint) +
+          '" value="' +
+          esc(val) +
+          '">'
+    }</label>`
+  }
+  function localCheck(route, raw) {
+    const id = route.endsWith('/idcard')
+    const n = raw.toUpperCase().replace(/[\s-]/g, '')
+    if (id) {
+      const y = n.slice(6, 10),
+        m = n.slice(10, 12),
+        d = n.slice(12, 14),
+        birth = y + '-' + m + '-' + d
+      const dt = new Date(birth + 'T00:00:00Z')
+      const ok =
+        /^\d{17}[0-9X]$/.test(n) &&
+        Number(y) >= 1 &&
+        !Number.isNaN(+dt) &&
+        dt.toISOString().slice(0, 10) === birth &&
+        birth <= dateKey(new Date())
+      const check = '10X98765432'[
+        [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2].reduce((s, w, i) => s + w * Number(n[i]), 0) %
+          11
+      ]
+      return {
+        is_valid: ok && check === n[17],
+        is_valid_format: ok,
+        is_valid_checksum: !!check && check === n[17],
+        note: '仅检查格式、出生日期和校验位。未核实身份或户籍。',
+      }
     }
-    active = page
-    island.style.setProperty(
-      '--tab',
-      Math.max(
-        0,
-        tabs.findIndex((x) => x[0] === page),
-      ),
-    )
-    island.toggleAttribute('data-open', !!page)
-    content.inert = !page
-    island
-      .querySelectorAll('[data-widget]')
-      .forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.widget === page)))
-    if (!page) {
-      content.removeAttribute('aria-label')
-      setTimeout(
-        () => {
-          if (!active) content.replaceChildren()
-        },
-        motion.matches ? 0 : 270,
+    const ok = /^\d{13,19}$/.test(n)
+    const check =
+      ok &&
+      Array.from(n)
+        .reverse()
+        .reduce((s, v, i) => {
+          const x = Number(v) * (i % 2 ? 2 : 1)
+          return s + (x > 9 ? x - 9 : x)
+        }, 0) %
+        10 ===
+        0
+    return {
+      is_valid: check,
+      is_valid_format: ok,
+      is_valid_luhn: check,
+      note: '仅检查长度和校验位，无法核实发卡或账户状态。',
+    }
+  }
+  function lookupForm(k, index = 0, seed = {}) {
+    if (!Object.hasOwn(directoryAPI, k) || !directoryAPI[k][3][index]) return
+    cancelLookup()
+    apiGroup = k
+    apiIndex = index
+    island.dataset.area = 'form'
+    const [label, , , items] = directoryAPI[k]
+    const [title, , fields, sample] = apiEntry()
+    const tokens = fields.split(' ').filter(Boolean)
+    const field = (t) => apiField(t.replace('!', ''), t.endsWith('!'), sample)
+    const main = tokens.length > 4 ? tokens.slice(0, tokens[0].endsWith('!') ? 1 : 2) : tokens
+    const extra = tokens.slice(main.length)
+    const sensitive = k === 'validate' && index > 0
+    const method =
+      items.length === 1
+        ? ''
+        : `<label class="methodChoice"><select id="apiMethod" aria-label="查询方式">${items.map(([v], i) => '<option value="' + i + '" ' + (i === index ? 'selected' : '') + '>' + v + '</option>').join('')}</select>${icon('down')}</label>`
+    const note = sensitive
+      ? '自填号码仅在本机校验。示例使用虚构测试号。'
+      : k === 'phone'
+        ? '仅发送前 7 位号段。'
+        : k === 'plate'
+          ? '查归属时仅发送号牌前缀。'
+          : k === 'smart'
+            ? '车牌前缀、号段和邮编可直接查询。请勿填写私人信息。'
+            : k === 'address'
+              ? '请勿填写私人住址、证件或联系方式。'
+              : ''
+    content.innerHTML = `<div class="serviceNav"><button type="button" data-services aria-label="返回快捷工具">${icon('left')}</button><b>${label}</b>${method}</div>
+        <form id="apiForm" autocomplete="off"><div class="serviceFields">${main.map(field).join('')}</div>
+        ${extra.length ? '<details class="apiFilter"><summary>更多筛选</summary><div class="serviceFields">' + extra.map(field).join('') + '</div></details>' : ''}
+        ${!tokens.length ? '<p class="apiIntro">' + esc(title) + '</p>' : ''}
+        ${note ? '<small class="apiNote">' + note + '</small>' : ''}
+        <div class="apiActions">${tokens.length ? '<button type="button" data-example>' + (sensitive ? '联网测示例' : '填入示例') + '</button>' : ''}<button type="submit" class="primary">${icon('search')}${sensitive ? '本地校验' : '查询'}</button></div>
+        <datalist id="serviceZones">${zonesAPI.map((z) => '<option value="' + z + '">').join('')}</datalist></form>
+        <div id="apiOutput" role="region" aria-label="查询结果" aria-live="polite"></div>
+        <div class="dataCredit"><a target="_blank" href="https://www.resapi.cn/docs/${k === 'smart' ? 'guide' : k}" rel="noopener noreferrer">ResAPI ${icon('open')}</a></div>`
+    $('#lfScroll').scrollTop = 0
+    fillAPI(seed)
+    const form = $('#apiForm')
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      queryAPI()
+    }
+    form.oninput = () => {
+      cancelLookup()
+      $('#apiOutput').replaceChildren()
+      form.removeAttribute('aria-busy')
+    }
+    if (!touchScreen.matches) moveWidgetFocus(form.querySelector('input,select,button[type=submit]'))
+  }
+  function fillAPI(params) {
+    for (const input of $('#apiForm').elements) {
+      if (input.name && Object.hasOwn(params, input.name)) input.value = params[input.name]
+    }
+  }
+  function printable(v) {
+    return typeof v === 'boolean' ? (v ? '是' : '否') : v == null || v === '' ? '—' : String(v)
+  }
+  function apiSummary(obj, i) {
+    if (!obj || typeof obj !== 'object') return esc(printable(obj))
+    const heading =
+      obj.person_name ||
+      obj.project_name ||
+      obj.label ||
+      obj.full_name ||
+      obj.name ||
+      obj.holiday_name ||
+      obj.prefix ||
+      obj.province ||
+      obj.city ||
+      obj.date ||
+      obj.code ||
+      obj.value ||
+      '记录 ' + (i + 1)
+    const extra = [
+      obj.person_name && obj.project_name,
+      obj.province,
+      obj.city,
+      obj.zip_code,
+      obj.value,
+      obj.count,
+      obj.prefix,
+      obj.project_count && obj.project_count + ' 项',
+      obj.date,
+      obj.weekday,
+      obj.code,
+      obj.category,
+      obj.school_type,
+      obj.batch,
+    ].filter((v) => v && v !== heading)
+    return '<b>' + esc(heading) + '</b><span>' + esc([...new Set(extra)].slice(0, 3).join(' · ')) + '</span>'
+  }
+  function apiObject(obj, depth = 0) {
+    if (!obj || typeof obj !== 'object') return esc(printable(obj))
+    if (depth >= 6) return esc(JSON.stringify(obj))
+    if (Array.isArray(obj)) {
+      if (!obj.length) return '无'
+      if (obj.every((x) => typeof x !== 'object')) return esc(obj.join('、'))
+      return obj.map((x) => '<div class="apiNested">' + apiObject(x, depth + 1) + '</div>').join('')
+    }
+    const lines = []
+    const first = [
+      'is_valid',
+      'holiday_name',
+      'date',
+      'weekday',
+      'is_workday',
+      'is_holiday',
+      'datetime',
+      'timezone',
+      'full_name',
+      'prefix7',
+      'province',
+      'city',
+      'operator',
+      'name',
+      'project_name',
+      'person_name',
+      'code',
+      'display',
+      'output',
+      'items',
+    ]
+    const keys = Object.keys(obj)
+    for (const key of new Set([...first.filter((k) => Object.hasOwn(obj, k)), ...keys])) {
+      const v = obj[key]
+      if (
+        v == null ||
+        v === '' ||
+        key.endsWith('_en') ||
+        key === 'note' ||
+        (key === 'number' && v === obj.prefix7)
       )
+        continue
+      const label = esc(Object.hasOwn(namesAPI, key) ? namesAPI[key] : key)
+      if (
+        (typeof v === 'object' && !Array.isArray(v)) ||
+        (Array.isArray(v) && v.length && typeof v[0] === 'object')
+      ) {
+        lines.push(
+          '<details class="apiMore" ' +
+            (depth < 1 && ['output', 'lookup', 'parse', 'lunar', 'workday', 'day', 'solar'].includes(key)
+              ? 'open'
+              : '') +
+            '><summary>' +
+            label +
+            '</summary>' +
+            apiObject(v, depth + 1) +
+            '</details>',
+        )
+      } else {
+        const val =
+          key === 'weekday' &&
+          ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].includes(v)
+            ? '星期' +
+              '日一二三四五六'[
+                ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(v)
+              ]
+            : apiObject(v, depth + 1)
+        lines.push('<div class="apiValue"><span>' + label + '</span><b>' + val + '</b></div>')
+      }
+    }
+    return lines.join('') + (obj.note ? '<small class="apiNote">' + esc(obj.note) + '</small>' : '')
+  }
+  function apiPager(p, total, remote) {
+    if (total <= 1) return ''
+    const att = remote ? 'data-remote' : 'data-slice'
+    return `<nav class="apiPager" aria-label="结果分页"><button ${att}="${p - 1}" ${p === 1 ? 'disabled' : ''} aria-label="上一页">${icon('left')}</button><span>${p} / ${total}</span><button ${att}="${p + 1}" ${p >= total ? 'disabled' : ''} aria-label="下一页">${icon('right')}</button></nav>`
+  }
+  function renderLookup() {
+    const { data, meta = {}, source } = lookupList
+    const out = $('#apiOutput')
+    const a = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : null
+    const count = a ? (source === '联网查询' && meta?.total != null ? meta.total : a.length) : null
+    let html = ''
+    if (apiGroup === 'smart' && !lookupList.direct) {
+      const matches = []
+      for (const x of data.tools || []) {
+        for (const [k, [, , , rows]] of Object.entries(directoryAPI)) {
+          const index = rows.findIndex((op) => '/v1/' + op[1] === x.tool?.path)
+          if (index >= 0)
+            matches.push(
+              `<button class="matchRow" data-match="${k}" data-index="${index}">${icon(directoryAPI[k][1])}${esc(rows[index][0])}${icon('right')}</button>`,
+            )
+        }
+      }
+      html = matches.join('') || '<p>没有匹配的工具，换个关键词试试。</p>'
+    } else if (a) {
+      if (!a.length) html = '<p>没有找到匹配的记录。</p>'
+      else if (a.length === 1) html = apiObject(a[0])
+      else
+        html = a
+          .slice(lookupSlice * 8, lookupSlice * 8 + 8)
+          .map(
+            (x, i) =>
+              '<details class="resultRow"><summary>' +
+              apiSummary(x, i + lookupSlice * 8) +
+              '</summary>' +
+              apiObject(x) +
+              '</details>',
+          )
+          .join('')
+      html += apiPager(lookupSlice + 1, Math.ceil(a.length / 8), false)
+      if (source === '联网查询' && apiEntry()[4])
+        html += apiPager(
+          Number(lastParams.page || 1),
+          Number(meta?.total_pages || Math.ceil((meta?.total || 0) / 8)),
+          true,
+        )
+    } else html = data == null ? '<p>暂无结果</p>' : apiObject(data)
+    out.innerHTML = `<div class="apiResultHead"><b>${source}${count !== null ? ' · ' + esc(count) + ' 条' : ''}</b><button type="button" data-copy-api>复制结果</button></div>${html}`
+    life.related(data)
+    lookupResult = JSON.stringify(data, null, 2)
+    revealOutput()
+  }
+  function revealOutput() {
+    const out = $('#apiOutput')
+    if (!out) return
+    const scroller = $('#lfScroll')
+    if (!scroller) return
+    const y=out.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    if (y > scroller.clientHeight - 170 || y < 0) scroller.scrollTop+=y-18
+  }
+  function apiMessage(message, retry = false) {
+    $('#apiOutput').innerHTML =
+      '<div class="apiStatus">' +
+      esc(message) +
+      (retry ? '<button type="button" data-api-retry>重试</button>' : '') +
+      '</div>'
+    revealOutput()
+  }
+  function cleanLookup(route, params) {
+    const p = Object.fromEntries(
+      Object.entries(params)
+        .map(([k, v]) => [k, String(v).trim()])
+        .filter(([, v]) => v),
+    )
+    if (apiGroup === 'phone') {
+      const n = (p.number || '').replace(/[\s-]/g, '').replace(/^\+86/, '')
+      if (!/^1\d{6}(?:\d{4})?$/.test(n)) fail('请输入 7 位号段或 11 位手机号')
+      p.number = n.slice(0, 7)
+    }
+    if (apiGroup === 'plate') {
+      const key = p.prefix ? 'prefix' : 'q'
+      if (
+        p[key] &&
+        (key === 'prefix' || (route === 'agent/plate' && /^[\u3400-\u9fff][a-z]/i.test(p[key])))
+      ) {
+        const plate = p[key].toUpperCase().replace(/[ ·-]/g, '')
+        if (!/^[\u3400-\u9fff][A-Z]/.test(plate)) fail('请输入车牌前缀，例如粤B')
+        p[key] = plate.slice(0, 2)
+      }
+    }
+    if (p.code && apiGroup === 'validate') p.code = p.code.toUpperCase()
+    if (p.zip && !/^\d{6}$/.test(p.zip)) fail('请填写 6 位邮政编码')
+    if (p.timestamp && !/^\d{10}(\d{3})?$/.test(p.timestamp)) fail('请填写 10 位秒或 13 位毫秒时间戳')
+    if (p.limit && (!/^\d+$/.test(p.limit) || Number(p.limit) > 50 || Number(p.limit) < 1))
+      fail('返回条数应为 1 至 50')
+    if (p.start && p.end && p.start > p.end) fail('结束日期不能早于开始日期')
+    if (
+      p.lunar_month &&
+      (!(+p.lunar_month >= 1 && +p.lunar_month <= 12) || !(+p.lunar_day >= 1 && +p.lunar_day <= 30))
+    )
+      fail('农历月份应为 1 至 12，日期应为 1 至 30')
+    return p
+  }
+  async function queryAPI(page = 1, example = false, replay = false) {
+    if (lookupController) return
+    const form = $('#apiForm')
+    let [, route, , sample, paginated] = apiEntry()
+    let direct = false
+    const sensitive = apiGroup === 'validate' && apiIndex > 0
+    let params
+    try {
+      params = cleanLookup(route, replay ? lastParams : Object.fromEntries(new FormData(form)))
+      if (apiGroup === 'smart') {
+        // 车牌只传前缀，完整手机号只取前 7 位。不把原始信息传给工具推荐服务。
+        const q = (params.q || '').toUpperCase().replace(/[ ·•-]/g, '')
+        const prefix = q.match(/^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼港澳][A-Z]/)
+        if (prefix && /^[A-Z0-9]{0,6}$/.test(q.slice(2))) {
+          route = 'plate/lookup'
+          params = { prefix: prefix[0] }
+          direct = true
+        } else if (/^1[3-9]\d{5}(?:\d{4})?$/.test(q)) {
+          route = 'phone/lookup'
+          params = { number: q.slice(0, 7) }
+          direct = true
+        } else if (/^\d{6}$/.test(q)) {
+          route = 'zipcode/lookup'
+          params = { zip: q }
+          direct = true
+        }
+      }
+      if (sensitive && !example) {
+        lookupList = { data: localCheck(route, params.number || ''), source: '本地校验' }
+        renderLookup()
+        return
+      }
+      if (sensitive) params = { ...sample }
+      for (const [k, v] of Object.entries(params)) {
+        if (
+          !['number', 'timestamp', 'code', 'parent_code', 'id'].includes(k) &&
+          /(?:\d[ -]?){15,}|1[3-9]\d{9}/.test(v)
+        )
+          fail('请先移除证件、电话或卡号')
+      }
+      if (paginated) {
+        params.page = String(page)
+        params.page_size = '8'
+      }
+    } catch (e) {
+      apiMessage(describe(e))
       return
     }
-    hideMenu()
-    clearLens()
-    island.dataset.page = page
-    content.setAttribute('aria-label', tabs.find(x => x[0] === page)[1])
-    delete island.dataset.tool
-    if (page === 'clock') calendar()
-    else if (page === 'weather') weather()
-    else if (resumeTool !== null) editor(resumeTool)
-    else tools()
-    content
-      .getAnimations()
-      .filter((a) => !('transitionProperty' in a))
-      .forEach((a) => a.cancel())
-    if (!motion.matches)
-      content.animate(
-        [
-          { opacity: 0, transform: 'translateY(7px) scale(.99)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { delay: 42, duration: 175, fill: 'backwards' },
-      )
+    if (touchScreen.matches) document.activeElement?.blur()
+    lookupSlice = 0
+    lastParams = direct ? { q: params.prefix || params.zip || params.number } : params
+    const ctrl = (lookupController = new AbortController())
+    form.setAttribute('aria-busy', 'true')
+    apiMessage('正在查询…')
+    const timer = setTimeout(() => ctrl.abort(), 18000)
+    try {
+      const { url, headers } = serviceConfig()
+      const response = await fetch(url, {
+        method: 'POST',
+        signal: ctrl.signal,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ route, params }),
+      })
+      const answer = await response.json().catch(() => null)
+      if (ctrl !== lookupController) return
+      if (!response.ok) {
+        if (response.status === 429)
+          fail('查询次数较多，请在 ' + (Number(response.headers.get('Retry-After')) || 60) + ' 秒后再试')
+        if (response.status === 401 || response.status === 403)
+          fail('查询服务未授权，请检查站点域名和函数配置')
+        if (response.status === 404 && !answer?.error?.message) fail('查询服务尚未部署，请检查 resapi 函数')
+        fail(answer?.error?.message || '查询暂时不可用，请稍后重试')
+      }
+      if (!answer || !Object.hasOwn(answer, 'data')) fail('没有收到有效结果')
+      lookupList = { ...answer, direct, source: example ? '联网测试号' : '联网查询' }
+      renderLookup()
+    } catch (e) {
+      if (ctrl === lookupController)
+        apiMessage(
+          ctrl.signal.aborted
+            ? '查询超时，请稍后重试。'
+            : !navigator.onLine
+              ? '网络已断开，连接后再试。'
+              : e instanceof TypeError
+                ? '查询服务暂时无法连接，请检查网络或浏览器的跨域拦截。'
+                : describe(e),
+          !sensitive,
+        )
+    } finally {
+      clearTimeout(timer)
+      if (ctrl === lookupController) {
+        lookupController = null
+        form.removeAttribute('aria-busy')
+      }
+    }
   }
+  content.addEventListener('change', (e) => {
+    if (e.target.id === 'apiMethod') lookupForm(apiGroup, Number(e.target.value))
+  })
+  content.addEventListener('click', (e) => {
+    if (active !== 'lookup') return
+    const b = e.target.closest('button')
+    if (!b) return
+    const a = b.dataset
+    if (a.service) lookupForm(a.service)
+    else if (a.match) lookupForm(a.match, Number(a.index))
+    else if ('services' in a) life.back()
+    else if ('example' in a) {
+      cancelLookup()
+      const form = $('#apiForm')
+      form.reset()
+      form.removeAttribute('aria-busy')
+      $('#apiOutput').replaceChildren()
+      fillAPI(apiEntry()[3])
+      if (apiGroup === 'validate' && apiIndex > 0) queryAPI(1, true)
+    } else if ('copyApi' in a) copyResult(lookupResult, b, $('#apiOutput'))
+    else if ('remote' in a) queryAPI(Number(a.remote), false, true)
+    else if ('slice' in a) {
+      lookupSlice = Number(a.slice)
+      renderLookup()
+      $('#apiOutput').scrollIntoView({block:'start'})
+    } else if ('apiRetry' in a) queryAPI(Number(lastParams?.page || 1), false, true)
+  })
+  // 生活的视图、搜索、网络任务互相独立。
+  const life = (() => {
+    const shell = $('#lifeSpace'),
+      book = $('#bookSpace'),
+      bar = $('#widgetTabs'),
+      q = $('#lifeQuery'),
+      menu = $('#lfMatches')
+    const board = $('#lfBoard'),
+      detail = $('#lfDetail'),
+      scroll = $('#lfScroll'),
+      prefix = 'vinyl-life-v1:'
+    let visible = false,
+      view = 'home',
+      originButton = null,
+      scrollBefore = 0,
+      nowTimer,
+      transitions = []
+    const inside = (s) => shell.querySelector(s)
+    const label = (txt, glyph, task, cls = 'lf-link') =>
+      '<button type="button" class="' +
+      cls +
+      '" data-lf="' +
+      esc(task) +
+      '">' +
+      icon(glyph) +
+      esc(txt) +
+      '</button>'
+    const setThemeIcon = () => {
+      const pref = get(prefix + 'skin')
+      shell.dataset.skin = ['light', 'dark'].includes(pref) ? pref : document.documentElement.dataset.theme
+      $('#spaceBar').dataset.skin = shell.dataset.skin
+      inside('[data-lf="theme"]').innerHTML = icon(shell.dataset.skin === 'dark' ? 'sun' : 'moon')
+    }
+    for (const el of document.querySelectorAll('#lifeSpace [data-svg],#widgetTabs [data-svg]'))
+      el.innerHTML = icon(el.dataset.svg)
+    function resetView() {
+      clearTimeout(liveTimer)
+      clearTimeout(nowTimer)
+      pauseHands()
+      cancelLookup()
+      toolSize.disconnect()
+      resultValue = equation = repeatOp = ''
+      tool = undefined
+      active = ''
+      delete island.dataset.page
+      delete island.dataset.tool
+      delete island.dataset.area
+      apiGroup = ''
+      content.replaceChildren()
+      detail.replaceChildren()
+      zoneAbort?.abort()
+      citySearchAbort?.abort()
+      closeSuggest()
+    }
+    // 区域转场只共享本次选中的卡片。返回时先恢复月历、焦点和滚动位置。
+    let catalogReturn = null,
+      sourceKey = '',
+      currentTransition = null,
+      shared = null,
+      paneRun = null,
+      transitionId = 0
+    const easeLife = 'cubic-bezier(.23,.8,.2,1)'
+    function origin() {
+      if (!sourceKey) return null
+      return Array.from(board.querySelectorAll('[data-lf]')).find((el) => el.dataset.lf === sourceKey)
+    }
+    function cardOf(el) {
+      return el?.closest('.lf-icons button,.lf-tile') || el
+    }
+    function hero() {
+      if (view === 'home') return cardOf(origin())
+      if (active) return island
+      if (view === 'catalog') {
+        const selected = detail.querySelector('.lf-catalog .lf-tile:not([hidden]) :focus')
+        return (
+          selected?.closest('.lf-tile') || detail.querySelector('.lf-catalog .lf-tile:not([hidden])') || detail
+        )
+      }
+      return inside('#lfBig,.lf-timeHero') || detail
+    }
+    function clearTransition() {
+      transitionId++
+      if (currentTransition) {
+        currentTransition.skipTransition()
+        currentTransition = null
+      }
+      shared?.classList.remove('ls-share')
+      shared = null
+      document.documentElement.classList.remove('ls-changing')
+    }
+    function pageAction(run, key = '') {
+      clearTransition()
+      const id = transitionId
+      if (view === 'home') sourceKey = key
+      if (motion.matches || (!key && !sourceKey) || !document.startViewTransition || !visible) {
+        run()
+        return
+      }
+      const initial = hero()
+      if (!initial || initial.getBoundingClientRect().width === 0) {
+        run()
+        return
+      }
+      document.documentElement.classList.add('ls-changing')
+      shared = initial
+      shared.classList.add('ls-share')
+      let done = false
+      const update = () => {
+        if (done || id !== transitionId) return
+        done = true
+        initial.classList.remove('ls-share')
+        if (!visible) return
+        run()
+        if (transitionId !== id) return
+        shared = hero()
+        shared?.classList.add('ls-share')
+      }
+      try {
+        const vt = (currentTransition = document.startViewTransition(update))
+        vt.ready.catch(() => {})
+        const finish = () => {
+          if (vt === currentTransition) {
+            currentTransition = null
+            clearTransition()
+          }
+        }
+        vt.finished.then(finish, finish)
+      } catch {
+        update()
+        clearTransition()
+      }
+    }
+    function show(next, title = '', sub = '') {
+      const prev = view
+      const entering = prev === 'home' && next !== 'home'
+      const returning = next === 'home' && prev !== 'home'
+      if (entering) {
+        originButton = origin() || (board.contains(document.activeElement) ? document.activeElement : null)
+        scrollBefore = scroll.scrollTop
+      }
+      const first = entering ? cardOf(originButton) : returning ? hero() : null
+      const before = first?.getBoundingClientRect()
+      resetView()
+      view = next
+      active = next === 'tools' || next === 'lookup' ? next : ''
+      board.hidden = next !== 'home'
+      detail.hidden = !!active || next === 'home'
+      island.hidden = !active
+      if (active) {
+        island.dataset.page = active
+        positionWidget()
+      }
+      $('#lfTitle').textContent = title
+      $('#lfSub').textContent = sub
+      inside('.lf-return').hidden = next === 'home'
+      $('#lfTitle')
+        .closest('.lf-title')
+        .classList.toggle('lf-atHome', next === 'home')
+      shell.dataset.view = next
+      scroll.classList.toggle('lf-moreSpace', !active && next !== 'home')
+      if (next === 'home') {
+        renderDate()
+        paintWeather()
+        tick()
+      }
+      scroll.scrollTop = next === 'home' ? scrollBefore : 0
+      if (q === document.activeElement) q.blur()
+      if (next === 'home') {
+        const target = origin() || originButton
+        if (target?.isConnected && board.contains(target)) moveWidgetFocus(target)
+        else moveWidgetFocus($('#lfTitle'))
+      } else moveWidgetFocus($('#lfTitle'))
+      cancelAnimationFrame(paneRun)
+      if (
+        !motion.matches &&
+        visible &&
+        !document.documentElement.classList.contains('ls-changing') &&
+        next !== prev
+      ) {
+        paneRun = requestAnimationFrame(() => {
+          if (!visible || view !== next) return
+          const end = returning ? hero() : null
+          const el = end || (active ? island : next === 'home' ? board : detail)
+          const dest = el.getBoundingClientRect()
+          const clip = (entering || end) && before?.width && dest.width
+          const x = clip ? before.left + before.width / 2 - dest.left - dest.width / 2 : 0
+          const y = clip ? before.top + before.height / 2 - dest.top - dest.height / 2 : 10
+          if (end) board.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 215, easing: easeLife })
+          const scale = clip ? (end ? 1.18 : 0.67) : 0.985
+          el.animate(
+            [
+              {
+                opacity: 0.05,
+                transform: 'translate(' + x * 0.65 + 'px,' + y * 0.55 + 'px) scale(' + scale + ')',
+              },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: clip ? 370 : 225, easing: easeLife },
+          )
+        })
+      }
+    }
+    function back(toHome = false) {
+      if (view === 'home') {
+        closeSuggest()
+        return
+      }
+      const saved = !toHome && view !== 'catalog' && catalogReturn
+      catalogReturn = null
+      if (!saved) {
+        pageAction(() => show('home'))
+        return
+      }
+      pageAction(() => {
+        catalog(saved.online, saved.kind)
+        scroll.scrollTop = saved.top
+        const item = Array.from(detail.querySelectorAll('[data-lf]')).find((el) => el.dataset.lf === saved.task)
+        if (item) moveWidgetFocus(item)
+      }, saved.task)
+    }
+    function enterLife(on) {
+      if (visible === on || panel.open || batch || $('.toolPreview[open]')) return
+      clearTransition()
+      const wasRunning = transitions.some((a) => a.playState === 'running')
+      const xNow = wasRunning ? shell.getBoundingClientRect().left - shell.offsetLeft : null
+      transitions.forEach((a) => {
+        a.onfinish = null
+        a.cancel()
+      })
+      catalogReturn = null
+      visible = on
+      hideMenu()
+      document.activeElement?.blur()
+      book.inert = on
+      shell.inert = !on
+      shell.setAttribute('aria-hidden', String(!on))
+      document.body.classList.toggle('lifeMode', on)
+      bar
+        .querySelectorAll('button')
+        .forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.space === 'life') === on)))
+      const hidden = on ? book : shell
+      const gap = Math.max(1, innerWidth) + 1
+      const from = wasRunning ? Math.min(gap, Math.max(0, xNow)) : on ? gap : 0,
+        to = on ? 0 : gap
+      book.style.visibility = 'visible'
+      shell.style.visibility = 'visible'
+      clearTimeout(nowTimer)
+      if (on) {
+        setThemeIcon()
+        sourceKey = ''
+        if (!board.dataset.init) setupBoard()
+        show('home')
+        resume()
+      } else {
+        clearTimeout(weatherTimer)
+        timeAbort?.abort()
+        timeAbort = null
+        stopWeather()
+        pauseHands()
+        closeSuggest()
+        cancelLookup()
+        citySearchAbort?.abort()
+        zoneAbort?.abort()
+        if (tool === 2) resetView()
+        moveWidgetFocus(bar.querySelector('[data-space=book]'))
+      }
+      function settle() {
+        if (!hidden.inert) return
+        hidden.style.visibility = 'hidden'
+        if (!visible) {
+          resetView()
+          view = 'home'
+        }
+        transitions.forEach((a) => a.cancel())
+        transitions = []
+      }
+      if (!motion.matches && Math.abs(to - from) > 4) {
+        const timing = {
+          duration: Math.min(495, Math.max(195, (495 * Math.abs(to - from)) / gap)),
+          fill: 'both',
+          easing: 'cubic-bezier(.34,.07,.14,1)',
+        }
+        const slide = (el, dx) =>
+          el.animate(
+            [from, to].map((x) => ({ transform: 'translate3d(' + (x + dx) + 'px,0,0)' })),
+            timing,
+          )
+        transitions = [slide(shell, 0), slide(book, -gap)]
+        transitions[0].onfinish = settle
+      } else settle()
+    }
+    bar.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-space]')
+      if (item) enterLife(item.dataset.space === 'life')
+    })
+    bar.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+      e.preventDefault()
+      e.stopPropagation()
+      const on = ['ArrowRight', 'End'].includes(e.key)
+      enterLife(on)
+      moveWidgetFocus(bar.children[+on])
+    })
+    let startFinger
+    shell.addEventListener(
+      'touchstart',
+      (e) => {
+        startFinger =
+          e.touches.length === 1 && !e.target.closest('input,select,textarea,button,.lf-xscroll,#widgetIsland')
+            ? e.touches[0]
+            : null
+      },
+      { passive: true },
+    )
+    shell.addEventListener(
+      'touchend',
+      (e) => {
+        if (!startFinger) return
+        const p = e.changedTouches[0]
+        if (p.clientX - startFinger.clientX > 86 && Math.abs(p.clientY - startFinger.clientY) < 36) {
+          if (view !== 'home') back()
+          else enterLife(false)
+        }
+        startFinger = null
+      },
+      { passive: true },
+    )
+    function api(k, index = 0, seed = {}, run = false) {
+      show('lookup', '快捷工具', directoryAPI[k][0])
+      lookupForm(k, index, seed)
+      if (run) {
+        document.activeElement?.blur()
+        queryAPI()
+      }
+    }
+    function openTool(i) {
+      show('tools', '快捷工具', '本机处理')
+      editor(i)
+    }
+    // 图形使用相同的网格、圆角和两层高光，保持工具之间容易辨认。
+    const appArt = {
+      calc: [
+        '#ffb02b',
+        '#ff6a12',
+        '<rect x="11" y="7" width="34" height="42" rx="8"/><rect x="16" y="12" width="24" height="9" rx="3" fill="#ff9827"/><path d="M19 28h6m-3-3v6m9-3h6M19 36l6 6m0-6-6 6m12-5h6m-6 4h6" class="ls-lines" stroke="#ec7a18"/>',
+      ],
+      qr: [
+        '#626a83',
+        '#192139',
+        '<path class="ls-lines" stroke="white" d="M10 20V10h10m16 0h10v10m0 16v10H36m-16 0H10V36"/><path d="M16 16h10v10H16zM30 16h10v10H30zM16 30h10v10H16zM30 30h5v5h-5zm5 5h5v5h-5z"/><path fill="#35394b" d="M19 19h4v4h-4zM33 19h4v4h-4zM19 33h4v4h-4z"/>',
+      ],
+      key: [
+        '#43d4b5',
+        '#079576',
+        '<path fill-rule="evenodd" d="M35 9a13 13 0 0 0-12 18L9 41v6h8v-4h5v-5h5l4-4A13 13 0 1 0 35 9m2 6a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/><path stroke="#c4ffea" stroke-width="2" d="m14 41 11-11"/>',
+      ],
+      text: [
+        '#72b8ff',
+        '#315dea',
+        '<path d="M10 12h29v10h-3q-1-6-9-6v24l5 1v3H16v-3l5-1V16q-7 0-8 6h-3Z"/><path d="M35 26h13v4H35zm0 7h13v4H35zm0 7h9v4h-9z" opacity=".74"/>',
+      ],
+      link: [
+        '#b986ff',
+        '#6739d9',
+        '<g class="ls-lines" stroke-width="5" stroke="#fff"><path d="m23 20 6-6a9.5 9.5 0 0 1 14 13l-8 8q-6 5-13-1"/><path d="m33 36-6 6a9.5 9.5 0 0 1-14-13l8-8q6-5 13 1" stroke="#ede4ff"/></g>',
+      ],
+      units: [
+        '#3ad9ee',
+        '#0276be',
+        '<path d="M9 18h26v-6q0-3 3-1l9 9q1 1 0 2l-9 9q-3 2-3-1v-6H9Z"/><path d="M47 38H21v6q0 3-3 1l-9-9q-1-1 0-2l9-9q3-2 3 1v6h26z" opacity=".78"/>',
+      ],
+      color: [
+        '#fff',
+        '#eaeefb',
+        Array.from(
+          { length: 10 },
+          (_, i) =>
+            '<ellipse cx="28" cy="17" rx="7.6" ry="10" opacity=".81" fill="hsl(' +
+            (i * 36 - 12) +
+            ' 89% 56%)" transform="rotate(' +
+            36 * i +
+            ' 28 28)"/>',
+        ).join('') + '<circle cx="28" cy="28" r="5" fill="white"/>',
+      ],
+      code: [
+        '#5375f5',
+        '#3d30b0',
+        '<path class="ls-lines" stroke="#fff" d="m19 18-10 10 10 10m18-20 10 10-10 10" stroke-width="4"/><path d="M30 12h4l-8 32h-4Z" fill="#92fff9"/>',
+      ],
+      calDay: [
+        '#fff',
+        '#f2f5fa',
+        '<path d="M0 0h56v17H0Z" fill="#ff544b"/><circle cx="14" cy="8" r="2" opacity=".7"/><circle cx="42" cy="8" r="2" opacity=".7"/><text x="28" y="45" font-size="28" fill="#1b2537" font-weight="600" text-anchor="middle">@</text>',
+      ],
+      globe: [
+        '#62d2ff',
+        '#0876ea',
+        '<g stroke="#fff" class="ls-lines" stroke-width="2.4"><circle cx="28" cy="28" r="18"/><ellipse cx="28" cy="28" rx="8" ry="18"/><path d="M10 28h36M14 17q14 6 28 0M14 39q14-6 28 0"/></g>',
+      ],
+      phoneLine: [
+        '#71e693',
+        '#05a04a',
+        '<path d="M13 10q-7 7 1 20t22 16q9 1 10-7l-9-7q-2-1-4 1l-3 3q-7-3-11-11l4-4q1-2 0-4l-6-8q-2-1-4 1"/><path d="M31 10q13 2 15 15M31 17q6 1 8 8" class="ls-lines" stroke="#fff" opacity=".8"/>',
+      ],
+      car: [
+        '#569aff',
+        '#2443c6',
+        '<path d="M11 25l4-9q1-4 6-4h14q5 0 6 4l4 9 3 5v9h-3v4h-6v-4H17v4h-6v-4H8v-9Zm6-1h22l-3-8H20Z" fill-rule="evenodd"/><path d="M13 31h7m16 0h7" class="ls-lines" stroke="#365cdf"/>',
+      ],
+      envelope: [
+        '#ba7aff',
+        '#6e3cce',
+        '<rect x="8" y="14" width="40" height="29" rx="5"/><path d="m9 16 16 14q3 3 6 0l16-14M9 41l13-13m12 0 13 13" stroke="#8e5deb" class="ls-lines" stroke-width="2.4"/>',
+      ],
+      pinLine: [
+        '#ffb958',
+        '#fa5630',
+        '<path fill-rule="evenodd" d="M28 48S12 31 12 23a16 16 0 1 1 32 0c0 8-16 25-16 25m0-32a7 7 0 1 1 0 14 7 7 0 1 1 0-14"/>',
+      ],
+      mapLine: [
+        '#f4fcff',
+        '#dcf2ff',
+        '<path d="M0 0h18l7 56H0Z" fill="#41cc86"/><path d="M20 0h36v25L26 36Z" fill="#8ccfff"/><path d="M56 28 20 45v11h36" fill="#51dca8"/><path class="ls-lines" stroke="#fff" stroke-width="5" d="M15 0l8 56M0 45l56-20"/><circle cx="30" cy="29" r="12" stroke="#fff" stroke-width="2" fill="#247bf5"/><path d="m30 20 6 15-6-3-6 3Z"/>',
+      ],
+      campus: [
+        '#6775fc',
+        '#2737b5',
+        '<path d="m4 21 24-11 24 11-24 11zM14 29l14 7 14-7v10q-14 10-28 0Z"/><path d="M47 25v13" stroke="#fff" stroke-width="2"/><circle cx="47" cy="38" r="2"/>',
+      ],
+      heritage: [
+        '#f97778',
+        '#bb295a',
+        '<path d="M6 20Q19 20 28 8q9 12 22 12l-6 4H12Zm3 21h38v4H9ZM14 26h28v3H14zm2 4h4v10h-4zm10 0h4v10h-4zm10 0h4v10h-4z"/>',
+      ],
+      shieldOk: [
+        '#8c9db9',
+        '#394962',
+        '<path d="M28 7Q38 13 45 13v13q0 14-17 22-17-8-17-22V13Q18 13 28 7"/><path class="ls-lines" stroke="#526680" stroke-width="4" d="m20 27 6 6 11-12"/>',
+      ],
+      ai: [
+        '#72dafa',
+        '#6652ed',
+        '<path d="M24 11Q26 28 42 30 26 32 24 48 22 32 6 30 22 28 24 11M41 6q1 9 10 10-9 1-10 10-1-9-10-10Q40 15 41 6"/>',
+      ],
+      all: [
+        '#9baac4',
+        '#526584',
+        '<rect x="11" y="11" width="14" height="14" rx="4"/><rect x="11" y="31" width="14" height="14" rx="4" opacity=".7"/><rect x="31" y="11" width="14" height="14" rx="4" opacity=".7"/><rect x="31" y="31" width="14" height="14" rx="4"/>',
+      ],
+    }
+    function badge(g) {
+      const [top, bottom, svg] = appArt[g] || appArt.all
+      return (
+        '<i class="ls-badge" aria-hidden="true" style="--top:' +
+        top +
+        ';--bottom:' +
+        bottom +
+        '"><svg viewBox="0 0 56 56" fill="white">' +
+        svg.replace('@', new Date().getDate()) +
+        '</svg></i>'
+      )
+    }
+    function stamp(name) {
+      const newyear = /元旦|国庆|建党|建军/.test(name)
+      const spring = /春节|除夕|元宵|小年|腊八|龙抬头/.test(name)
+      const winter = /圣诞|平安夜|冬至|小雪|大雪/.test(name)
+      const moon = /中秋|七夕|重阳|中元/.test(name)
+      const leaf = /端午|清明|植树|劳动|惊蛰|立春/.test(name)
+      return newyear
+        ? 'fireworks'
+        : spring
+          ? 'lantern'
+          : winter
+            ? 'pine'
+            : moon
+              ? 'moon'
+              : leaf
+                ? 'bamboo'
+                : 'flower'
+    }
+    function festivalArt(theme) {
+      const rnd = randomStream(2027)
+      let pic = ''
+      const stars = Array.from(
+        { length: 65 },
+        () =>
+          '<circle cx="' +
+          Math.round(490 * rnd()) +
+          '" cy="' +
+          Math.round(190 * rnd()) +
+          '" r="' +
+          (rnd() * 1.5).toFixed(1) +
+          '"/>',
+      ).join('')
+      const spark = (x, y, r, n, color) =>
+        '<g stroke="' +
+        color +
+        '" stroke-linecap="round" transform="translate(' +
+        x +
+        ' ' +
+        y +
+        ')">' +
+        Array.from({ length: n }, (_, i) => {
+          const a = (i / n) * Math.PI * 2,
+            l = r * (0.65 + rnd() * 0.36)
+          const xx = Math.cos(a) * l,
+            yy = Math.sin(a) * l
+          return (
+            '<g opacity="' +
+            (rnd() * 0.55 + 0.4).toFixed(2) +
+            '"><path d="M' +
+            (xx * 0.2).toFixed(1) +
+            ' ' +
+            (yy * 0.2).toFixed(1) +
+            'Q' +
+            (xx * 0.55).toFixed(1) +
+            ' ' +
+            (yy * 0.51).toFixed(1) +
+            ' ' +
+            (xx * 0.83).toFixed(1) +
+            ' ' +
+            (yy * 0.83 + 3).toFixed(1) +
+            '" stroke-width="1.3"/><circle cx="' +
+            xx.toFixed(1) +
+            '" cy="' +
+            (yy + 6).toFixed(1) +
+            '" r="1"/></g>'
+          )
+        }).join('') +
+        '</g>'
+      if (theme === 'fireworks') {
+        pic =
+          '<g fill="#ffeecc">' +
+          stars +
+          spark(328, 69, 75, 38, '#ffca6d') +
+          spark(432, 119, 49, 24, '#ffbbd9') +
+          spark(211, 104, 35, 19, '#fff0ba') +
+          '</g>'
+        for (let x = 165; x < 486; x += 13) {
+          const h = Math.round(13 + rnd() * 38)
+          pic +=
+            '<rect x="' +
+            x +
+            '" y="' +
+            (220 - h) +
+            '" width="14" height="' +
+            h +
+            '" fill="#191e67"/><path d="M' +
+            (x + 4) +
+            ' ' +
+            (225 - h) +
+            'v' +
+            h +
+            '" stroke="#ffe6a5" stroke-width="2.8" stroke-dasharray="2 4" opacity=".75"/>'
+        }
+        pic +=
+          '<path d="M293 220l8-68 5-2 3-35 4 35 6 4 8 66M380 220l4-56 20-20v76" fill="#161c57"/><path stroke="#ffbd8e" d="M304 194l5-67 5 67M386 200l2-34 12-15v49"/>'
+      } else if (theme === 'lantern') {
+        pic = '<g fill="#ffe096" opacity=".68">' + stars + '</g>'
+        for (const [x, y, r] of [
+          [293, 35, 0.84],
+          [401, 89, 1.06],
+        ]) {
+          pic +=
+            '<g transform="translate(' +
+            x +
+            ' ' +
+            y +
+            ') scale(' +
+            r +
+            ')"><path d="M0 -100V160" stroke="#ffdd7a" stroke-width="3"/><rect x="-15" y="41" width="30" height="13" rx="4" fill="#ffd86a"/><rect x="-15" y="-10" width="30" height="14" rx="4" fill="#ffc45d"/><ellipse cy="22" rx="44" ry="29" fill="#f54320" stroke="#ffbe43" stroke-width="4"/><ellipse cy="22" rx="27" ry="29" fill="#fc762d" stroke="#ffcf52" stroke-width="2"/><ellipse cy="22" rx="10" ry="29" fill="#ffe183"/><path d="M0 66v35" stroke="#ffc64b" stroke-width="11"/></g>'
+        }
+      } else if (theme === 'moon' || theme === 'pine') {
+        pic =
+          '<g fill="#fff7d5">' +
+          stars +
+          '<circle cx="355" cy="78" r="52"/><circle cx="355" cy="78" r="68" opacity=".14"/></g>'
+        for (let i = 0; i < 3; i++)
+          pic +=
+            '<path d="M100 220Q310 ' +
+            (33 + i * 58) +
+            ' 385 ' +
+            (135 + i * 29) +
+            'T490 99V220" fill="' +
+            ['#8586c2', '#525eac', '#25376e'][i] +
+            '"/>'
+        if (theme === 'pine')
+          for (let i = 0; i < 7; i++)
+            pic +=
+              '<path transform="translate(' +
+              (227 + 35 * i) +
+              ' 220) scale(' +
+              (rnd() + 0.3) +
+              ')" fill="#e5f6ff" d="M0 -95l-16 40h7l-17 35h8l-13 20h62L18-20h8L9-55h7Z"/>'
+      } else if (theme === 'bamboo') {
+        pic = '<circle cx="345" cy="93" r="74" fill="#fff5bc" opacity=".42"/>'
+        for (let i = 0; i < 5; i++)
+          pic +=
+            '<g transform="translate(' +
+            (222 + i * 55) +
+            ' 229) rotate(' +
+            (i * 13 - 20) +
+            ')"><path d="M0 30V-260" stroke="#114c4f" stroke-dasharray="45 4" stroke-width="8" opacity=".6"/><path d="M0-54Q28-102 69-88Q53-78 0-54M0-99Q-8-155-71-152Q-30-119 0-99M1-110Q17-182 45-162Z" fill="#b5f5be" opacity=".74"/></g>'
+      } else {
+        for (const [x, y, r] of [
+          [349, 94, 1.1],
+          [235, 196, 0.54],
+          [439, 199, 0.62],
+        ])
+          pic +=
+            '<g transform="translate(' +
+            x +
+            ' ' +
+            y +
+            ') scale(' +
+            r +
+            ')">' +
+            Array.from(
+              { length: 8 },
+              (_, i) =>
+                '<ellipse cy="-40" rx="22" ry="43" transform="rotate(' +
+                45 * i +
+                ')" fill="' +
+                (i % 2 ? '#ffcca6' : '#fff1d3') +
+                '" opacity=".94"/>',
+            ).join('') +
+            '<circle r="19" fill="#ffac3f"/></g>'
+      }
+      return (
+        '<svg class="ls-art" aria-hidden="true" viewBox="0 0 480 220" preserveAspectRatio="xMaxYMid slice">' +
+        pic +
+        '</svg>'
+      )
+    }
+    // 天气卡由真实预报决定场景。山体和湖面按尺寸绘制一次，云、降水等单独合成。
+    function randomStream(seed) {
+      return () => {
+        seed = (seed * 16807) % 2147483647
+        return seed / 2147483647
+      }
+    }
+    function phaseFor(data) {
+      if (!data) return 'rest'
+      if (!data.day) return 'night'
+      const mins = (t) => +t?.slice(11, 13) * 60 + Number(t?.slice(14, 16))
+      const t = mins(data.time)
+      if (Math.abs(t - mins(data.sunrise)) < 48) return 'dawn'
+      if (Math.abs(t - mins(data.sunset)) < 65) return 'dusk'
+      return 'day'
+    }
+    function weatherKind(c) {
+      return c >= 95
+        ? 'storm'
+        : (c >= 71 && c <= 77) || c === 85 || c === 86
+          ? 'snow'
+          : c >= 51
+            ? 'rain'
+            : c >= 45
+              ? 'haze'
+              : c === 3
+                ? 'overcast'
+                : c === 2
+                  ? 'cloud'
+                  : 'sun'
+    }
+    function weatherArt(data) {
+      const phase = phaseFor(data),
+        kind = weatherKind(data?.code || 0)
+      const rnd = randomStream(77)
+      let fx = ''
+      if (phase === 'night')
+        for (let i = 0; i < 55; i++)
+          fx +=
+            '<i style="left:' +
+            Math.floor(rnd() * 100) +
+            '%;top:' +
+            Math.floor(rnd() * 51) +
+            '%;--wait:-' +
+            (rnd() * 9).toFixed(2) +
+            's"></i>'
+      const wet = kind === 'rain' || kind === 'snow' || kind === 'storm'
+      const drops = wet
+        ? Array.from(
+            { length: kind === 'snow' ? 38 : 58 },
+            () =>
+              '<i style="--drop:' +
+              Math.round(rnd() * 116) +
+              '%;--still:' +
+              Math.round(rnd() * 95) +
+              '%;--wait:-' +
+              (rnd() * 5).toFixed(2) +
+              's;--pace:' +
+              (kind === 'snow' ? 4 + rnd() * 4 : 0.68 + rnd() * 0.42).toFixed(2) +
+              's;opacity:' +
+              (rnd() * 0.52 + 0.22).toFixed(2) +
+              '"></i>',
+          ).join('')
+        : ''
+      return (
+        '<div class="ls-scene" aria-hidden="true" data-sky="' +
+        phase +
+        '" data-air="' +
+        kind +
+        '"><div class="ls-stars">' +
+        fx +
+        '</div><span class="ls-orb"></span><span class="ls-cloud far"></span><span class="ls-cloud near"></span><canvas width="940" height="606"></canvas><div class="ls-drops">' +
+        drops +
+        '</div></div>'
+      )
+    }
+    let lastLandscape = null
+    function drawLandscape(box) {
+      const canvas = box.querySelector('canvas')
+      if (!canvas) return
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const { sky, air } = canvas.parentElement.dataset,
+        night = sky === 'night',
+        sunset = ['dusk', 'rest', 'dawn'].includes(sky),
+        wet = ['snow', 'storm', 'rain', 'haze', 'overcast'].includes(air)
+      const id = sky + '/' + air
+      if (lastLandscape?.id === id) {
+        ctx.drawImage(lastLandscape.canvas, 0, 0)
+        return
+      }
+      const rnd = randomStream(298)
+      const colors = night
+        ? ['#5c679c', '#39447f', '#283463', '#182552', '#0b1739', '#040e26', '#7b87b7']
+        : wet
+          ? ['#adbdcf', '#91a8bb', '#647f9b', '#46617d', '#254261', '#17304b', '#beccde']
+          : sunset
+            ? ['#f4ac94', '#c67c85', '#8d6691', '#695488', '#393d70', '#182954', '#ffb98c']
+            : ['#a6d4f2', '#83b6e6', '#578fc7', '#356ca5', '#205182', '#143860', '#bde0fa']
+      const grad = (a, b, stops) => {
+        let g = ctx.createLinearGradient(0, a, 0, b)
+        stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c))
+        return g
+      }
+      ctx.save()
+      const W = 940,
+        H = 606,
+        lake = 440
+      function ridge(k, cy, a, edge, forest = false) {
+        const pts = []
+        const waves = [89, 41, 20, 8, 4, 1.6].map((s) => [s, rnd() * 6.28])
+        for (let x = 0; x <= W; x++) {
+          let y = cy + edge * Math.sin(x / 230 + 1 + k * 0.51)
+          for (let i = 0; i < waves.length; i++) {
+            const [w, p] = waves[i]
+            y += (Math.sin(x / w + p) * a) / (1 << i)
+          }
+          if (k < 4) y += 12 * Math.sin(x / 90 + k) + 14 * Math.cos(x / 47 - k)
+          pts.push(y)
+        }
+        ctx.fillStyle = grad(cy - 34, lake + 40, [colors[k], colors[Math.min(5, k + 1)]])
+        ctx.beginPath()
+        ctx.moveTo(0, H)
+        for (let i = 0; i <= W; i++) ctx.lineTo(i, pts[i])
+        ctx.lineTo(W, H)
+        ctx.closePath()
+        ctx.fill()
+        if (k === 1 || k === 2) {
+          for (let i = 0; i < 450; i++) {
+            const x = Math.floor(rnd() * 900) + 14,
+              y = pts[x]
+            if (y > cy - 15 || pts[x - 4] < y) continue
+            ctx.fillStyle = 'rgba(246,251,255,' + (night ? 0.09 : wet ? 0.15 : 0.29) + ')'
+            ctx.beginPath()
+            ctx.moveTo(x, y)
+            ctx.lineTo(x + 5, y + 2)
+            ctx.lineTo(x + 1 + rnd() * 26, y + rnd() * 38)
+            ctx.fill()
+          }
+        }
+        if (forest)
+          for (let x = 0; x < W; x += 2) {
+            const h = (0.19 + rnd() * 0.81) * (k === 5 ? 55 : 17)
+            ctx.fillStyle = colors[k]
+            ctx.beginPath()
+            ctx.moveTo(x, pts[x] - h)
+            for (let i = 1; i < 4; i++) {
+              ctx.lineTo(x + h * i * 0.062, pts[x] - h * (1 - i * 0.35))
+              ctx.lineTo(x + h * i * 0.028, pts[x] - h * (1 - i * 0.27))
+            }
+            ctx.lineTo(x, pts[x] + h * 0.2)
+            ctx.lineTo(x - h * 0.18, pts[x])
+            ctx.lineTo(x - h * 0.08, pts[x] - h * 0.25)
+            ctx.lineTo(x - h * 0.13, pts[x] - h * 0.25)
+            ctx.closePath()
+            ctx.fill()
+          }
+      }
+      for (const [k, y, a, edge] of [
+        [0, 276, 17, 15],
+        [1, 318, 27, 22],
+        [2, 365, 29, 30],
+        [3, 395, 23, 32],
+      ]) {
+        ridge(k, y, a, edge)
+        ctx.fillStyle = grad(y - 6, y + 56, [colors[0] + '00', colors[6] + '52'])
+        ctx.fillRect(0, y - 6, W, 100)
+      }
+      ridge(4, 441, 27, 27, true)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, lake, W, H - lake)
+      ctx.clip()
+      ctx.translate(0, lake * 2)
+      ctx.scale(1, -1)
+      ctx.drawImage(canvas, 0, 0)
+      ctx.restore()
+      ctx.fillStyle = grad(lake, H, [colors[6] + 'bb', colors[2] + 'dd', colors[3] + 'ff'])
+      ctx.fillRect(0, lake, W, H - lake)
+      for (let i = 0; i < 980; i++) {
+        const y = lake + rnd() * (H - lake),
+          x = rnd() * W,
+          shine = Math.abs(x - 709) < (y - lake) * 0.62 + 5 + rnd() * 25
+        ctx.fillStyle = shine ? '#fff9d6' : '#eff5ff'
+        ctx.globalAlpha = rnd() * (shine ? 0.8 : 0.32)
+        ctx.fillRect(x, y, 2 + rnd() * 26, 0.55 + rnd() * 1.35)
+      }
+      ctx.globalAlpha = 1
+      ridge(5, 564, 25, -105, true)
+      ctx.restore()
+      lastLandscape = { id, canvas }
+    }
+    function skySymbol(code, day = true) {
+      const name = skyIcon(code, day)
+      if (code < 2) return icon(day ? 'sun' : 'moon')
+      return icon(name)
+    }
+    function mountWeather(el) {
+      const state = (wx?.at || 0) + ':' + phaseFor(wx)
+      if (el.dataset.scenery !== state) {
+        el.dataset.scenery = state
+        el.innerHTML = weatherArt(wx) + '<span class="ls-weatherInfo"></span>'
+        drawLandscape(el)
+      }
+      const loading = weatherAbort ? (geoPending ? '正在定位…' : '正在更新…') : ''
+      const city = wx?.place.name || lastAttempt?.name || selected?.name || '当前位置'
+      const info = el.querySelector('.ls-weatherInfo')
+      const condition = wx ? skyName(wx.code) : ''
+      const tag = wx
+        ? '<span class="ls-weatherTag">' + skySymbol(wx.code, wx.day) + esc(condition) + '</span>'
+        : ''
+      const bottom = loading || weatherError || (wx ? '更新于 ' + wx.time.slice(11, 16) : '选择所在地')
+      info.innerHTML =
+        '<span class="ls-weatherHead"><b>' +
+        icon('pinLine') +
+        esc(city) +
+        '</b>' +
+        tag +
+        '</span>' +
+        (wx
+          ? '<b class="lf-deg">' +
+            fmtDegree(wx.temp) +
+            '</b><span class="lf-range">最高 ' +
+            fmtDegree(wx.max) +
+            '　最低 ' +
+            fmtDegree(wx.min) +
+            '</span>'
+          : '<strong class="lf-noTemp">' + (loading || '选择城市') + '</strong>') +
+        '<span class="lf-bottom"><span>' +
+        esc(loading && !wx ? '' : bottom) +
+        '</span>' +
+        (el.id === 'lfWeather' ? '<span class="ls-weatherArrow">' + icon('right') + '</span>' : '') +
+        '</span>'
+    }
+    function refreshScene() {
+      if (visible && wx) {
+        const el = view === 'home' ? $('#lfWeather') : $('#lfBig')
+        if (el && el.dataset.scenery !== wx.at + ':' + phaseFor(wx)) mountWeather(el)
+      }
+    }
+    const serviceSets = [
+      ['日常', ['holidays', 'time', 'phone', 'plate', 'zipcode']],
+      ['地区', ['address', 'regions']],
+      ['文化教育', ['colleges', 'ich']],
+      ['更多', ['validate', 'smart']],
+    ]
+    const serviceLabels = {
+      holidays: '节假日',
+      time: '时区换算',
+      phone: '手机归属',
+      plate: '车牌归属',
+      zipcode: '邮编查询',
+      address: '地址解析',
+      regions: '行政区划',
+      colleges: '全国高校',
+      ich: '非遗名录',
+      validate: '编码校验',
+      smart: '帮我找',
+    }
+    function toolItem(act, name, glyph) {
+      return '<button data-lf="' + act + '">' + badge(glyph) + '<span>' + esc(name) + '</span></button>'
+    }
+    function setupBoard() {
+      board.dataset.init = '1'
+      addZones()
+      const tools = names.map((n, i) => toolItem('tool:' + i, n, glyphs[i])).join('')
+      const services = serviceSets
+        .flatMap(([, group]) => group)
+        .map((k) => toolItem('api:' + k, serviceLabels[k], directoryAPI[k][1]))
+        .join('')
+      $('#lfTools').innerHTML =
+        '<section class="lf-tile ls-local"><div class="lf-row"><h2>快捷工具</h2>' +
+        label('全部', 'right', 'catalog') +
+        '</div><div class="lf-icons">' +
+        tools +
+        '</div></section><section class="lf-tile ls-online"><div class="lf-row"><h2>在线服务</h2>' +
+        label('分类', 'layers', 'services') +
+        '</div><div class="lf-icons">' +
+        services +
+        toolItem('services:all', '全部服务', 'all') +
+        '</div></section>'
+      makeFaces()
+    }
+    function catalog(online = false, filter = '全部') {
+      show(
+        'catalog',
+        online ? '在线服务' : '全部工具',
+        online
+          ? ''
+          : names.length +
+              ' 个本地工具 · ' +
+              Object.values(directoryAPI).reduce((n, s) => n + s[3].length, 0) +
+              ' 种查询',
+      )
+      const groups = [
+        ['本机', names.map((n, i) => ['tool:' + i, n]), 'tool', '本地工具'],
+        ...serviceSets.flatMap(([kind, ids]) =>
+          ids.map((k) => [
+            kind,
+            directoryAPI[k][3].map(([n], i) => ['api:' + k + ':' + i, n]),
+            directoryAPI[k][1],
+            directoryAPI[k][0],
+          ]),
+        ),
+      ]
+      detail.innerHTML =
+        '<div data-online="' +
+        online +
+        '" class="ls-cats" aria-label="工具分类">' +
+        ['全部', ...(!online ? ['本机'] : []), ...serviceSets.map((v) => v[0])]
+          .map((n, i) => '<button data-kind="' + n + '" aria-pressed="' + (i === 0) + '">' + n + '</button>')
+          .join('') +
+        '</div><div class="lf-catalog">' +
+        groups
+          .filter(([group]) => !online || group !== '本机')
+          .map(
+            ([group, items, g, name]) =>
+              '<section data-group="' +
+              group +
+              '" class="lf-tile"><h2>' +
+              (g === 'tool' ? icon('tool') : badge(g)) +
+              esc(name) +
+              '</h2><div>' +
+              items.map(([a, t]) => label(t, '', a, 'lf-tag')).join('') +
+              '</div></section>',
+          )
+          .join('') +
+        '</div>'
+      function select(kind) {
+        for (const v of detail.querySelectorAll('[data-kind]'))
+          v.setAttribute('aria-pressed', String(v.dataset.kind === kind))
+        for (const el of detail.querySelectorAll('[data-group]'))
+          el.hidden = kind !== '全部' && el.dataset.group !== kind
+      }
+      select(filter)
+      detail.querySelector('.ls-cats').onclick = (e) => {
+        const b = e.target.closest('button[data-kind]')
+        if (!b || b.getAttribute('aria-pressed') === 'true') return
+        select(b.dataset.kind)
+        if (!motion.matches)
+          detail.querySelector('.lf-catalog').animate(
+            [
+              { opacity: 0.45, transform: 'translateY(8px)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: 210, easing: easeLife },
+          )
+      }
+    }
+    const popular = [
+      ['北京', 39.9, 116.41],
+      ['上海', 31.23, 121.47],
+      ['深圳', 22.54, 114.06],
+      ['广州', 23.13, 113.26],
+      ['杭州', 30.27, 120.15],
+      ['成都', 30.57, 104.07],
+      ['重庆', 29.56, 106.55],
+      ['武汉', 30.59, 114.31],
+      ['南京', 32.06, 118.8],
+      ['长沙', 28.23, 112.94],
+      ['香港', 22.32, 114.17],
+      ['台北', 25.03, 121.56],
+      ['西安', 34.34, 108.94],
+      ['郑州', 34.75, 113.63],
+      ['厦门', 24.48, 118.09],
+      ['新加坡', 1.29, 103.85],
+      ['东京', 35.68, 139.76],
+      ['伦敦', 51.51, -0.13],
+      ['纽约', 40.71, -74.01],
+    ].map(([name, latitude, longitude]) => ({ name, latitude, longitude }))
+    function validPlace(p) {
+      return (
+        typeof p?.name === 'string' &&
+        p.name.length < 96 &&
+        Number.isFinite(p.latitude) &&
+        Math.abs(p.latitude) <= 90 &&
+        Number.isFinite(p.longitude) &&
+        Math.abs(p.longitude) <= 180
+      )
+    }
+    const oldCity = stored(CACHE + '-weather-city', null)
+    const lastPlace = stored(prefix + 'manual', oldCity)
+    let selected = null,
+      wx = null,
+      weatherAbort,
+      citySearchAbort,
+      weatherTimer,
+      geoPending = false,
+      weatherError = '',
+      locations = []
+    const fmtDegree = (n) => (Number.isFinite(n) ? Math.round(n) + '°' : '—')
+    const skyName = (code) =>
+      code === 0
+        ? '晴'
+        : code <= 3
+          ? '多云'
+          : code <= 48
+            ? '雾'
+            : code <= 67
+              ? '雨'
+              : code <= 77
+                ? '雪'
+                : code <= 82
+                  ? '阵雨'
+                  : code <= 86
+                    ? '阵雪'
+                    : '雷雨'
+    const skyIcon = (code, day = true) =>
+      code === 0
+        ? day
+          ? 'sun'
+          : 'moon'
+        : skyName(code).includes('雪')
+          ? 'snow'
+          : skyName(code).includes('雨')
+            ? 'rain'
+            : 'weather'
+    async function fetchData(url, controller, options = {}) {
+      const id = setTimeout(() => controller.abort(), 12000)
+      try {
+        const r = await fetch(url, {
+          ...options,
+          signal: controller.signal,
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          cache: 'no-store',
+        })
+        if (!r.ok) throw Error('服务暂时不可用')
+        return await r.json()
+      } finally {
+        clearTimeout(id)
+      }
+    }
+    function stopWeather() {
+      clearTimeout(weatherTimer)
+      weatherAbort?.abort()
+      weatherAbort = null
+      geoPending = false
+    }
+    function paintWeather() {
+      mountWeather($('#lfWeather'))
+      if (view !== 'weather' || !$('#lfInfo')) return
+      mountWeather($('#lfBig'))
+      $('#lfInfo').innerHTML =
+        (wx
+          ? '<div class="lf-facts">' +
+            [
+              ['体感', fmtDegree(wx.feel)],
+              ['湿度', wx.hum != null ? wx.hum + '%' : '—'],
+              ['风速', wx.wind != null ? wx.wind + ' km/h' : '—'],
+              ['日落', wx.sunset?.slice(11, 16) || '—'],
+            ]
+              .map(([k, v]) => '<span>' + k + '<b>' + esc(v) + '</b></span>')
+              .join('') +
+            '</div>'
+          : '') +
+        (weatherError
+          ? '<div class="lf-info" role="status">' +
+            esc(weatherError) +
+            (wx ? '，当前保留上次结果。' : '') +
+            label('重试', 'sync', 'refresh') +
+            '</div>'
+          : '')
+      const hours = wx?.hours?.length
+        ? '<div class="lf-hourly lf-xscroll">' +
+          wx.hours
+            .map(
+              ([t, c, temp, day]) =>
+                '<div><small>' +
+                esc(t) +
+                '</small>' +
+                icon(skyIcon(c, day)) +
+                '<b>' +
+                fmtDegree(temp) +
+                '</b></div>',
+            )
+            .join('') +
+          '</div>'
+        : ''
+      $('#lfForecast').innerHTML = wx
+        ? hours +
+          '<div class="lf-tile"><h2>未来 7 天</h2>' +
+          wx.days
+            .map(
+              ([date, code, lo, hi], i) =>
+                '<div class="lf-day"><b>' +
+                (i ? '周' + '日一二三四五六'[new Date(date + 'T12:00:00').getDay()] : '今天') +
+                '</b><span>' +
+                esc(date.slice(5)) +
+                '</span><span>' +
+                icon(skyIcon(code)) +
+                skyName(code) +
+                '</span><span>' +
+                fmtDegree(lo) +
+                ' / ' +
+                fmtDegree(hi) +
+                '</span></div>',
+            )
+            .join('') +
+          '</div>'
+        : ''
+    }
+    let lastAttempt = null
+    async function loadWeather(target) {
+      stopWeather()
+      lastAttempt = target
+      const ctrl = (weatherAbort = new AbortController())
+      geoPending = !target
+      weatherError = ''
+      paintWeather()
+      try {
+        let place = target
+        if (!place) {
+          if (!navigator.geolocation || !window.isSecureContext) throw Error('此环境无法定位，请选择城市')
+          const pos = await new Promise((ok, no) =>
+            navigator.geolocation.getCurrentPosition(
+              ok,
+              (e) => no(Error(e.code === 1 ? '定位未授权，请选择城市' : '定位失败，请选择城市')),
+              { timeout: 9500, maximumAge: 600000, enableHighAccuracy: false },
+            ),
+          )
+          if (weatherAbort !== ctrl) return
+          place = {
+            name: '当前位置',
+            geo: true,
+            latitude: +pos.coords.latitude.toFixed(2),
+            longitude: +pos.coords.longitude.toFixed(2),
+          }
+          geoPending = false
+          paintWeather()
+        }
+        if (!validPlace(place)) throw Error('地区无效，请重新选择')
+        const args = new URLSearchParams({
+          latitude: place.latitude,
+          longitude: place.longitude,
+          current: 'temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m',
+          daily: 'temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset',
+          hourly: 'temperature_2m,weather_code,is_day',
+          timezone: 'auto',
+          forecast_days: '7',
+        })
+        const j = await fetchData('https://api.open-meteo.com/v1/forecast?' + args, ctrl)
+        if (ctrl !== weatherAbort) return
+        const c = j.current,
+          d = j.daily
+        if (
+          !Number.isFinite(c?.temperature_2m) ||
+          !Number.isFinite(c?.weather_code) ||
+          !d?.time?.length ||
+          !Number.isFinite(d.temperature_2m_max?.[0]) ||
+          !Number.isFinite(d.temperature_2m_min?.[0])
+        )
+          throw Error('天气资料暂缺')
+        const days = d.time.map((key, i) => [
+          key,
+          d.weather_code?.[i] ?? c.weather_code,
+          d.temperature_2m_min[i],
+          d.temperature_2m_max[i],
+        ])
+        const h = j.hourly,
+          from = h?.time?.findIndex((t) => t >= c.time) ?? -1
+        const hours =
+          from < 0
+            ? []
+            : h.time
+                .slice(from, from + 7)
+                .map((t, i) => [
+                  t.slice(11, 16),
+                  h.weather_code?.[i + from] ?? c.weather_code,
+                  h.temperature_2m?.[i + from],
+                  h.is_day?.[i + from] !== 0,
+                ])
+        wx = {
+          place,
+          hours,
+          temp: c.temperature_2m,
+          code: c.weather_code,
+          day: c.is_day !== 0,
+          hum: c.relative_humidity_2m,
+          wind: c.wind_speed_10m,
+          feel: c.apparent_temperature,
+          time: String(c.time || ''),
+          min: days[0][2],
+          max: days[0][3],
+          days,
+          sunrise: d.sunrise?.[0],
+          sunset: d.sunset?.[0],
+          at: Date.now(),
+        }
+        selected = place
+        if (view === 'weather' && innerWidth <= 700 && target)
+          requestAnimationFrame(() =>
+            $('#lfBig')?.scrollIntoView({ block: 'start', behavior: motion.matches ? 'instant' : 'smooth' }),
+          )
+        if (!place.geo) save(prefix + 'manual', JSON.stringify(place))
+        if (view === 'weather' && $('#lfCityNote')) $('#lfCityNote').textContent = ''
+      } catch (e) {
+        if (ctrl !== weatherAbort) return
+        weatherError = ctrl.signal.aborted
+          ? '天气请求超时'
+          : e instanceof TypeError
+            ? '天气连接失败，请稍后重试'
+            : e.message
+      } finally {
+        if (ctrl === weatherAbort) {
+          weatherAbort = null
+          geoPending = false
+          paintWeather()
+          if (selected && visible && !document.hidden)
+            weatherTimer = setTimeout(
+              () => loadWeather(selected.geo ? null : selected),
+              weatherError ? 300000 : 1200000,
+            )
+        }
+      }
+    }
+    async function findCity(name, ctl, count = 6) {
+      const params = new URLSearchParams({ name, language: 'zh', count })
+      const j = await fetchData('https://geocoding-api.open-meteo.com/v1/search?' + params, ctl)
+      return (j.results || [])
+        .filter(validPlace)
+        .map((p) => ({
+          name: p.name,
+          latitude: p.latitude,
+          longitude: p.longitude,
+          region: uniq([p.admin1, p.country].filter(Boolean)).join(' · '),
+          tz: p.timezone,
+        }))
+    }
+    function weatherPage(city = '') {
+      show('weather', '天气', '')
+      const saved = stored(prefix + 'manual', lastPlace)
+      const shortlist = popular.slice(0, 8)
+      if (validPlace(saved) && !saved.geo && !shortlist.some((c) => c.name === saved.name))
+        shortlist.unshift(saved)
+      locations = shortlist
+      detail.innerHTML =
+        '<div class="lf-wxpage"><div><div class="lf-tile lf-sky" id="lfBig"></div><div id="lfInfo"></div><div id="lfForecast"></div></div><div class="lf-tile lf-picker"><h2>选择地区</h2><form class="lf-field" id="lfCityForm"><input maxlength="55" enterkeyhint="search" type="search" autocomplete="off" aria-label="城市名称" placeholder="城市名、拼音或英文"><button aria-label="查找城市">' +
+        icon('search') +
+        '</button></form><div class="lf-row">' +
+        label('当前位置', 'pinLine', 'locate') +
+        label('刷新', 'sync', 'refresh') +
+        '</div><div id="lfCityNote" role="status"></div><div id="lfPlaces"></div><p class="lf-credit">天气与城市数据来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></p></div></div>'
+      paintWeather()
+      const list = $('#lfPlaces'),
+        note = $('#lfCityNote')
+      function choices() {
+        list.innerHTML = locations
+          .map(
+            (p, i) =>
+              '<button data-lf="city:' +
+              i +
+              '">' +
+              esc(p.name) +
+              '<small>' +
+              esc(p.region) +
+              '</small>' +
+              icon('right') +
+              '</button>',
+          )
+          .join('')
+      }
+      choices()
+      const field = inside('#lfCityForm input')
+      field.oninput = () => {
+        citySearchAbort?.abort()
+        citySearchAbort = null
+        note.textContent = ''
+        locations = shortlist
+        choices()
+      }
+      async function find() {
+        const name = field.value.trim()
+        if (!name) {
+          field.focus()
+          return
+        }
+        citySearchAbort?.abort()
+        const ctl = (citySearchAbort = new AbortController())
+        note.textContent = '查找中…'
+        try {
+          const local = popular.find((p) => p.name === name.replace(/市$/, ''))
+          const candidates = local ? [local] : await findCity(name, ctl)
+          if (ctl !== citySearchAbort) return
+          locations = candidates
+          note.textContent = locations.length
+            ? locations.length > 1
+              ? '请选择匹配的地区'
+              : ''
+            : '没有找到该城市，请尝试拼音或英文'
+          choices()
+          if (locations.length === 1) pickCity(0)
+        } catch {
+          if (ctl === citySearchAbort) note.textContent = '城市查询失败，请稍后重试'
+        }
+      }
+      $('#lfCityForm').onsubmit = (e) => {
+        e.preventDefault()
+        field.blur()
+        find()
+      }
+      if (city) {
+        field.value = city
+        find()
+      }
+    }
+    function pickCity(i) {
+      const place = locations[i]
+      if (!place) return
+      citySearchAbort?.abort()
+      citySearchAbort = null
+      scroll.scrollTop = 0
+      loadWeather(place)
+    }
+
+    // 一次校时驱动三块表，换城市无需分别轮询。失败时由系统时钟接管。
+    // 时区城市中文名据 Unicode CLDR，浏览器提供实际时区和夏令时规则。
+    const cities = {
+      'Europe/Tirane': '地拉那',
+      'Antarctica/Syowa': '昭和',
+      'Antarctica/DumontDUrville': '迪蒙·迪维尔',
+      'America/Argentina/Rio_Gallegos': '里奥加耶戈斯',
+      'America/Argentina/Tucuman': '图库曼',
+      'America/Argentina/Cordoba': '科尔多瓦',
+      'America/St_Barthelemy': '圣巴泰勒米岛',
+      'America/Eirunepe': '依伦尼贝',
+      'America/Cuiaba': '库亚巴',
+      'America/Santarem': '圣塔伦',
+      'America/Belem': '贝伦',
+      'America/Araguaina': '阿拉瓜伊纳',
+      'America/Sao_Paulo': '圣保罗',
+      'America/Maceio': '马塞约',
+      'America/Noronha': '洛罗尼亚',
+      'America/Atikokan': '阿蒂科肯',
+      'America/St_Johns': '圣约翰斯',
+      'Asia/Urumqi': '乌鲁木齐',
+      'America/Bogota': '波哥大',
+      'America/Curacao': '库拉索',
+      'Europe/Busingen': '布辛根',
+      'Pacific/Galapagos': '科隆群岛',
+      'Africa/El_Aaiun': '阿尤恩',
+      'Africa/Asmara': '阿斯马拉',
+      'Atlantic/Canary': '加那利',
+      'Pacific/Chuuk': '特鲁克群岛',
+      'Pacific/Pohnpei': '波纳佩岛',
+      'Atlantic/Faroe': '法罗',
+      'America/Nuuk': '努克',
+      'America/Scoresbysund': '斯科列斯比桑德',
+      'Asia/Kolkata': '加尔各答',
+      'Pacific/Kanton': '坎顿岛',
+      'Indian/Comoro': '科摩罗',
+      'America/St_Kitts': '圣基茨',
+      'America/St_Lucia': '圣卢西亚',
+      'Europe/Chisinau': '基希讷乌',
+      'Asia/Yangon': '仰光',
+      'Asia/Hovd': '科布多',
+      'Asia/Macau': '澳门',
+      'America/Ciudad_Juarez': '华雷斯城',
+      'America/Mazatlan': '马萨特兰',
+      'America/Bahia_Banderas': '巴伊亚班德拉斯',
+      'America/Mexico_City': '墨西哥城',
+      'America/Merida': '梅里达',
+      'America/Cancun': '坎昆',
+      'Pacific/Noumea': '努美阿',
+      'Asia/Kathmandu': '加德满都',
+      'America/Miquelon': '密克隆',
+      'America/Asuncion': '亚松森',
+      'Indian/Reunion': '留尼汪',
+      'Indian/Mahe': '马埃岛',
+      'Atlantic/St_Helena': '圣赫勒拿',
+      'Africa/Sao_Tome': '圣多美',
+      'America/Lower_Princes': '下太子区',
+      'Africa/Ndjamena': '恩贾梅纳',
+      'Africa/Lome': '洛美',
+      'Europe/Kyiv': '基辅',
+      'America/North_Dakota/Beulah': '北达科他州比尤拉',
+      'America/North_Dakota/New_Salem': '北达科他州新塞勒姆',
+      'America/North_Dakota/Center': '北达科他州申特',
+      'America/Indiana/Vincennes': '印第安纳州温森斯',
+      'America/Indiana/Petersburg': '印第安纳州彼得斯堡',
+      'America/Indiana/Tell_City': '印第安纳州特尔城',
+      'America/Indiana/Knox': '印第安纳州诺克斯',
+      'America/Indiana/Winamac': '印第安纳州威纳马克',
+      'America/Indiana/Marengo': '印第安纳州马伦戈',
+      'America/Indiana/Vevay': '印第安纳州维维市',
+      'America/Kentucky/Monticello': '肯塔基州蒙蒂塞洛',
+      'America/St_Vincent': '圣文森特',
+      'America/St_Thomas': '圣托马斯',
+      'Asia/Ho_Chi_Minh': '胡志明市',
+      'Pacific/Wallis': '瓦利斯',
+      'Pacific/Honolulu': '檀香山',
+      'Europe/Andorra': '安道尔',
+      'Asia/Dubai': '迪拜',
+      'Asia/Kabul': '喀布尔',
+      'America/Antigua': '安提瓜',
+      'America/Anguilla': '安圭拉',
+      'Asia/Yerevan': '埃里温',
+      'Africa/Luanda': '罗安达',
+      'Antarctica/Rothera': '罗瑟拉',
+      'Antarctica/Palmer': '帕尔默',
+      'Antarctica/Troll': '特罗尔',
+      'Antarctica/Mawson': '莫森',
+      'Antarctica/Davis': '戴维斯',
+      'Antarctica/Vostok': '沃斯托克',
+      'Antarctica/Casey': '卡塞',
+      'Antarctica/McMurdo': '麦克默多',
+      'America/Argentina/Mendoza': '门多萨',
+      'America/Argentina/San_Juan': '圣胡安',
+      'America/Argentina/Ushuaia': '乌斯怀亚',
+      'America/Argentina/La_Rioja': '拉里奥哈',
+      'America/Argentina/San_Luis': '圣路易斯',
+      'America/Argentina/Catamarca': '卡塔马卡',
+      'America/Argentina/Salta': '萨尔塔',
+      'America/Argentina/Jujuy': '胡胡伊',
+      'America/Argentina/Buenos_Aires': '布宜诺斯艾利斯',
+      'Pacific/Pago_Pago': '帕果帕果',
+      'Europe/Vienna': '维也纳',
+      'Australia/Perth': '珀斯',
+      'Australia/Eucla': '尤克拉',
+      'Australia/Darwin': '达尔文',
+      'Australia/Adelaide': '阿德莱德',
+      'Australia/Broken_Hill': '布罗肯希尔',
+      'Australia/Melbourne': '墨尔本',
+      'Australia/Hobart': '霍巴特',
+      'Australia/Lindeman': '林德曼',
+      'Australia/Sydney': '悉尼',
+      'Australia/Brisbane': '布里斯班',
+      'Antarctica/Macquarie': '麦夸里岛',
+      'Australia/Lord_Howe': '豪勋爵岛',
+      'America/Aruba': '阿鲁巴',
+      'Europe/Mariehamn': '玛丽港',
+      'Asia/Baku': '巴库',
+      'Europe/Sarajevo': '萨拉热窝',
+      'America/Barbados': '巴巴多斯',
+      'Asia/Dhaka': '达卡',
+      'Europe/Brussels': '布鲁塞尔',
+      'Africa/Ouagadougou': '瓦加杜古',
+      'Europe/Sofia': '索非亚',
+      'Asia/Bahrain': '巴林',
+      'Africa/Bujumbura': '布琼布拉',
+      'Africa/Porto-Novo': '波多诺伏',
+      'Atlantic/Bermuda': '百慕大',
+      'Asia/Brunei': '文莱',
+      'America/La_Paz': '拉巴斯',
+      'America/Kralendijk': '克拉伦代克',
+      'America/Rio_Branco': '里奥布郎库',
+      'America/Porto_Velho': '波多韦柳',
+      'America/Boa_Vista': '博阿维斯塔',
+      'America/Manaus': '马瑙斯',
+      'America/Campo_Grande': '大坎普',
+      'America/Bahia': '巴伊亚',
+      'America/Fortaleza': '福塔雷萨',
+      'America/Recife': '累西腓',
+      'America/Nassau': '拿骚',
+      'Asia/Thimphu': '廷布',
+      'Africa/Gaborone': '哈博罗内',
+      'Europe/Minsk': '明斯克',
+      'America/Belize': '伯利兹',
+      'America/Dawson': '道森',
+      'America/Whitehorse': '怀特霍斯',
+      'America/Inuvik': '伊努维克',
+      'America/Vancouver': '温哥华',
+      'America/Fort_Nelson': '纳尔逊堡',
+      'America/Dawson_Creek': '道森克里克',
+      'America/Creston': '克雷斯顿',
+      'America/Edmonton': '埃德蒙顿',
+      'America/Swift_Current': '斯威夫特卡伦特',
+      'America/Cambridge_Bay': '剑桥湾',
+      'America/Regina': '里贾纳',
+      'America/Winnipeg': '温尼伯',
+      'America/Resolute': '雷索卢特',
+      'America/Rankin_Inlet': '兰今湾',
+      'America/Toronto': '多伦多',
+      'America/Iqaluit': '伊魁特',
+      'America/Moncton': '蒙克顿',
+      'America/Halifax': '哈利法克斯',
+      'America/Goose_Bay': '古斯湾',
+      'America/Glace_Bay': '格莱斯贝',
+      'America/Blanc-Sablon': '布兰克萨布隆',
+      'Indian/Cocos': '可可斯',
+      'Africa/Kinshasa': '金沙萨',
+      'Africa/Lubumbashi': '卢本巴希',
+      'Africa/Bangui': '班吉',
+      'Africa/Brazzaville': '布拉柴维尔',
+      'Europe/Zurich': '苏黎世',
+      'Africa/Abidjan': '阿比让',
+      'Pacific/Rarotonga': '拉罗汤加',
+      'Pacific/Easter': '复活节岛',
+      'America/Coyhaique': '科伊艾克',
+      'America/Punta_Arenas': '蓬塔阿雷纳斯',
+      'America/Santiago': '圣地亚哥',
+      'Africa/Douala': '杜阿拉',
+      'Asia/Shanghai': '上海',
+      'America/Costa_Rica': '哥斯达黎加',
+      'America/Havana': '哈瓦那',
+      'Atlantic/Cape_Verde': '佛得角',
+      'Indian/Christmas': '圣诞岛',
+      'Asia/Nicosia': '尼科西亚',
+      'Asia/Famagusta': '法马古斯塔',
+      'Europe/Prague': '布拉格',
+      'Europe/Berlin': '柏林',
+      'Africa/Djibouti': '吉布提',
+      'Europe/Copenhagen': '哥本哈根',
+      'America/Dominica': '多米尼加',
+      'America/Santo_Domingo': '圣多明各',
+      'Africa/Algiers': '阿尔及尔',
+      'America/Guayaquil': '瓜亚基尔',
+      'Europe/Tallinn': '塔林',
+      'Africa/Cairo': '开罗',
+      'Africa/Ceuta': '休达',
+      'Europe/Madrid': '马德里',
+      'Africa/Addis_Ababa': '亚的斯亚贝巴',
+      'Europe/Helsinki': '赫尔辛基',
+      'Pacific/Fiji': '斐济',
+      'Atlantic/Stanley': '斯坦利',
+      'Pacific/Kosrae': '库赛埃',
+      'Europe/Paris': '巴黎',
+      'Africa/Libreville': '利伯维尔',
+      'Europe/London': '伦敦',
+      'America/Grenada': '格林纳达',
+      'Asia/Tbilisi': '第比利斯',
+      'America/Cayenne': '卡宴',
+      'Europe/Guernsey': '根西岛',
+      'Africa/Accra': '阿克拉',
+      'Europe/Gibraltar': '直布罗陀',
+      'America/Thule': '图勒',
+      'America/Danmarkshavn': '丹马沙文',
+      'Africa/Banjul': '班珠尔',
+      'Africa/Conakry': '科纳克里',
+      'America/Guadeloupe': '瓜德罗普',
+      'Africa/Malabo': '马拉博',
+      'Europe/Athens': '雅典',
+      'Atlantic/South_Georgia': '南乔治亚',
+      'America/Guatemala': '危地马拉',
+      'Pacific/Guam': '关岛',
+      'Africa/Bissau': '比绍',
+      'America/Guyana': '圭亚那',
+      'Asia/Hong_Kong': '香港',
+      'America/Tegucigalpa': '特古西加尔巴',
+      'Europe/Zagreb': '萨格勒布',
+      'America/Port-au-Prince': '太子港',
+      'Europe/Budapest': '布达佩斯',
+      'Asia/Jakarta': '雅加达',
+      'Asia/Pontianak': '坤甸',
+      'Asia/Makassar': '望加锡',
+      'Asia/Jayapura': '查亚普拉',
+      'Europe/Dublin': '都柏林',
+      'Asia/Jerusalem': '耶路撒冷',
+      'Europe/Isle_of_Man': '马恩岛',
+      'Indian/Chagos': '查戈斯',
+      'Asia/Baghdad': '巴格达',
+      'Asia/Tehran': '德黑兰',
+      'Atlantic/Reykjavik': '雷克雅未克',
+      'Europe/Rome': '罗马',
+      'Europe/Jersey': '泽西岛',
+      'America/Jamaica': '牙买加',
+      'Asia/Amman': '安曼',
+      'Asia/Tokyo': '东京',
+      'Africa/Nairobi': '内罗毕',
+      'Asia/Bishkek': '比什凯克',
+      'Asia/Phnom_Penh': '金边',
+      'Pacific/Kiritimati': '基里地马地岛',
+      'Pacific/Tarawa': '塔拉瓦',
+      'Asia/Pyongyang': '平壤',
+      'Asia/Seoul': '首尔',
+      'Asia/Kuwait': '科威特',
+      'America/Cayman': '开曼',
+      'Asia/Aqtau': '阿克套',
+      'Asia/Oral': '乌拉尔',
+      'Asia/Atyrau': '阿特劳',
+      'Asia/Aqtobe': '阿克托别',
+      'Asia/Qostanay': '库斯塔奈',
+      'Asia/Qyzylorda': '克孜洛尔达',
+      'Asia/Almaty': '阿拉木图',
+      'Asia/Vientiane': '万象',
+      'Asia/Beirut': '贝鲁特',
+      'Europe/Vaduz': '瓦杜兹',
+      'Asia/Colombo': '科伦坡',
+      'Africa/Monrovia': '蒙罗维亚',
+      'Africa/Maseru': '马塞卢',
+      'Europe/Vilnius': '维尔纽斯',
+      'Europe/Luxembourg': '卢森堡',
+      'Europe/Riga': '里加',
+      'Africa/Tripoli': '的黎波里',
+      'Africa/Casablanca': '卡萨布兰卡',
+      'Europe/Monaco': '摩纳哥',
+      'Europe/Podgorica': '波德戈里察',
+      'America/Marigot': '马里戈特',
+      'Indian/Antananarivo': '安塔那那利佛',
+      'Pacific/Kwajalein': '夸贾林',
+      'Pacific/Majuro': '马朱罗',
+      'Europe/Skopje': '斯科普里',
+      'Africa/Bamako': '巴马科',
+      'Asia/Ulaanbaatar': '乌兰巴托',
+      'Pacific/Saipan': '塞班',
+      'America/Martinique': '马提尼克',
+      'Africa/Nouakchott': '努瓦克肖特',
+      'America/Montserrat': '蒙特塞拉特',
+      'Europe/Malta': '马耳他',
+      'Indian/Mauritius': '毛里求斯',
+      'Indian/Maldives': '马尔代夫',
+      'Africa/Blantyre': '布兰太尔',
+      'America/Tijuana': '蒂华纳',
+      'America/Hermosillo': '埃莫西约',
+      'America/Chihuahua': '奇瓦瓦',
+      'America/Ojinaga': '奥希纳加',
+      'America/Monterrey': '蒙特雷',
+      'America/Matamoros': '马塔莫罗斯',
+      'Asia/Kuala_Lumpur': '吉隆坡',
+      'Asia/Kuching': '古晋',
+      'Africa/Maputo': '马普托',
+      'Africa/Windhoek': '温得和克',
+      'Africa/Niamey': '尼亚美',
+      'Pacific/Norfolk': '诺福克',
+      'Africa/Lagos': '拉各斯',
+      'America/Managua': '马那瓜',
+      'Europe/Amsterdam': '阿姆斯特丹',
+      'Europe/Oslo': '奥斯陆',
+      'Pacific/Nauru': '瑙鲁',
+      'Pacific/Niue': '纽埃',
+      'Pacific/Chatham': '查塔姆',
+      'Pacific/Auckland': '奥克兰',
+      'Asia/Muscat': '马斯喀特',
+      'America/Panama': '巴拿马',
+      'America/Lima': '利马',
+      'Pacific/Tahiti': '塔希提',
+      'Pacific/Marquesas': '马克萨斯',
+      'Pacific/Gambier': '甘比尔',
+      'Pacific/Port_Moresby': '莫尔兹比港',
+      'Pacific/Bougainville': '布干维尔',
+      'Asia/Manila': '马尼拉',
+      'Asia/Karachi': '卡拉奇',
+      'Europe/Warsaw': '华沙',
+      'Pacific/Pitcairn': '皮特凯恩',
+      'America/Puerto_Rico': '波多黎各',
+      'Asia/Gaza': '加沙',
+      'Asia/Hebron': '希伯伦',
+      'Atlantic/Azores': '亚速尔群岛',
+      'Atlantic/Madeira': '马德拉',
+      'Europe/Lisbon': '里斯本',
+      'Pacific/Palau': '帕劳',
+      'Asia/Qatar': '卡塔尔',
+      'Europe/Bucharest': '布加勒斯特',
+      'Europe/Belgrade': '贝尔格莱德',
+      'Europe/Kaliningrad': '加里宁格勒',
+      'Europe/Moscow': '莫斯科',
+      'Europe/Volgograd': '伏尔加格勒',
+      'Europe/Saratov': '萨拉托夫',
+      'Europe/Astrakhan': '阿斯特拉罕',
+      'Europe/Ulyanovsk': '乌里扬诺夫斯克',
+      'Europe/Kirov': '基洛夫',
+      'Europe/Samara': '萨马拉',
+      'Asia/Yekaterinburg': '叶卡捷琳堡',
+      'Asia/Omsk': '鄂木斯克',
+      'Asia/Novosibirsk': '新西伯利亚',
+      'Asia/Barnaul': '巴尔瑙尔',
+      'Asia/Tomsk': '托木斯克',
+      'Asia/Novokuznetsk': '新库兹涅茨克',
+      'Asia/Krasnoyarsk': '克拉斯诺亚尔斯克',
+      'Asia/Irkutsk': '伊尔库茨克',
+      'Asia/Chita': '赤塔',
+      'Asia/Yakutsk': '雅库茨克',
+      'Asia/Vladivostok': '海参崴',
+      'Asia/Khandyga': '汉德加',
+      'Asia/Sakhalin': '萨哈林',
+      'Asia/Ust-Nera': '乌斯内拉',
+      'Asia/Magadan': '马加丹',
+      'Asia/Srednekolymsk': '中科雷姆斯克',
+      'Asia/Kamchatka': '堪察加',
+      'Asia/Anadyr': '阿纳德尔',
+      'Africa/Kigali': '基加利',
+      'Asia/Riyadh': '利雅得',
+      'Pacific/Guadalcanal': '瓜达尔卡纳尔',
+      'Africa/Khartoum': '喀土穆',
+      'Europe/Stockholm': '斯德哥尔摩',
+      'Asia/Singapore': '新加坡',
+      'Europe/Ljubljana': '卢布尔雅那',
+      'Arctic/Longyearbyen': '朗伊尔城',
+      'Europe/Bratislava': '布拉迪斯拉发',
+      'Africa/Freetown': '弗里敦',
+      'Europe/San_Marino': '圣马力诺',
+      'Africa/Dakar': '达喀尔',
+      'Africa/Mogadishu': '摩加迪沙',
+      'America/Paramaribo': '帕拉马里博',
+      'Africa/Juba': '朱巴',
+      'America/El_Salvador': '萨尔瓦多',
+      'Asia/Damascus': '大马士革',
+      'Africa/Mbabane': '姆巴巴纳',
+      'America/Grand_Turk': '大特克',
+      'Indian/Kerguelen': '凯尔盖朗',
+      'Asia/Bangkok': '曼谷',
+      'Asia/Dushanbe': '杜尚别',
+      'Pacific/Fakaofo': '法考福',
+      'Asia/Dili': '帝力',
+      'Asia/Ashgabat': '阿什哈巴德',
+      'Africa/Tunis': '突尼斯',
+      'Pacific/Tongatapu': '东加塔布',
+      'Europe/Istanbul': '伊斯坦布尔',
+      'America/Port_of_Spain': '西班牙港',
+      'Pacific/Funafuti': '富纳富提',
+      'Asia/Taipei': '台北',
+      'Africa/Dar_es_Salaam': '达累斯萨拉姆',
+      'Europe/Simferopol': '辛菲罗波尔',
+      'Africa/Kampala': '坎帕拉',
+      'Pacific/Midway': '中途岛',
+      'Pacific/Wake': '威克',
+      'America/Adak': '埃达克',
+      'America/Nome': '诺姆',
+      'America/Anchorage': '安克雷奇',
+      'America/Yakutat': '亚库塔特',
+      'America/Sitka': '锡特卡',
+      'America/Juneau': '朱诺',
+      'America/Metlakatla': '梅特拉卡特拉',
+      'America/Los_Angeles': '洛杉矶',
+      'America/Boise': '博伊西',
+      'America/Phoenix': '凤凰城',
+      'America/Denver': '丹佛',
+      'America/Chicago': '芝加哥',
+      'America/Menominee': '梅诺米尼',
+      'America/Indiana/Indianapolis': '印第安纳波利斯',
+      'America/Kentucky/Louisville': '路易斯维尔',
+      'America/Detroit': '底特律',
+      'America/New_York': '纽约',
+      'America/Montevideo': '蒙得维的亚',
+      'Asia/Samarkand': '撒马尔罕',
+      'Asia/Tashkent': '塔什干',
+      'Europe/Vatican': '梵蒂冈',
+      'America/Caracas': '加拉加斯',
+      'America/Tortola': '托尔托拉',
+      'Pacific/Efate': '埃法特',
+      'Pacific/Apia': '阿皮亚',
+      'Asia/Aden': '亚丁',
+      'Indian/Mayotte': '马约特',
+      'Africa/Johannesburg': '约翰内斯堡',
+      'Africa/Lusaka': '卢萨卡',
+      'Africa/Harare': '哈拉雷',
+    }
+    const common = [
+      ['北京', 'Asia/Shanghai'],
+      ['伦敦', 'Europe/London'],
+      ['纽约', 'America/New_York'],
+      ['东京', 'Asia/Tokyo'],
+      ['新加坡', 'Asia/Singapore'],
+      ['香港', 'Asia/Hong_Kong'],
+      ['悉尼', 'Australia/Sydney'],
+      ['巴黎', 'Europe/Paris'],
+      ['迪拜', 'Asia/Dubai'],
+      ['洛杉矶', 'America/Los_Angeles'],
+      ['多伦多', 'America/Toronto'],
+      ['首尔', 'Asia/Seoul'],
+      ['柏林', 'Europe/Berlin'],
+      ['台北', 'Asia/Taipei'],
+      ['旧金山', 'America/Los_Angeles'],
+      ['曼谷', 'Asia/Bangkok'],
+      ['温哥华', 'America/Vancouver'],
+      ['莫斯科', 'Europe/Moscow'],
+      ['协调世界时', 'UTC'],
+      ...popular.slice(1, 14).map((p) => [p.name, 'Asia/Shanghai']),
+    ]
+    const validTZ = (tz) => {
+      try {
+        return typeof tz === 'string' && tz.length < 75 && !!new Intl.DateTimeFormat('en', { timeZone: tz })
+      } catch {
+        return false
+      }
+    }
+    const tzList = common.slice()
+    function addZones() {
+      if (tzList.length > common.length) return
+      const useFallback = !Intl.supportedValuesOf
+      for (const tz of Intl.supportedValuesOf?.('timeZone') || Object.keys(cities)) {
+        if (!common.some((p) => p[1] === tz) && (!useFallback || validTZ(tz)))
+          tzList.push([cities[tz] || tz.split('/').pop().replaceAll('_', ' '), tz])
+      }
+    }
+    const prefs = stored(prefix + 'clocks', [])
+    const clockData = common
+      .slice(0, 3)
+      .map((c, i) =>
+        i &&
+        Array.isArray(prefs?.[i - 1]) &&
+        typeof prefs[i - 1][0] === 'string' &&
+        prefs[i - 1][0].length < 55 &&
+        validTZ(prefs[i - 1][1])
+          ? prefs[i - 1]
+          : c,
+      )
+    let timeAbort,
+      syncAt = 0,
+      offset = 0,
+      timeSource = '设备时间',
+      zoneAbort,
+      pickIndex = 1,
+      zoneChoices = []
+    const formatters = new Map()
+    function timeParts(tz, t) {
+      if (!formatters.has(tz))
+        formatters.set(
+          tz,
+          new Intl.DateTimeFormat('en-GB', {
+            timeZone: tz,
+            hourCycle: 'h23',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          }),
+        )
+      return Object.fromEntries(
+        formatters
+          .get(tz)
+          .formatToParts(t)
+          .map(({ type, value }) => [type, value]),
+      )
+    }
+    async function syncClock(tz = 'Asia/Shanghai', force = false) {
+      if (timeAbort || (!force && Date.now() - syncAt < 1800000) || !navigator.onLine) return
+      const ctl = (timeAbort = new AbortController()),
+        started = Date.now(),
+        { url, headers } = serviceConfig()
+      try {
+        const { data } = await fetchData(url, ctl, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ route: 'time/now', params: { tz } }),
+        })
+        if (timeAbort !== ctl) return
+        const ts = Number(data?.unix_millis) || Number(data?.unix) * 1000 || Date.parse(data?.rfc3339)
+        if (!Number.isFinite(ts) || Math.abs(ts - Date.now()) > 86400000) throw Error()
+        syncAt = Date.now()
+        offset = ts - (syncAt + started) / 2
+        timeSource = '已通过 ResAPI 校时'
+      } catch {
+        if (ctl === timeAbort) {
+          offset = 0
+          timeSource = '使用设备时间'
+          syncAt = Date.now() - 1500000
+        }
+      } finally {
+        if (ctl === timeAbort) {
+          timeAbort = null
+          tick()
+          if ($('#lfSync')) $('#lfSync').textContent = timeSource
+        }
+      }
+    }
+    // 秒针由浏览器合成，时区与分钟数字统一由一个计时器校正。
+    function face() {
+      let ticks = '',
+        nums = ''
+      for (let i = 0; i < 60; i++)
+        ticks +=
+          '<path d="M60 5V' +
+          (i % 5 ? 8.6 : 12.5) +
+          '" transform="rotate(' +
+          i * 6 +
+          ' 60 60)" opacity="' +
+          (i % 5 ? 0.37 : 0.95) +
+          '" stroke-width="' +
+          (i % 5 ? 1.04 : 1.9) +
+          '" stroke="currentColor"/>'
+      for (let i = 1; i <= 12; i++) {
+        const r = (i * Math.PI) / 6
+        nums +=
+          '<text x="' +
+          (60 + Math.sin(r) * 38).toFixed(1) +
+          '" y="' +
+          (64.3 - Math.cos(r) * 38).toFixed(1) +
+          '">' +
+          i +
+          '</text>'
+      }
+      return (
+        '<svg viewBox="0 0 120 120" class="lf-face" aria-hidden="true"><circle cx="60" cy="60" r="59" fill="var(--face)"/><g stroke-linecap="round">' +
+        ticks +
+        '</g><g fill="currentColor" font-size="12.4" font-weight="610" text-anchor="middle">' +
+        nums +
+        '</g><g stroke-linecap="round" stroke="currentColor"><path data-hand d="M60 67V33" stroke-width="5"/><path data-hand d="M60 66V17" stroke-width="3.4"/><path data-hand d="M60 73V9" stroke="#ff7620" stroke-width="1.78"/></g><circle cx="60" cy="60" r="3.4" fill="#ff7922"/><circle cx="60" cy="60" r="1.2" fill="var(--face)"/></svg>'
+      )
+    }
+    let handAnimations = []
+    function pauseHands() {
+      handAnimations.forEach((a) => a.cancel())
+      handAnimations = []
+    }
+    function makeFaces() {
+      pauseHands()
+      $('#lfFaces').innerHTML = clockData
+        .map(
+          ([n], i) =>
+            '<button data-lf="zone:' +
+            i +
+            '" aria-label="' +
+            (i ? '更换时钟 ' + (i + 1) + '，' : '固定时钟，查看') +
+            esc(n) +
+            '时间">' +
+            face() +
+            '<b>' +
+            esc(n) +
+            (i ? icon('down') : '') +
+            '</b><span></span><small></small></button>',
+        )
+        .join('')
+    }
+    let lastSync = 0,
+      lastMinute = -1
+    function setHands(el, p, t, animate) {
+      const seconds = +p.second + (t % 1000) / 1000
+      const vals = [
+        (+p.hour % 12) * 30 + p.minute * 0.5 + seconds / 120,
+        +p.minute * 6 + seconds * 0.1,
+        seconds * 6,
+      ]
+      el.querySelectorAll('[data-hand]').forEach((a, k) => {
+        const x = vals[k]
+        a.style.transform = 'rotate(' + x + 'deg)'
+        if (animate)
+          handAnimations.push(
+            a.animate([{ transform: 'rotate(' + x + 'deg)' }, { transform: 'rotate(' + (x + 360) + 'deg)' }], {
+              iterations: Infinity,
+              duration: [43200000, 3600000, 60000][k],
+              easing: 'linear',
+            }),
+          )
+      })
+    }
+    function tick() {
+      clearTimeout(nowTimer)
+      if (!visible || document.hidden || (view !== 'home' && view !== 'zone')) {
+        pauseHands()
+        return
+      }
+      const t = Date.now() + offset
+      const smooth = !motion.matches
+      if (view === 'home') {
+        const minute = Math.floor(t / 60000),
+          refresh = minute !== lastMinute
+        lastMinute = minute
+        const reset = !smooth || !handAnimations.length || Math.abs(lastSync - offset) > 200 || refresh
+        if (reset) {
+          pauseHands()
+          lastSync = offset
+          let homeDay
+          clockData.forEach(([, tz], i) => {
+            const p = timeParts(tz, t),
+              d = Date.UTC(+p.year, +p.month - 1, +p.day),
+              el = $('#lfFaces').children[i]
+            if (!i) homeDay = d
+            el.classList.toggle('lf-darkFace', +p.hour < 6 || +p.hour >= 18)
+            setHands(el, p, t, smooth)
+            el.querySelector('span').textContent = p.hour + ':' + p.minute
+            el.querySelector('small').textContent = i
+              ? d < homeDay
+                ? '昨天'
+                : d > homeDay
+                  ? '明天'
+                  : '今天'
+              : '北京时间'
+          })
+          if (todayKey !== dayString(new Date(t))) renderDate()
+          refreshScene()
+        }
+      } else if ($('#lfWatch')) {
+        const v = timeParts(zoneView[1], t)
+        $('#lfWatch').textContent = v.hour + ':' + v.minute + ':' + v.second
+        $('#lfWatchDate').textContent = v.year + ' 年 ' + v.month + ' 月 ' + v.day + ' 日'
+      }
+      const interval = view === 'home' && smooth ? 60000 : 1000
+      nowTimer = setTimeout(tick, interval + 18 - (t % interval))
+    }
+    motion.addEventListener('change', () => {
+      pauseHands()
+      tick()
+    })
+    let zoneView
+    function openZone(i, chosen) {
+      pickIndex = i
+      zoneView = chosen || clockData[i]
+      const [city, tz] = zoneView
+      show('zone', city, i === 0 ? '北京时间固定' : i > 0 ? '时钟 ' + (i + 1) + ' · 选择其他城市' : '当地时间')
+      detail.innerHTML =
+        '<div class="lf-zone"><div class="lf-timeHero lf-tile"><span>' +
+        icon('globe') +
+        esc(tz) +
+        '</span><b id="lfWatch"></b><span id="lfWatchDate"></span><small id="lfSync">' +
+        esc(timeSource) +
+        '</small><div>' +
+        label('立即校时', 'sync', 'syncClock', 'lf-tag') +
+        label('时区换算', 'units', 'zones', 'lf-tag') +
+        '</div></div><section class="lf-tile lf-picker" id="lfChoose"></section></div>'
+      tick()
+      const target = $('#lfChoose')
+      if (i === 0 || i === -1) {
+        target.innerHTML =
+          '<h2>世界时钟</h2><div class="lf-zoneList">' +
+          clockData
+            .map(
+              ([name, t], k) =>
+                '<button data-lf="zone:' +
+                k +
+                '">' +
+                esc(name) +
+                '<small>' +
+                (k ? esc(t) : '固定') +
+                '</small>' +
+                icon('right') +
+                '</button>',
+            )
+            .join('') +
+          '</div>' +
+          (i < 0
+            ? '<div class="lf-row">' +
+              label('设为时钟 2', 'clock', 'assign:1') +
+              label('设为时钟 3', 'clock', 'assign:2') +
+              '</div>'
+            : '')
+        return
+      }
+      target.innerHTML =
+        '<h2>选择城市</h2><form class="lf-field"><input aria-label="搜索时钟城市" type="search" autocomplete="off" placeholder="城市名或时区" maxlength="44"><button aria-label="搜索更多城市">' +
+        icon('search') +
+        '</button></form><span id="lfZoneNote" role="status"></span><div class="lf-zoneList"></div>'
+      const field = target.querySelector('input'),
+        list = target.querySelector('.lf-zoneList'),
+        note = $('#lfZoneNote')
+      function choices(items) {
+        zoneChoices = items
+        note.textContent = items.length ? '' : '按回车联网查找其他城市'
+        list.innerHTML = items
+          .slice(0, 80)
+          .map(
+            ([n, t], j) =>
+              '<button data-lf="tz:' +
+              j +
+              '" aria-pressed="' +
+              (city === n && tz === t) +
+              '">' +
+              esc(n) +
+              '<small>' +
+              esc(t.replaceAll('_', ' ')) +
+              '</small>' +
+              icon(city === n && tz === t ? 'check' : 'right') +
+              '</button>',
+          )
+          .join('')
+        list.scrollTop = 0
+      }
+      field.oninput = () => {
+        zoneAbort?.abort()
+        zoneAbort = null
+        const p = norm(field.value).replaceAll(' ', '_')
+        choices(tzList.slice(1).filter(([n, t]) => !p || norm(n).includes(p) || norm(t).includes(p)))
+      }
+      field.form.onsubmit = async (e) => {
+        e.preventDefault()
+        const text = field.value.trim()
+        if (!text) return
+        if (zoneChoices.length) {
+          list.querySelector('button')?.focus()
+          return
+        }
+        zoneAbort?.abort()
+        const ctrl = (zoneAbort = new AbortController())
+        note.textContent = '查找城市…'
+        try {
+          // 时区城市中文名据 Unicode CLDR，浏览器提供实际时区和夏令时规则。
+          const cities = await findCity(text, ctrl, 10)
+          if (zoneAbort !== ctrl) return
+          choices(cities.filter((p) => validTZ(p.tz)).map((p) => [p.name, p.tz]))
+          if (!zoneChoices.length) note.textContent = '没有找到对应时区，请尝试英文地名'
+        } catch {
+          if (zoneAbort === ctrl) note.textContent = '城市服务暂时不可用，可搜索内置时区'
+        }
+      }
+      field.oninput()
+    }
+    function selectZone(i, p) {
+      if (![1, 2].includes(i) || !p || !validTZ(p[1])) return
+      clockData[i] = p
+      save(prefix + 'clocks', JSON.stringify(clockData.slice(1)))
+      makeFaces()
+      originButton = $('#lfFaces').children[i]
+      back()
+      if (get(prefix + 'clocks') !== JSON.stringify(clockData.slice(1))) notify('当前浏览器未允许本地保存')
+    }
+    // 在公历日序上换算，避免夏令时与 UTC 日期跨天。节气采用北京时间。
+    const lunStart = '1900-11-22',
+      lunarBits =
+        'hKjAZCDcFeHghiLYBaDEdGfIhijAZCbEQdGHghKjYZCbEFeHIhiLYZCbcFGfIhKjAZaDnEdGfIhKjAZCbEdeHgJiLYBCbcFeHghKjAZNCbEdGfghKjAZCDcFeHghiLYBaDEdRGfgJijYBaDEdGHghKjYZCbEFeHIhKjYZCbEoFeHIhKjYBabEdGfIhKLYZCbEdeHgJiLYBNaDcdGfgJiLYBCbEdGfgJijAZCDcFGqfIhijAZCDcFGfIhijYBaDEdGHgJijYBabEQdGHgJijAZaDcFeHIhKjAZaDcdGfIhKLYBaDncFefIhKjABaDcFefIhiLYBCbEdGfIhijAZNCbEFeHghijAZCDcFGfIhijAZaDEdRGfIhiLYZCbEdGHgJiLYZaDcFeHIhKjAZaDcoFeHgJKjAZCbcFeHghKjABaDcFefIhiLYBCmDEdeHghiLYBCbEFeHghiLYZCDcFGqHghKjYZCDcFGfIhKjYZCbEdGHgJiLYZCbcFpGHgJiLYBabEdGfIhKjAZCbEdeHgJiLYBaDnEdGfgJijABaDEdGfghKjYBCbEFeHghKjYZNCbEFeHgJijYBaDcFGfIhKjYBabEdGSfIhKjAZaDcdGHgJiLYBabEdGfIhKjAZCbEoFefIhKjAZCDcdGfgJiLYBaDEdGfgJijAZCmDEdGfIhijAZCbEFeHgJijYBaDcFGfTgJiLYZaDcFGfIhKjAZaDcFeHgJiLYBaDcdReHgJiLYBaDcFefIhKjAZCDcFefIhiLYBaDPcFeHghiLYBaDEdGfIhijAZCbEFeHIhiLYZaObEFeHIhiLYZCbcFGfIhKjAZCbcFeSfIhKjAZCbEdeHgJiLYBCbEdeHghKjAZCDcQdGfghKjAZCDcFeHghKjYBaDEdGHghKjYZCbPEdGHghKjYZCbEFeHIhKjYZCbEdGfTIhKjYBabEdGfIhKLYBabEdeHgJiLYBCbEdpGfgJiLYBCbEdGfgJijAZCDcFGfgJijYBaDPcFGfIhijYBaDEdGHgJijYBabEFeHIhVijAZaDcFeHIhKjAZaDcdGfIhKLYBaDcdRefIhKLYBaDcFefIhiLYBCbEdGfIhijAZCDcQFeHghijAZCDcFGfIhijAZaDEdGHgJijAZaObEdGHgJiLYZaDcFeHIhKjAZaDcFefTIhKjAZCbcFeHghKLYBaDcFefIhiLYBCbEQdeHghKjYBCbEFeHghiLYZCDcFGfIhiLYZCbPcFGfIhKjYZCbEdGHgJiLYZCbcFeHIhKjAZNabEdGfIhKjAZCbEdeHgJiLYBaDcFeSfgJijABaDEdGfghKjYBCbEFeHghKjYZCDcQFeHgJijYBaDcFGfIhKjYBabEdGHgJiLYBabPcFeHgJiLYBaDcdGfIhKjAZCbEdGfgUhKjAZCDcFefgJiLYBaDEdGfgJijAZCbEFpGfIhijAZCbEFeHgJijYBaDcFGfIJijAZabPcFGfIhKjAZaDcFeHgJiLYBaDcdGfIhKjAZNCbcFefIhKjAZCDcFefIhiLYBaDEdReHghiLYBaDEdGHghiLYZCbEFeHIhiLYZaDcQFeHIhiLYZCbEdGfIJijAZCbcFeHgJiLAZaObEdeHgJiLYBCbEdeHghKjAZCDcFeHghiWjAZCDcFeHghKjYBaDEdGHghKjYZCbEFpGHgJijYZCbEFeHIhKjYZCbEdGfIJiLYZCbcQdGfIhKLYBabEdGfgJiLAZCbEdeHghKjAZNCbEdGfgJijAZCDcFGfgJijYBaDEdGSfIhijYBaDEdGHgJijYBaDcFeHIhKjYBabEoFeHIhKjAZaDcdGfIJiLYBaDcdGfgJiLAZCmDcFefIhiLYBCbEFefIhijAZCDcFGfTghijAZCDcFGfIhijAZaDEdGHgJijAZaDcFpGHgJiLYZaDcFeHIhKjAZaDcFeHgJiLYBaDnEdeHghKLYBaDcFeHghiLYBCbEFeHghiLYZCObEFeHghiLYZCDcFGfIhiLYZCbEdGSfIhKjYZCbEdGHgJiLYZCbcFeHIhKjAZCbcQdGfIhKjAZCbEdeHgJiLYBaDEdeHghKjAZCbPEdGfghKjAZCbEFeHghKjYBaDcFGfTgJijYBaDcFGfIhKjYBabEdGHgJiLYBabEdReHgJiLYBaDcdGfIhKjAZCbEdGfgJiLYBaDPcFefgJiLYBaDEdGfgJijAZCbEFeHgJijYBaObEFeHIhijAZaDcFGfIJijAZabEFeSfIJijAZaDcFeHgJiLYBaDcdGfIhKjAZCDcoFefIhKjAZCDcFefIhiLYBaDEdGfIhijAZCbPEdGHghiLYZCbEFGfIhiLYZaDcFGfTIhiLYZCbEdGfIJiLYZCbcFeHgJiLAZaDcFpeHgJiLAZCbEdeHghKjAZCDcFeHghiLYBaDPcFGfghKjYBaDEFeHghKjYZCbEFGfIhKjYZNabEFeHIhKjYZCbEdGfIJiLY',
+      termBits =
+        'GVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWHWIYIYIYJYIXIXGVFUHWGVHWHWIYJYJYJYIXIXHVFUGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWGWIYIYIYJYIXIXGVFUHWGVHWHWIYJYJYJYIXIXHVFUGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWGWIYIYIYJYIXIXGVFUHWGVHWHWIYJYJYJYIXIXHVFUGVFUGVGWHXIXIXJYIWHWGUETGVFVGWGWIXIYIXJYIXIWGVETGVFVGWGWIYIYIYJYIXIXGVFUGWGVGWHWIYIYJYJYIXIXGVFUGVFUGVGWHXIXIXIYIWHWGUETGVFVGVGWIXIYIXJYIXIWGVETGVFVGWGWIYIYIYJYIXIWGVFUGWGVGWHWIYIYJYJYIXIXGVFUGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWIXIYIXJYIXHWGVETGVFVGWGWIYIYIYJYIXIWGVFTGVGVGWHWIYIYJYJYIXIXGVFUGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWIXIYIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWHWIYIYJYJYIXIXGVFUGVFUGVGWHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWHWIYIYIYJYIXIXGVFUGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWGWIYIYIYJYIXIXGVFUGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWGWIYIYIYJYIXIXGVFUGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTGVGVGWGWIYIYIYJYIXIXGVFUGVFUFVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXIYIWHWGUETGVFVGWGWIXIYIXJYIXIWGVETGVFVGWGWIYIYIYJYIXIXGVFUFVFUFVGVHXHXIXIXHWHWFUETGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWIXIYIXJYIXIWGVETGVFVGWGWIYIYIYJYIXIXGVFUFVFUFVGVHXHXIXIXHWHWFUETGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWIXIYIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFUFUFUFVGVHXHXIXIXHWHWFUETGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTFUFUFVGVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTFUFUFVGVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTFUFUFVFVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIYJYIXIWGVFTFUFUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETGVFVGWGWIXIYIXJYIXIWGVFTFUEUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETGVFUGVGWHXIXIXIYIXHWGUETGVFVGVGWIXIYIXJYIXIWGVFTFUEUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWIXIYIXJYIXIWGVETFUEUFVFVHWHXHXIXHWHWFUETFVFUFVGVHXHXIXIXHWHWFUETGVFUGVGWHXIXIXIYIWHWGUETGVFUGVGWHXIYIXJYIXHWGVETFUEUFVFVHWHXHXIXHWHVFUETFUFUFVGVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIYIWHWGUETGVFUGVGWHXIXIXJYIXHWGVETFUEUFVFVHWHXHXIXHWHVFUESFUFUFVGVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETGVFUGVGWHXIXIXJYIXHWGVETFUEUFVFVHWHXHWIXHWHVFUESFUEUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETGVFUGVGWHXIXIXIYIXHWGVETFUEUFUFVHWHXHWIXHWHVFUESFUEUFVFVHWHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETGVFUGVGWHXIXIXIYIWHWGUETFUETFUFVHWHXHWIXHWHVFUDSFUEUFVFVHWHXHXIXHWHWFUETFVFUFVGVHXHXIXIXHWHWFUETGVFUGVGVHXIXIXIYIWHWGUETFUETFUFVGWHWHWIXHWHVFUDSFUEUFVFVHWHXHXIXHWHVFUETFUFUFVGVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIYIWHWGUETFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUGVGVHXIXIXIXHWHWGUETFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETFUETFUFVGWHWHWIXHWGVFUDSFUEUFUFVHWHXHWIXHWHVFUESFUEUFVFVHXHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETFUETFUFVGWHWHWHXHWGVFUDSFUETFUFVHWHXHWIXHWHVFUESFUEUFVFVHWHXHXIXHWHWFUETGVFUFVGVHXHXIXIXHWHWGUETFUETFUFUGWHWHWHXHVGVFTDSFUETFUFVGWHWHWIXHWHVFUDSFUEUFVFVHWHXHXIXHWHWFUETFUFUFVGVHXHXHXIXHWHWFUETFUETFUFUGWHWHWHXHVGVFTDSFUETFUFVGWHWHWIXHWHVFUDSFUEUFVFVHWHXHXIXHWHWFUETFUFUFVFVHXHXHXIXHWHWFUETFUETFUFUGWHWHWHXHVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUETFUFUFVFVHXHXHXIXHWHWFUETFUETFUFUGWHWHWHWGVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETFUETFUFUGWHWHWHWGVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETFUETEUFUGWGWHWHWGVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFUFVHWHXHWIXHWHVFUESFUFUFVFVHXHXHXIXHWHWFUETFUETEUFUGWGWHWHWGVGVFTDSFUETFUFVGWHWHWHXHWGVFUDSFUEUFUFVHWHXHWIXHWHVFUESFUEUFVFVHWHXHXIXHWHWFUETFUETEUFUGWGWHWHWGVGVFTDSFUETFUFVGWHWHWHXHWGVFUDSFUETFUFVGWHXHWIXHWHVFUESFUEUFVFVHWHXHXIXHWHWFUETFUETEUFUGWGWHWHWGVGVFTDSFUETFUFUGWHWHWHXHVGVFUDSFUETFUFVGWHWHWIXHWHVFUDSFUEUFVFVHWHXHXIXHWHWFUETETETEUFUGWGWGWHWGVGVETDSFUETFUFUGWHWHWHXHVGVFTDSFUETFUFVGWHWHWIXHWHVFUDSFUEUFVFVHWHXHXIXHWHWFUETETETEUEUGWGWGWHWGVGVETDSFUETFUFUGWHWHWHXHVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUETETETEUEUGWGWGWHWGVGVETDSFUETFUFUGWHWHWHWGVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESETETEUEUGWGWGWHWGVGVETDSFUETFUFUGWGWHWHWGVGVFTDSFUETFUFVGWHWHWIXHWGVFUDSFUEUFVFVHWHXHXIXHWHVFUESFUFUFVFVHXHXHXIXHWHW'
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    const msDay = 86400000
+    const monthStart = []
+    let base = Date.parse(lunStart) / msDay
+    for (const ch of lunarBits) {
+      const bits = alphabet.indexOf(ch)
+      monthStart.push({ base, m: (bits % 12) + 1, leap: bits % 24 >= 12 })
+      base += 29 + Math.floor(bits / 24)
+    }
+    function lunarInfo(day) {
+      let l = 0,
+        h = monthStart.length - 1
+      while (l < h) {
+        const mid = Math.ceil((l + h) / 2)
+        if (monthStart[mid].base > day) h = mid - 1
+        else l = mid
+      }
+      const { base, m, leap } = monthStart[l],
+        n = day - base + 1
+      const dn =
+        n === 10
+          ? '初十'
+          : n === 20
+            ? '二十'
+            : n === 30
+              ? '三十'
+              : ['初', '十', '廿'][Math.floor(n / 10)] + '一二三四五六七八九'[(n % 10) - 1]
+      const mn = (leap ? '闰' : '') + '正二三四五六七八九十冬腊'[m - 1] + '月'
+      return { n, m, dn, mn, leap }
+    }
+    const terms =
+      '小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至'.split(
+        ' ',
+      )
+    const festivals = {
+      '1-1': '元旦',
+      '2-14': '情人节',
+      '3-8': '妇女节',
+      '3-12': '植树节',
+      '4-1': '愚人节',
+      '5-1': '劳动节',
+      '5-4': '青年节',
+      '5-20': '520',
+      '6-1': '儿童节',
+      '7-1': '建党节',
+      '8-1': '建军节',
+      '9-10': '教师节',
+      '10-1': '国庆节',
+      '10-31': '万圣夜',
+      '11-1': '万圣节',
+      '12-24': '平安夜',
+      '12-25': '圣诞节',
+    }
+    const traditional = {
+      '1-1': '春节',
+      '1-15': '元宵节',
+      '2-2': '龙抬头',
+      '5-5': '端午节',
+      '7-7': '七夕',
+      '7-15': '中元节',
+      '8-15': '中秋节',
+      '9-9': '重阳节',
+      '12-8': '腊八节',
+      '12-23': '北方小年',
+      '12-24': '南方小年',
+    }
+    const dayString = dateKey
+    function info(y, m, d) {
+      const stamp = Date.UTC(y, m - 1, d),
+        day = stamp / msDay,
+        w = new Date(stamp).getUTCDay()
+      const l = lunarInfo(day),
+        names = []
+      if (!l.leap && traditional[l.m + '-' + l.n]) names.push(traditional[l.m + '-' + l.n])
+      if (l.m === 12 && lunarInfo(day + 1).m === 1) names.push('除夕')
+      if (festivals[m + '-' + d]) names.push(festivals[m + '-' + d])
+      if (w === 0 && m === 5 && d >= 8 && d <= 14) names.push('母亲节')
+      if (w === 0 && m === 6 && d >= 15 && d <= 21) names.push('父亲节')
+      if (w === 4 && m === 11 && d >= 22 && d <= 28) names.push('感恩节')
+      const k = 2 * (m - 1) + (d > 15 ? 1 : 0)
+      const term = alphabet.indexOf(termBits[(y - 1901) * 24 + k]) === d ? terms[k] : ''
+      return { key: new Date(stamp).toISOString().slice(0, 10), l, names, term, d, m, y, w, day }
+    }
+    function parseDate(s) {
+      return info(...s.split('-').map(Number))
+    }
+    function eventsOn(v) {
+      return [...v.names, ...(v.term ? [v.term] : [])]
+    }
+    let todayKey = '',
+      month = 0,
+      nextEvent,
+      selectedDay
+    function renderDate() {
+      const newDay = dayString(new Date(Date.now() + offset))
+      const now = parseDate(newDay)
+      if (
+        !month ||
+        (todayKey !== newDay && month === +todayKey.slice(0, 4) * 12 + Number(todayKey.slice(5, 7)) - 1)
+      )
+        month = now.y * 12 + now.m - 1
+      todayKey = newDay
+      $('#lfTitle').textContent = now.m + ' 月 ' + now.d + ' 日'
+      $('#lfSub').textContent = '星期' + '日一二三四五六'[now.w] + '　农历' + now.l.mn + now.l.dn
+      cal()
+      let delta = 0
+      do {
+        nextEvent = parseDate(new Date((now.day + delta) * msDay).toISOString().slice(0, 10))
+        delta++
+      } while (!nextEvent.names.length && delta <= 80)
+      celebration(nextEvent, delta - 1)
+    }
+    const weekText = '日一二三四五六'
+    function celebration(v, delta) {
+      const name = eventsOn(v).join(' · ') || '星期' + weekText[v.w]
+      const theme = stamp(name),
+        tile = $('#lfNext')
+      tile.dataset.fest = theme
+      tile.innerHTML =
+        festivalArt(theme) +
+        '<span class="ls-eventName">' +
+        (delta ? '距离' : '今天是') +
+        esc(name) +
+        '</span><span class="ls-eventNum"><strong>' +
+        (delta || '今天') +
+        '</strong>' +
+        (delta ? '天' : '') +
+        '</span><span class="ls-eventDate">' +
+        v.m +
+        ' 月 ' +
+        v.d +
+        ' 日　星期' +
+        weekText[v.w] +
+        '</span>'
+    }
+    function cal(direction = 0) {
+      const y = Math.floor(month / 12),
+        m = (month % 12) + 1,
+        count = new Date(y, m, 0).getDate(),
+        first = (new Date(y, m - 1, 1).getDay() + 6) % 7
+      const today = month === Number(todayKey.slice(0, 4)) * 12 + Number(todayKey.slice(5, 7)) - 1
+      const weeks = Math.ceil((first + count) / 7)
+      let cells = ''
+      for (let i = 1 - first; i <= weeks * 7 - first; i++) {
+        if (i < 1 || i > count) {
+          cells += '<span class="ls-outside" aria-hidden="true">' + new Date(y, m - 1, i).getDate() + '</span>'
+          continue
+        }
+        const v = info(y, m, i),
+          tags = eventsOn(v),
+          tiny = tags[0] || (v.l.n === 1 ? v.l.mn : v.l.dn)
+        const title = v.key + ' 农历' + v.l.mn + v.l.dn + ' ' + tags.join(' ')
+        cells +=
+          '<button data-lf="day:' +
+          v.key +
+          '" aria-label="' +
+          title +
+          '" title="' +
+          title +
+          '" class="' +
+          (v.names.length ? 'fest' : v.term ? 'term' : '') +
+          '" ' +
+          (v.key === todayKey ? 'aria-current="date"' : '') +
+          '><b>' +
+          i +
+          '</b><small>' +
+          tiny +
+          '</small></button>'
+      }
+      const root = $('#lfCalendar')
+      root.innerHTML =
+        '<div class="lf-row"><button class="lf-month" data-lf="month:0" title="回到今天">' +
+        y +
+        ' 年 ' +
+        m +
+        ' 月</button><div>' +
+        (!today ? label('今天', '', 'month:0', 'lf-today') : '') +
+        label('', 'left', 'month:-1', 'lf-round') +
+        label('', 'right', 'month:1', 'lf-round') +
+        '</div></div><div class="lf-calgrid" style="--weeks:' +
+        weeks +
+        '">' +
+        [...'一二三四五六日'].map((x) => '<span>' + x + '</span>').join('') +
+        cells +
+        '</div>'
+      root.querySelectorAll('.lf-round').forEach((b, i) => {
+        b.setAttribute('aria-label', i ? '下个月' : '上个月')
+        b.disabled = i ? month >= 2100 * 12 + 11 : month <= 1901 * 12
+      })
+      if (direction && !motion.matches)
+        root.lastElementChild.animate(
+          [
+            { opacity: 0.35, transform: 'translateX(' + direction * 16 + 'px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 230, easing: easeLife },
+        )
+    }
+    function dayDetails(key) {
+      const v = (selectedDay = parseDate(key))
+      show('day', v.y + ' 年 ' + v.m + ' 月 ' + v.d + ' 日', '星期' + '日一二三四五六'[v.w])
+      const theme = stamp(eventsOn(v).join(' '))
+      const dates = Array.from({ length: new Date(v.y, v.m, 0).getDate() }, (_, i) =>
+        info(v.y, v.m, i + 1),
+      ).filter((o) => eventsOn(o).length)
+      detail.innerHTML =
+        '<div class="lf-zone"><div class="lf-timeHero lf-tile lf-dayHero" data-fest="' +
+        theme +
+        '">' +
+        festivalArt(theme) +
+        '<span>农历' +
+        v.l.mn +
+        v.l.dn +
+        '</span><b>' +
+        esc(eventsOn(v).join(' · ') || '星期' + '日一二三四五六'[v.w]) +
+        '</b><div>' +
+        label('放假与调休', 'calDay', 'check', 'lf-tag') +
+        label('当日总览', 'all', 'daymore', 'lf-tag') +
+        '</div></div><div class="lf-tile lf-picker"><h2>本月节日与节气</h2><div class="lf-zoneList">' +
+        dates
+          .map(
+            (o) =>
+              '<button data-lf="day:' +
+              o.key +
+              '" aria-pressed="' +
+              (key === o.key) +
+              '">' +
+              o.m +
+              ' 月 ' +
+              o.d +
+              ' 日<small>' +
+              eventsOn(o).join(' · ') +
+              '</small>' +
+              icon('right') +
+              '</button>',
+          )
+          .join('') +
+        '</div></div></div>'
+    }
+
+    // 搜索只对生活目录和本地日期做匹配。联网查询需显式确认候选或按回车。
+    function adjustPrompt() {
+      q.placeholder = innerWidth < 540 ? '搜索生活与工具' : '搜索天气、时间、车牌、邮编或工具'
+    }
+    adjustPrompt()
+    window.addEventListener('resize', adjustPrompt)
+    let matches = [],
+      highlight = -1
+    function closeSuggest() {
+      menu.hidden = true
+      highlight = -1
+      q.setAttribute('aria-expanded', 'false')
+      q.removeAttribute('aria-activedescendant')
+    }
+    function clearQ() {
+      q.value = ''
+      inside('[data-lf="clear"]').hidden = true
+      closeSuggest()
+    }
+    const aliases = [
+      '计算 加减乘除 算数 jsq',
+      '生成二维码 qrcode',
+      '随机密码 密码生成器',
+      '字数统计 文本 去重',
+      '网址 URL 链接',
+      '单位 长度 面积 速度 重量 温度',
+      '色值 颜色 取色器',
+      '格式化 JSON 压缩',
+    ]
+    function suggest() {
+      todayKey = dayString(new Date(Date.now() + offset))
+      const text = q.value.trim(),
+        key = norm(text).replace(/\s/g, '')
+      const list = []
+      const add = (title, note, g, run, uid = title) => {
+        if (!list.some((a) => a.uid === uid)) list.push({ title, note, g, run, uid })
+      }
+      const includes = (s) => norm(s).includes(key)
+      const plate = text
+        .toUpperCase()
+        .replace(/[ ·•-]/g, '')
+        .match(/^([京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼港澳][A-Z])[A-Z0-9]{0,6}$/)
+      const number = text.replace(/[\s-]/g, '')
+      if (plate)
+        add('查询 ' + plate[1] + ' 归属地', '只发送前缀', 'car', () =>
+          api('plate', 0, { prefix: plate[1] }, true),
+        )
+      if (/^1[3-9]\d{5}(?:\d{4})?$/.test(number))
+        add('号段 ' + number.slice(0, 7), '只发送前 7 位', 'phoneLine', () =>
+          api('phone', 0, { number: number.slice(0, 7) }, true),
+        )
+      if (/^\d{6}$/.test(number))
+        add('邮编 ' + number, '查询地区', 'envelope', () => api('zipcode', 1, { zip: number }, true))
+      if (/^\d{10}(\d{3})?$/.test(number))
+        add('转换时间戳', '北京时间', 'clock', () =>
+          api('time', 2, { timestamp: number, tz: 'Asia/Shanghai' }, true),
+        )
+      if (/^(?:\d{15,19}|\d{17}X)$/i.test(number))
+        add('选择本机校验工具', '不发送号码', 'shieldOk', () => api('validate', 1))
+      if (/^(?:19(?:0[1-9]|[1-9]\d)|20\d\d|2100)[-/年]\d{1,2}[-/月]\d{1,2}日?$/.test(text)) {
+        const [y, m, d] = text.match(/\d+/g).map(Number)
+        if (m && m <= 12 && d && d <= new Date(y, m, 0).getDate())
+          add('查看 ' + y + ' 年 ' + m + ' 月 ' + d + ' 日', '日历', 'calDay', () =>
+            dayDetails(info(y, m, d).key),
+          )
+      }
+      const loc = text
+        .replace(/^(查一下|查|看看|今天|现在)/, '')
+        .replace(/(今天|现在|的)?(天气预报|天气|气温|时间|几点了?|邮编|车牌|行政区划)$/, '')
+        .trim()
+      const place = /^[\p{L} .·-]{1,32}$/u.test(loc) && !/[路道街巷栋室号]/.test(loc) ? loc : ''
+      if (key && /(天气|气温|weather)/i.test(key))
+        add(place && place !== text ? '查看' + place + '天气' : '天气预报', '切换地区', 'weather', () =>
+          weatherPage(place !== text ? place : ''),
+        )
+      if (place && place !== text && text.endsWith('邮编'))
+        add('查询' + place + '邮编', '邮编互查', 'envelope', () => api('zipcode', 0, { q: place }, true))
+      if (place && place !== text && text.endsWith('车牌'))
+        add('查询' + place + '车牌', '地名查车牌', 'car', () => api('plate', 1, { q: place }, true))
+      if (key && /大学|学院/.test(key) && place)
+        add(text, '全国高校', 'campus', () => api('colleges', 0, { q: place }, true))
+      const tzId = norm(loc).replaceAll(' ', '_')
+      const z = tzList.find(
+        ([n, t]) => tzId && (norm(n) === tzId || norm(t.split('/').pop()) === tzId || norm(t) === tzId),
+      )
+      if (z && /(时间|几点)/.test(text)) add(z[0] + '时间', '世界时钟', 'globe', () => openZone(-1, z))
+      if (!key || includes('天气预报 气温 地区 城市 tianqi'))
+        add('天气', '当前位置与预报', 'weather', () => weatherPage())
+      if (!key || includes('时间 世界时钟 时差 时区 北京时间 现在几点 时钟 shizhong'))
+        add('世界时钟', '查看与切换城市', 'clock', () => openZone(0))
+      if (!key || includes('日历 今天 日期 今日 万年历 rili'))
+        add('今日日历', '农历与节日', 'calDay', () => dayDetails(todayKey))
+      if (!key) add('粤B', '车牌归属地', 'car', () => api('plate', 0, { prefix: '粤B' }, true))
+      if (!key || includes('全部工具 快捷工具 工具箱 在线服务'))
+        add('全部工具', '本地与在线', 'all', () => catalog())
+      if (key) {
+        if (
+          [
+            ...Object.values(traditional),
+            ...Object.values(festivals),
+            ...terms,
+            '除夕',
+            '母亲节',
+            '父亲节',
+            '感恩节',
+          ].some(includes)
+        ) {
+          const start = parseDate(dayString(new Date(Date.now() + offset))).day,
+            seen = new Set()
+          for (let i = 0; i <= 390 && seen.size < 3; i++) {
+            const v = parseDate(new Date((start + i) * msDay).toISOString().slice(0, 10))
+            for (const tag of eventsOn(v))
+              if (includes(tag) && !seen.has(tag)) {
+                seen.add(tag)
+                add(tag, v.key, 'calDay', () => dayDetails(v.key))
+              }
+          }
+        }
+        names.forEach((n, i) => {
+          if (includes(n + ' ' + aliases[i])) add(n, '本地工具', glyphs[i], () => openTool(i))
+        })
+        for (const [k, [name, g, , rows]] of Object.entries(directoryAPI)) {
+          if (includes(name + ' ' + (hintsAPI[k] || '') + ' ' + k))
+            add(name, hintsAPI[k] || '智能找工具', g, () => api(k), 'api' + k + 0)
+          rows.forEach(([n], i) => {
+            if (includes(n)) add(n, name, g, () => api(k, i), 'api' + k + i)
+          })
+        }
+        if (place && !plate && (!list.length || z || (loc !== text && text.endsWith('行政区划')))) {
+          if (z) add(z[0] + '时间', '世界时钟', 'clock', () => openZone(-1, z))
+          add('查看' + place + '天气', '天气预报', 'weather', () => weatherPage(place))
+          add('搜索「' + place + '」', '行政区划', 'mapLine', () => api('regions', 0, { q: place }, true))
+          add('查询' + place + '邮编', '邮编互查', 'envelope', () => api('zipcode', 0, { q: place }, true))
+          add('查询' + place + '车牌', '车牌互查', 'car', () => api('plate', 1, { q: place }, true))
+        }
+        if (!plate && !/\d{6,}/.test(number))
+          add('帮我找', '编辑后再联网', 'ai', () => api('smart', 0, { q: text }))
+        if (!list.length) add('全部工具', '选择处理方式', 'all', () => catalog())
+      }
+      listSuggestions(list, text)
+    }
+    const queryBadge = { weather: 'weather', clock: 'globe', sun: 'weather', all: 'all', tool: 'all' }
+    function matchIcon(g) {
+      const iconKey = queryBadge[g] || g
+      return appArt[iconKey] ? badge(iconKey) : '<i class="ls-badge ls-simple">' + icon(g) + '</i>'
+    }
+    function listSuggestions(list, text) {
+      const closed = menu.hidden
+      const richFirst = !!text
+      let html = ''
+      matches = list.slice(0, 14)
+      highlight = richFirst ? 0 : -1
+      matches.forEach(({ title, note, g }, i) => {
+        const main = i === 0 && richFirst
+        let description = note
+        if (
+          main &&
+          g === 'weather' &&
+          wx &&
+          (title === '天气' || title === '天气预报' || title === '查看' + wx.place.name + '天气')
+        )
+          description = wx.place.name + ' · ' + fmtDegree(wx.temp) + ' ' + skyName(wx.code)
+        if (main && (g === 'globe' || g === 'clock') && title.endsWith('时间')) {
+          const city = tzList.find(([n]) => title === n + '时间')
+          if (city) {
+            const p = timeParts(city[1], Date.now() + offset)
+            description = p.hour + ':' + p.minute + ' · 当地时间'
+          }
+        }
+        html +=
+          '<button type="button" tabindex="-1" role="option" aria-selected="' +
+          (i === highlight) +
+          '" id="lfOption' +
+          i +
+          '" data-choice="' +
+          i +
+          '" class="' +
+          (main ? 'ls-best' : '') +
+          '">' +
+          matchIcon(g) +
+          '<span>' +
+          esc(title) +
+          '</span><small>' +
+          esc(description) +
+          '</small><kbd aria-hidden="true">↵</kbd></button>'
+      })
+      menu.innerHTML = html
+      menu.setAttribute('aria-label', richFirst ? '搜索结果' : '常用功能')
+      menu.hidden = false
+      menu.scrollTop = 0
+      if (highlight >= 0) q.setAttribute('aria-activedescendant', 'lfOption0')
+      else q.removeAttribute('aria-activedescendant')
+      inside('[data-lf="clear"]').hidden = !q.value
+      q.setAttribute('aria-expanded', 'true')
+      if (!motion.matches && closed)
+        menu.animate(
+          [
+            { transform: 'translateY(-7px) scale(.976)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: 215, easing: easeLife },
+        )
+    }
+    function choose(i) {
+      const choice = matches[i]
+      if (choice) {
+        catalogReturn = null
+        sourceKey = ''
+        clearQ()
+        q.blur()
+        choice.run()
+      }
+    }
+    q.setAttribute('role', 'combobox')
+    q.setAttribute('aria-controls', 'lfMatches')
+    q.setAttribute('aria-autocomplete', 'list')
+    menu.setAttribute('role', 'listbox')
+    closeSuggest()
+    q.addEventListener('focus', suggest)
+    q.addEventListener('click', () => {
+      if (menu.hidden) suggest()
+    })
+    q.addEventListener('input', (e) => {
+      if (!e.isComposing) suggest()
+    })
+    q.addEventListener('compositionend', suggest)
+    $('#lfSearchForm').onsubmit = (e) => {
+      e.preventDefault()
+      if (menu.hidden) suggest()
+      choose(Math.max(0, highlight))
+    }
+    q.addEventListener('keydown', (e) => {
+      if (e.isComposing) return
+      if (e.key === 'Tab') {
+        closeSuggest()
+        return
+      }
+      if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
+      e.preventDefault()
+      if (menu.hidden) suggest()
+      const n = matches.length
+      highlight =
+        highlight < 0 ? (e.key === 'ArrowUp' ? n - 1 : 0) : (highlight + (e.key === 'ArrowDown' ? 1 : -1) + n) % n
+      Array.from(menu.children).forEach((el, i) => el.setAttribute('aria-selected', String(i === highlight)))
+      q.setAttribute('aria-activedescendant', 'lfOption' + highlight)
+      menu.children[highlight]?.scrollIntoView({ block: 'nearest' })
+    })
+    menu.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') e.preventDefault()
+    })
+    shell.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('.lf-search')) closeSuggest()
+    })
+    document.addEventListener('keydown', (e) => {
+      if (!visible || e.defaultPrevented || e.isComposing || $('dialog[open]')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (!menu.hidden) {
+          closeSuggest()
+          q.blur()
+        } else if (view !== 'home') back()
+        else if (document.activeElement?.matches('input')) document.activeElement.blur()
+        else enterLife(false)
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') ||
+        (e.key === '/' && !e.target.closest('input,textarea,select'))
+      ) {
+        e.preventDefault()
+        q.focus()
+        q.select()
+        suggest()
+      }
+    })
+    function related(data) {
+      if (apiGroup !== 'plate' && !(apiGroup === 'smart' && lookupList?.direct)) return
+      const it = Array.isArray(data) ? data[0] : data
+      const city = it?.city || it?.city_name || it?.region?.city || it?.lookup?.city
+      if (typeof city !== 'string' || !/^[一-龥]{2,16}$/.test(city)) return
+      const name = city.replace(/市$/, '')
+      const out = $('#apiOutput')
+      const more = document.createElement('div')
+      more.className = 'lf-related'
+      for (const [txt, act] of [
+        [name + '天气', () => weatherPage(name)],
+        ['邮编', () => api('zipcode', 0, { q: name }, true)],
+        ['行政区划', () => api('regions', 0, { q: name }, true)],
+      ]) {
+        const b = document.createElement('button')
+        b.className = 'lf-tag'
+        b.type = 'button'
+        b.textContent = txt
+        b.onclick = act
+        more.append(b)
+      }
+      out.insertBefore(more, out.children[1] || null)
+    }
+    shell.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      if (b.dataset.choice !== undefined) {
+        choose(+b.dataset.choice)
+        return
+      }
+      if (!b.dataset.lf) return
+      const task = b.dataset.lf
+      const action = task.split(':')[0]
+      if (view === 'home' && board.contains(b) && !['month', 'search'].includes(action)) {
+        pageAction(() => dispatch(task), task)
+      } else if (view === 'catalog' && b.closest('.lf-catalog')) {
+        catalogReturn = {
+          task,
+          online: inside('.ls-cats').dataset.online === 'true',
+          kind: inside('.ls-cats [aria-pressed=true]').dataset.kind,
+          top: scroll.scrollTop,
+        }
+        moveWidgetFocus(b)
+        pageAction(() => dispatch(task), task)
+      } else dispatch(task)
+    })
+    function dispatch(task) {
+      const [act, id, n] = task.split(':')
+      switch (act) {
+        case 'home':
+          if (view === 'home') scroll.scrollTop = 0
+          else back(true)
+          break
+        case 'clear':
+          clearQ()
+          q.focus()
+          suggest()
+          break
+        case 'theme':
+          save(prefix + 'skin', shell.dataset.skin === 'dark' ? 'light' : 'dark')
+          setThemeIcon()
+          break
+        case 'weather':
+          weatherPage()
+          break
+        case 'refresh':
+          citySearchAbort?.abort()
+          citySearchAbort = null
+          loadWeather(lastAttempt)
+          break
+        case 'locate':
+          citySearchAbort?.abort()
+          citySearchAbort = null
+          scroll.scrollTop = 0
+          loadWeather(null)
+          break
+        case 'city':
+          pickCity(+id)
+          break
+        case 'zone':
+          openZone(+id)
+          break
+        case 'tz':
+          selectZone(pickIndex, zoneChoices[+id])
+          break
+        case 'assign':
+          selectZone(+id, zoneView)
+          break
+        case 'zones':
+          api('time', 1, {
+            from_tz: 'Asia/Shanghai',
+            to_tz: zoneView && view === 'zone' ? zoneView[1] : clockData[1][1],
+          })
+          break
+        case 'syncClock':
+          $('#lfSync').textContent = '正在校时…'
+          if (navigator.onLine) syncClock(zoneView[1], true)
+          else $('#lfSync').textContent = '离线 · 使用设备时间'
+          break
+        case 'catalog':
+          catalog()
+          break
+        case 'services':
+          catalog(true)
+          break
+        case 'tool':
+          openTool(+id)
+          break
+        case 'api':
+          api(id, +n || 0)
+          break
+        case 'search':
+          q.focus()
+          suggest()
+          break
+        case 'month': {
+          const now = parseDate(todayKey)
+          month = +id ? month + Number(id) : now.y * 12 + now.m - 1
+          cal(Number(id))
+          moveWidgetFocus(inside('[data-lf="month:' + id + '"]'))
+          break
+        }
+        case 'day':
+          dayDetails(id)
+          break
+        case 'next':
+          dayDetails(nextEvent.key)
+          break
+        case 'check':
+          api('holidays', 0, { date: selectedDay.key }, true)
+          break
+        case 'daymore':
+          api('holidays', 7, { date: selectedDay.key }, true)
+          break
+      }
+    }
+    function resume() {
+      if (!visible || document.hidden) return
+      tick()
+      syncClock()
+      if (weatherAbort) return
+      if (!wx || Date.now() - wx.at >= 1200000) loadWeather(selected?.geo ? null : selected)
+      else {
+        clearTimeout(weatherTimer)
+        weatherTimer = setTimeout(
+          () => loadWeather(selected?.geo ? null : selected),
+          Math.max(1000, wx.at + 1200000 - Date.now()),
+        )
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      shell.classList.toggle('ls-paused', document.hidden)
+      if (document.hidden) {
+        pauseHands()
+        clearTimeout(nowTimer)
+        clearTimeout(weatherTimer)
+      } else resume()
+    })
+    window.addEventListener('online', () => {
+      if (visible) {
+        if (weatherError && !weatherAbort && (lastAttempt || selected)) loadWeather(lastAttempt)
+        syncClock()
+      }
+    })
+    return { isOpen: () => visible, back, related }
+  })()
   function previewTool() {
     if (!$('#win') || tool === 0 || tool === 2) return
     runTool()
@@ -6571,7 +10137,8 @@ License: MIT
       runTool()
       update()
     }
-    dialog.querySelector('.square').onclick = dialog.querySelector('[data-done]').onclick = () => dialog.close()
+    dialog.querySelector('.square').onclick = dialog.querySelector('[data-done]').onclick = () =>
+      dialog.close()
     dialog.onkeydown = (e) => e.stopPropagation()
     dialog.onclick = (e) => {
       if (e.target === dialog) dialog.close()
@@ -6647,7 +10214,10 @@ License: MIT
         const d = document.createElement('dialog')
         d.className = 'toolPreview'
         d.setAttribute('aria-label', '复制结果')
-        d.innerHTML = '<div class="dialogHead">请手动复制<button class="square" aria-label="关闭">'+icon('close')+'</button></div>'
+        d.innerHTML =
+          '<div class="dialogHead">请手动复制<button class="square" aria-label="关闭">' +
+          icon('close') +
+          '</button></div>'
         d.append(area)
         d.querySelector('button').onclick = () => d.close()
         d.onclose = () => d.remove()
@@ -6666,17 +10236,6 @@ License: MIT
   }
   island.addEventListener('input', (e) => {
     const el = e.target
-    if (el.id === 'wcity') {
-      cityInput = el.value
-      clearTimeout(weatherTimer)
-      weatherRequest?.abort()
-      weatherRequest = null
-      choicesCity = []
-      cityNote = weatherCache && cityInput.trim() !== weatherCache.name ? '上次结果 · ' + weatherCache.name : ''
-      drawWeather()
-      if (cityInput === city?.name) scheduleWeather()
-      return
-    }
     if (el.id === 'win') exactInput = null
     if (el.id === 'swatch') $('#win').value = el.value.toUpperCase()
     if (el.id === 'wlength') $('#win').value = el.value
@@ -6684,15 +10243,9 @@ License: MIT
     if (el.matches('#win,#wunit,#swatch,#wlength,#ufrom,#uto')) editChanged()
   })
   island.addEventListener('keydown', (e) => {
-    if (e.target.closest('dialog') || e.isComposing) return
-    if (e.target.matches('#wcity') && e.key === 'Enter') {
-      e.preventDefault()
-      if (touchScreen.matches) e.target.blur()
-      forecast('city')
-      return
-    }
+    if (e.target.closest('.toolPreview') || e.isComposing) return
     if (active !== 'tools' || !$('#win')) return
-    if (tool === 0 && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('#widgetTabs')) {
+    if (tool === 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const key = e.key
       if (key === 'Enter' && e.target.matches('[data-copy],[data-back]')) return
       if (key === 'Enter' || key === '=') {
@@ -6722,25 +10275,14 @@ License: MIT
     }
   })
   island.addEventListener('click', (e) => {
-    if (e.target.closest('dialog')) return
+    if (e.target.closest('.toolPreview')) return
     const b = e.target.closest('button')
     if (!b) {
       if (e.target.closest('#wout') && tool !== 2 && tool !== 0) previewTool()
       return
     }
-    if (b.dataset.widget) {
-      setIsland(active === b.dataset.widget ? '' : b.dataset.widget)
-    } else if (b.dataset.month) {
-      const d = Number(b.dataset.month)
-      month = d ? new Date(month.getFullYear(), month.getMonth() + d, 1) : new Date()
-      browsingMonth = !!d
-      calendar()
-      content.querySelector('[data-month="' + d + '"]').focus({ preventScroll: true })
-    } else if (b.dataset.weather) forecast(b.dataset.weather)
-    else if (b.dataset.tool !== undefined) editor(Number(b.dataset.tool))
-    else if (b.hasAttribute('data-back')) {
-      tools()
-      content.querySelector('button[data-tool="' + tool + '"]').focus({ preventScroll: true })
+    if (b.hasAttribute('data-back')) {
+      life.back()
     } else if (b.hasAttribute('data-preview')) previewTool()
     else if (b.hasAttribute('data-mask')) {
       if (!resultValue) return
@@ -6777,17 +10319,14 @@ License: MIT
       $('#win').value = b.dataset.sample
       editChanged()
     } else if (b.hasAttribute('data-run')) runTool()
-    else if (b.hasAttribute('data-part')) copyResult(b.querySelector('b').textContent, b, b.querySelector('b'))
+    else if (b.hasAttribute('data-part'))
+      copyResult(b.querySelector('b').textContent, b, b.querySelector('b'))
     else if (b.hasAttribute('data-copy')) {
       if (tool === 1) saveCode(b)
       else copyResult(resultValue, b, $('#wout'))
     }
   })
-  function dismissWidget(e) {
-    if (active && !island.contains(e.target) && !$('.toolPreview[open]')) setIsland('')
-  }
-  document.addEventListener('pointerdown', dismissWidget, true)
-  document.addEventListener('focusin', dismissWidget)
+
   // 右键、触屏长按和键盘菜单共用同一组选项。
   function itemMenu(target) {
     if (batch || busy || panel.open) return false
@@ -7004,7 +10543,8 @@ License: MIT
     jumpPage: jumpToPage,
     pagePrev: () => launchTurn(-1),
     pageNext: () => launchTurn(1),
-    cue: (el, id) => (id === currentId && !wheelFrame ? openBook(playlist[trackIndex]) : setTrack(id, false, true)),
+    cue: (el, id) =>
+      id === currentId && !wheelFrame ? openBook(playlist[trackIndex]) : setTrack(id, false, true),
     close: () => {
       if (canDismiss()) panel.close()
     },
@@ -7204,7 +10744,7 @@ License: MIT
   document.addEventListener('keydown', (e) => {
     lastTouch = false
     const key = e.key.toLowerCase()
-    if (e.isComposing || e.defaultPrevented) return
+    if (life.isOpen() || e.isComposing || e.defaultPrevented) return
     if (!pop.hidden) {
       if (key === 'escape') {
         e.preventDefault()
@@ -7230,11 +10770,7 @@ License: MIT
     }
     if (key === 'escape') {
       e.preventDefault()
-      if (islandOpen()) {
-        const btn = island.querySelector('[aria-expanded=true]')
-        setIsland('')
-        btn?.focus()
-      } else if (batch) toggleBatch()
+      if (batch) toggleBatch()
       else if (query.value) clearSearch()
       else if (directory && viewMotion?.opening !== false) switchView()
       else query.blur()
@@ -7242,7 +10778,6 @@ License: MIT
     }
     if ((e.metaKey || e.ctrlKey) && key === 'k') {
       e.preventDefault()
-      setIsland('')
       spotlight()
       return
     }
@@ -7399,7 +10934,7 @@ License: MIT
     root.toggleAttribute('data-keyboard', keyboard)
     root.toggleAttribute('data-short-input', keyboard && h < 310)
     root.toggleAttribute('data-tiny-input', keyboard && h < 213)
-    if (!keyboard && active) positionWidget()
+    if (active) positionWidget()
     if (typing) keepFieldInView()
   }
   function scheduleViewport() {
@@ -7421,15 +10956,12 @@ License: MIT
     if (chosen) revealInStrip(chosen, strip, true)
     showStripEdges()
   }).observe(strip)
-  let resizeFrame
+  // 尺寸观察器已在绘制前回调，避免再延迟一帧而把旧网格挤入新面板。
   new ResizeObserver(() => {
-    cancelAnimationFrame(resizeFrame)
-    resizeFrame = requestAnimationFrame(() => {
-      hideMenu()
-      updateSearchEntry()
-      if (swipe || gesture) interruptTouch()
-      if (directory && !batch && ready && visible.length) renderLaunchpad()
-    })
+    hideMenu()
+    updateSearchEntry()
+    if (swipe || gesture) interruptTouch()
+    if (directory && !batch && ready && visible.length) renderLaunchpad()
   }).observe(scroller)
   // 旋转时在同一帧重排。容器观察器另外处理安全区域和浏览器工具栏的变化。
   window.addEventListener('resize', layoutDock)
